@@ -23,13 +23,7 @@ import { TRANSLATIONS } from '@/data/translations';
 import type { SpaceNoteRow } from '../../hooks/queries/useSpace';
 import type { VotdToday } from '../../lib/votd-today';
 import { useDailyPassageActions } from './use-daily-passage-actions';
-import { useDismissOnOutside } from '../../hooks/usePopoverDismiss';
-import { computeRightAnchoredPopoverPosition } from './proto-popover-position';
-import { PROTO_TOOLBAR_POPOVER_OFFSET } from './proto-toolbar-tokens';
-
-/** Matches `.proto-daily-passage__menu`; used only until the real popover can be measured. */
-const MENU_WIDTH = 200;
-const MENU_FALLBACK_HEIGHT = 92;
+import { useRowOverflowMenu } from './useRowOverflowMenu';
 
 export const DAILY_PASSAGE_SECTION_TITLE = 'Today’s passage';
 /** A Catholic reader's card: the day's Mass Gospel in the passage's place, the same card. */
@@ -78,49 +72,11 @@ export default function PrototypeDailyPassageCard({
     return () => observer.disconnect();
   }, [markup, expanded]);
 
-  /*
-   * The ⋯ menu, portaled like a Home row's (`PrototypeReviewRow`): the dismiss hook watches the
-   * portaled card, and exempts the trigger so the control that opened it can close it.
-   */
-  const [menuOpen, setMenuOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [anchorPos, setAnchorPos] = useState<{ top: number; left: number } | null>(null);
-  useDismissOnOutside(popoverRef, () => setMenuOpen(false), menuOpen, {
+  const { menuOpen, toggle, triggerRef, popoverRef, popoverStyle, choose } = useRowOverflowMenu({
     ignoreSelector: '.proto-daily-passage__more',
+    width: 180,
+    fallbackHeight: 92,
   });
-  useLayoutEffect(() => {
-    if (!menuOpen) {
-      setAnchorPos(null);
-      return undefined;
-    }
-    const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const measured = popoverRef.current?.getBoundingClientRect();
-      const pos = computeRightAnchoredPopoverPosition(
-        rect,
-        measured?.width || MENU_WIDTH,
-        measured?.height || MENU_FALLBACK_HEIGHT,
-        PROTO_TOOLBAR_POPOVER_OFFSET,
-      );
-      setAnchorPos({ top: pos.top, left: pos.left });
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [menuOpen]);
-
-  /* Closed before the action runs: both take the card away, and a menu closing on a card that
-     is already gone paints over whatever moved up. */
-  const choose = (act: () => void) => () => {
-    setMenuOpen(false);
-    act();
-  };
 
   /*
    * A tap on the card opens the chapter, as a Home row opens its note. Not when the tap lands
@@ -218,7 +174,7 @@ export default function PrototypeDailyPassageCard({
               aria-label={`More for ${title.toLowerCase()}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((wasOpen) => !wasOpen)}
+              onClick={toggle}
             >
               <Icon name="ellipsis-vertical" size={14} aria-hidden />
             </button>
@@ -231,8 +187,7 @@ export default function PrototypeDailyPassageCard({
                 className="proto-menu__popover proto-menu__popover--list-view proto-daily-passage__menu"
                 role="menu"
                 aria-label={title}
-                /* Off-screen until measured, so the first paint is never in the wrong place. */
-                style={{ top: anchorPos?.top ?? -9999, left: anchorPos?.left ?? 0 }}
+                style={popoverStyle}
               >
                 <button type="button" role="menuitem" className="proto-menu-item" onClick={choose(takeNote)}>
                   <span className="proto-menu-item__icon" aria-hidden>

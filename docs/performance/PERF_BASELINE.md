@@ -283,6 +283,24 @@ route, so splitting it wins nothing for first paint and costs a little cross-chu
 **The win is caching** — React now lives in a chunk that changes only when React does, so a
 returning visitor after a deploy re-downloads 703.7 KB rather than 763.4 KB.
 
+### Reading a `perf:check` failure — 2026-12-10
+
+Each asset may grow 1% (at least 2 KB) past its recorded baseline before the check fails. That
+margin is shared by every PR until someone re-baselines, so a run of small additions passes
+silently and the PR that spends the last few bytes fails looking as if it caused all of it.
+PR #362 failed at `index.js` 605.9 KB "against 599.8 KB": 5.8 KB of that was already on main, and
+the PR added 0.3 KB. The check now prints the baseline, the real limit with tolerance and the
+amount over that limit, and on a pass it notes how much tolerance the tightest asset has left.
+
+Two things to check before blaming the PR:
+
+- **Compare against the base in CI conditions.** Build without a local `.env.local`: an inlined
+  `VITE_*` value changes the entry chunk by a few hundred bytes, enough to make `main` look red
+  locally when it is green in CI.
+- **Shrink before re-baselining.** #362 got back under by moving the ⋯ menu mechanics three Home
+  rows each copied into one hook (`useRowOverflowMenu`). Re-baselining is for weight that is
+  deliberate; say why in the commit message.
+
 ---
 
 ## Measuring other things
