@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Icon, { type IconName } from '@/components/react/Icon';
@@ -12,9 +12,7 @@ import {
   RECALL_MORE_COPY,
   RECALL_SNOOZE_COPY,
 } from './proto-recall-copy';
-import { useDismissOnOutside } from '../../hooks/usePopoverDismiss';
-import { computeRightAnchoredPopoverPosition } from './proto-popover-position';
-import { PROTO_TOOLBAR_POPOVER_OFFSET } from './proto-toolbar-tokens';
+import { useRowOverflowMenu } from './useRowOverflowMenu';
 import PrototypeHomeRow from './PrototypeHomeRow';
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { buildRecallCardStackOrigin } from './paper-stack-origins';
@@ -267,72 +265,23 @@ function RecallRow({
   onSnooze: () => void;
   onDismiss: () => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [anchorPos, setAnchorPos] = useState<{ top: number; left: number } | null>(null);
   /*
-   * The ref is the portaled card, not the trigger. When the menu moved into a portal (below)
-   * this stayed pointing at the trigger, and a portaled node is not a DOM descendant of it — so
-   * the hook's capture-phase `pointerdown` read every menu item as "outside", closed the menu
-   * and unmounted the portal before `click` could land. Snooze and Not interested were dead in
-   * a real browser for as long as the portal has existed; only `fireEvent.click` in the tests,
-   * which never dispatches `pointerdown`, still saw them work.
-   *
-   * `ignoreSelector` exempts the trigger, which is now itself "outside" — otherwise pointerdown
-   * would dismiss and the button's onClick would toggle it back open, leaving no way to close.
+   * Portaled and measured, like every other menu in this chrome (`useRowOverflowMenu`). It was
+   * once an absolutely-positioned child pinned `top: 100%`, which was cut off at the sidebar
+   * scroller's edge and opened downward whether or not there was room.
    */
-  useDismissOnOutside(popoverRef, () => setMenuOpen(false), menuOpen, {
+  const {
+    menuOpen,
+    toggle,
+    triggerRef,
+    popoverRef,
+    popoverStyle,
+    choose: answer,
+  } = useRowOverflowMenu({
     ignoreSelector: '.proto-recall-row__more',
+    width: RECALL_MENU_WIDTH,
+    fallbackHeight: RECALL_MENU_FALLBACK_HEIGHT,
   });
-
-  /*
-   * Portaled and measured, the way every other menu in this chrome already is.
-   *
-   * It used to be an absolutely-positioned child of the row, pinned `top: 100%`, which meant
-   * two things it could not answer for. It was inside the sidebar's scroller, so the last
-   * rows on the shelf opened a menu that was simply cut off at the panel's edge; and it had
-   * no idea where the viewport was, so it opened downward whether or not there was anywhere
-   * to open downward into. `computeRightAnchoredPopoverPosition` flips it above the trigger
-   * when it does not fit below and clamps it to the *visual* viewport, which is the one that
-   * shrinks for the software keyboard.
-   *
-   * Re-measured on scroll with capture, because the surface it is anchored to is a scroller:
-   * without it the menu stays where the row *was*.
-   */
-  useLayoutEffect(() => {
-    if (!menuOpen) {
-      setAnchorPos(null);
-      return undefined;
-    }
-    const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const measured = popoverRef.current?.getBoundingClientRect();
-      const pos = computeRightAnchoredPopoverPosition(
-        rect,
-        measured?.width || RECALL_MENU_WIDTH,
-        measured?.height || RECALL_MENU_FALLBACK_HEIGHT,
-        PROTO_TOOLBAR_POPOVER_OFFSET,
-      );
-      setAnchorPos({ top: pos.top, left: pos.left });
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [menuOpen]);
-
-  /* Closed before the answer runs: both of these take the row off the shelf, and a menu
-     asked to close on an element that is already gone leaves the popover painted over
-     whichever row moved up into its place. */
-  const answer = (act: () => void) => () => {
-    setMenuOpen(false);
-    act();
-  };
 
   return (
     <PrototypeHomeRow
@@ -356,7 +305,7 @@ function RecallRow({
             title={RECALL_MORE_COPY.hint}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((wasOpen) => !wasOpen)}
+            onClick={toggle}
           >
             <Icon name="ellipsis-vertical" size={12} aria-hidden />
           </button>
@@ -367,8 +316,7 @@ function RecallRow({
                   className="proto-menu__popover proto-menu__popover--list-view proto-recall-row__menu proto-recall-row__menu--portal"
                   role="menu"
                   aria-label={RECALL_MORE_COPY.ariaFor(op.title)}
-                  /* Off-screen until measured, so the first paint is never in the wrong place. */
-                  style={{ top: anchorPos?.top ?? -9999, left: anchorPos?.left ?? 0 }}
+                  style={popoverStyle}
                 >
                   {/* Deferral above the permanent answer: the one that does not heal itself
                       sits furthest from where muscle memory lands. */}

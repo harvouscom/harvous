@@ -43,6 +43,8 @@ const todaysNote = {
   updatedAt: new Date().toISOString(),
 } as never;
 
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^More for/ }));
+
 const lastEngagement = () => {
   const call = fetchSpy.mock.calls.at(-1) as unknown as [string, RequestInit] | undefined;
   return call ? (JSON.parse(String(call[1].body)) as { action: string }).action : null;
@@ -79,8 +81,7 @@ describe('the card', () => {
 
   it('shows the words, the reference and the translation', () => {
     render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
-    /* The head names the card; the region carries the same name for anyone who cannot see it. */
-    expect(document.querySelector('.proto-daily-passage__label')?.textContent).toBe('Today’s passage');
+    /* No label row: the region carries the card's name for anyone who cannot see it. */
     expect(screen.getByRole('region', { name: 'Today’s passage' })).toBeTruthy();
     /* The signature sets a range with an en dash. */
     expect(document.querySelector('.proto-daily-passage__title')?.textContent).toBe('Psalm 18:1\u20132');
@@ -112,21 +113,38 @@ describe('the card', () => {
     expect(document.querySelector('.proto-daily-passage__title')?.textContent).toBe('Luke 11:47\u201354');
     // No reading chips: the other readings are not on the card.
     expect(screen.queryByText('Ephesians 1:1-10')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Read chapter' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Write a note' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Read chapter, Luke 11:47\u201354' })).toBeTruthy();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Write a note' })).toBeTruthy();
   });
 
   it('opening it in the reader folds it and tells the server', () => {
     render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Read chapter' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Read chapter/ }));
     expect(actedAfterUpdate()).toBe(true);
     expect(lastEngagement()).toBe('open_reader');
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('a tap anywhere on the card opens the chapter, as a row opens its note', () => {
+    render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
+    fireEvent.click(screen.getByText(/I love you, LORD, my strength\./));
+    expect(lastEngagement()).toBe('open_reader');
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('the ⋯ opens its menu without opening the chapter', () => {
+    render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
+    openMenu();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('taking a note composes on the passage, folds it, and records the note', () => {
     render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Write a note' }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Write a note' }));
     expect(beginPrototypeComposeSession).toHaveBeenCalled();
     expect(actedAfterUpdate()).toBe(true);
     expect(lastEngagement()).toBe('add_note');
@@ -136,7 +154,8 @@ describe('the card', () => {
     render(
       <PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={{ ...votd, translation: 'ESV' }} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Write a note' }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Write a note' }));
     const html = beginPrototypeComposeSession.mock.calls[0]?.[0]?.seed?.contentHtml as string;
     expect(html).toContain('data-scripture-reference="Psalm 18:1-2"');
     expect(html).toContain('data-scripture-translation="ESV"');
@@ -148,15 +167,17 @@ describe('the card', () => {
 
   it('offers the note already started today instead of a second one', () => {
     render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[todaysNote]} votd={votd} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open your note' }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open your note' }));
     expect(beginPrototypeComposeSession).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { noteId: expect.any(String) } }));
   });
 
   it('"Not today" hides it without counting as acting on it', () => {
     render(<PrototypeDailyPassageCard homeSpaceId="space_1" notes={[]} votd={votd} />);
-    fireEvent.click(screen.getByLabelText("Dismiss today's passage"));
-    expect(screen.queryByRole('button', { name: 'Read chapter' })).toBeNull();
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Not today' }));
+    expect(screen.queryByRole('region', { name: 'Today’s passage' })).toBeNull();
     expect(setQueriesData).not.toHaveBeenCalled();
     expect(lastEngagement()).toBe('dismiss');
   });

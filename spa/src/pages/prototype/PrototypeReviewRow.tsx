@@ -8,13 +8,10 @@
  * can undo by adding it again.
  */
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon, { type IconName } from '@/components/react/Icon';
 import PrototypeHomeRow from './PrototypeHomeRow';
-import { useDismissOnOutside } from '../../hooks/usePopoverDismiss';
-import { computeRightAnchoredPopoverPosition } from './proto-popover-position';
-import { PROTO_TOOLBAR_POPOVER_OFFSET } from './proto-toolbar-tokens';
+import { useRowOverflowMenu } from './useRowOverflowMenu';
 import {
   REVIEW_DEFER_COPY,
   REVIEW_MORE_COPY,
@@ -50,61 +47,20 @@ export default function PrototypeReviewRow({
   /** Empty renders no overflow at all — a row with nothing to answer needs no menu. */
   actions: StudyInboxRowAction[];
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [anchorPos, setAnchorPos] = useState<{ top: number; left: number } | null>(null);
-  /*
-   * The ref is the *portaled card*, not the trigger — which is the whole contract of this hook
-   * ("use this for portaled popovers, where the floating content is NOT a DOM child of the
-   * trigger"). It was the trigger, and that made every action in this menu dead: the hook
-   * dismisses on a capture-phase `pointerdown` using `el.contains(target)`, a menu item in
-   * `document.body` is not a descendant of the trigger, so pressing one closed the menu and
-   * unmounted the portal before `click` could land. Defer, Pause and Remove all ran their
-   * mutations correctly and were simply never called.
-   *
-   * `ignoreSelector` then exempts the trigger, which is now "outside": without it a press would
-   * dismiss on pointerdown and the button's own onClick would toggle it straight back open, so
-   * the menu could never be closed by the control that opened it.
-   */
-  useDismissOnOutside(popoverRef, () => setMenuOpen(false), menuOpen, {
+  /* The menu's mechanics (portal anchoring, outside-press dismissal and its two traps) live in
+     `useRowOverflowMenu`; `ignoreSelector` matches the trigger's wrapper below. */
+  const {
+    menuOpen,
+    toggle,
+    triggerRef,
+    popoverRef,
+    popoverStyle,
+    choose: answer,
+  } = useRowOverflowMenu({
     ignoreSelector: '.proto-review-row__more',
+    width: MENU_WIDTH,
+    fallbackHeight: MENU_FALLBACK_HEIGHT,
   });
-
-  // Re-measured on scroll with capture: Activity is a scroller, so a menu anchored once
-  // stays where the row was rather than where it is.
-  useLayoutEffect(() => {
-    if (!menuOpen) {
-      setAnchorPos(null);
-      return undefined;
-    }
-    const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const measured = popoverRef.current?.getBoundingClientRect();
-      const pos = computeRightAnchoredPopoverPosition(
-        rect,
-        measured?.width || MENU_WIDTH,
-        measured?.height || MENU_FALLBACK_HEIGHT,
-        PROTO_TOOLBAR_POPOVER_OFFSET,
-      );
-      setAnchorPos({ top: pos.top, left: pos.left });
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [menuOpen]);
-
-  /* Closed before the answer runs: every one of these takes the row off the stack, and a menu
-     closing on an element that is already gone paints over whichever row moved up. */
-  const answer = (act: () => void) => () => {
-    setMenuOpen(false);
-    act();
-  };
 
   return (
     <PrototypeHomeRow
@@ -126,7 +82,7 @@ export default function PrototypeReviewRow({
               aria-label={`${REVIEW_MORE_COPY} — ${title}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((wasOpen) => !wasOpen)}
+              onClick={toggle}
             >
               <Icon name="ellipsis-vertical" size={12} aria-hidden />
             </button>
@@ -137,8 +93,7 @@ export default function PrototypeReviewRow({
                     className="proto-menu__popover proto-menu__popover--list-view proto-review-row__menu"
                     role="menu"
                     aria-label={`${REVIEW_MORE_COPY} — ${title}`}
-                    /* Off-screen until measured, so the first paint is never in the wrong place. */
-                    style={{ top: anchorPos?.top ?? -9999, left: anchorPos?.left ?? 0 }}
+                    style={popoverStyle}
                   >
                     {actions.map((action) => (
                       <button

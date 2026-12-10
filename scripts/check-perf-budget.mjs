@@ -185,8 +185,9 @@ const problems = [];
 
 if (totalGzip > allowedFor(budget.initialPayloadGzip)) {
   problems.push(
-    `initial payload is ${kb(totalGzip)} gzipped, budget allows ${kb(budget.initialPayloadGzip)} ` +
-      `(+${kb(totalGzip - budget.initialPayloadGzip)})`,
+    `initial payload is ${kb(totalGzip)} gzipped; baseline ${kb(budget.initialPayloadGzip)}, ` +
+      `limit with tolerance ${kb(allowedFor(budget.initialPayloadGzip))} ` +
+      `(over by ${kb(totalGzip - allowedFor(budget.initialPayloadGzip))})`,
   );
 }
 
@@ -195,7 +196,13 @@ for (const [name, size] of Object.entries(current.chunks)) {
   if (allowed == null) {
     problems.push(`new asset in the initial payload: ${name} at ${kb(size)} gzipped`);
   } else if (size > allowedFor(allowed)) {
-    problems.push(`${name} is ${kb(size)} gzipped, budget allows ${kb(allowed)} (+${kb(size - allowed)})`);
+    /* Name the real limit. "budget allows 599.8 KB" next to a 605.9 KB file read as 6 KB over,
+       when the tolerance had already absorbed all but 0.1 KB of it, and sent a PR (#362)
+       looking for a 6 KB regression on main that was not there. */
+    problems.push(
+      `${name} is ${kb(size)} gzipped; baseline ${kb(allowed)}, limit with tolerance ` +
+        `${kb(allowedFor(allowed))} (over by ${kb(size - allowedFor(allowed))})`,
+    );
   }
 }
 
@@ -211,6 +218,24 @@ if (problems.length > 0) {
 }
 
 const improved = budget.initialPayloadGzip - totalGzip;
+
+/*
+ * The tolerance is a margin that every PR spends a little of, and nothing said how much was
+ * left: a run of small additions passed silently until one 0.3 KB change failed and looked
+ * like it had caused the whole overage. Say how close the tightest asset is, so the drift is
+ * visible on the PR that eats the last of it, and before.
+ */
+const tightest = Object.entries(current.chunks)
+  .filter(([name]) => budget.chunks[name] != null)
+  .map(([name, size]) => ({ name, headroom: allowedFor(budget.chunks[name]) - size, over: size - budget.chunks[name] }))
+  .sort((a, b) => a.headroom - b.headroom)[0];
+if (tightest && tightest.over > 0) {
+  console.log(
+    `perf:check note: ${tightest.name} is ${kb(tightest.over)} over its baseline and has ${kb(tightest.headroom)} ` +
+      'of tolerance left. Shrink it, or raise the baseline on purpose with `npm run perf:baseline` and a reason.',
+  );
+}
+
 console.log(
   improved > 0
     ? `perf:check passed (initial payload ${kb(totalGzip)} gzipped; ${kb(improved)} under baseline — run \`npm run perf:baseline\` to lock it in).`
