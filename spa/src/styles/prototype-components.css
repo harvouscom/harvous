@@ -2833,6 +2833,28 @@ html.harvous-proto-wallpaper-color .proto-sidebar-search__field:focus-within {
   }
 }
 
+/* Review's ring on Today: fills as the day's sitting is answered. */
+.proto-chip__ring {
+  flex: none;
+  margin-left: 1px;
+}
+
+.proto-chip__ring-track,
+.proto-chip__ring-fill {
+  fill: none;
+  stroke-width: 2;
+}
+
+.proto-chip__ring-track {
+  stroke: var(--pds-border-control-medium);
+}
+
+.proto-chip__ring-fill {
+  stroke: var(--pds-accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.3s ease;
+}
+
 .proto-chip:active:not(.proto-chip--selected) {
   background: var(--pds-bg-control);
   color: var(--pds-text-muted-strong);
@@ -25550,6 +25572,37 @@ button.proto-feed-sheet__stat:hover {
   color: var(--pds-text-primary);
 }
 
+/* Adding to what you wrote, on the result card. */
+.proto-review-dock__add-line {
+  display: grid;
+  gap: 4px;
+}
+
+.proto-review-dock__add-line-open {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--pds-font-body);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pds-text-link);
+  cursor: pointer;
+}
+
+.proto-review-dock__add-line-form {
+  display: grid;
+  gap: var(--pds-space-2);
+  margin-top: 4px;
+}
+
+.proto-review-dock__add-line-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pds-space-2);
+}
+
 /* The line offered after a miss. Sits above the retry line, quieter than it. */
 .proto-review-dock__hint {
   color: var(--pds-text-secondary);
@@ -26122,6 +26175,38 @@ html.harvous-prototype-route button[class*='proto-'].proto-daily-passage__read {
 
 .proto-review-sitting[data-state='done'] .proto-review-sitting__prompt {
   font-size: 16px;
+}
+
+/* What the finished sitting left the reader holding: a few names, each with its chip. */
+.proto-review-sitting__holding {
+  display: grid;
+  gap: 4px;
+  margin-top: var(--pds-space-2);
+}
+
+.proto-review-sitting__holding-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proto-review-sitting__holding-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pds-space-2);
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--pds-text-primary);
+}
+
+.proto-review-sitting__holding-subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The sample: one question in the section, for an account without the feature. */

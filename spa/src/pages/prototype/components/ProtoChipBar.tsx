@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Icon, { type IconName } from '@/components/react/Icon';
 import { playSound } from '@/utils/sounds';
 
@@ -5,6 +6,8 @@ export type ProtoChipOption<T extends string> = {
   id: T;
   label: string;
   iconName?: string;
+  /** A small mark after the label, such as Review's ring on Today. */
+  trailing?: ReactNode;
 };
 
 /**
@@ -40,6 +43,7 @@ export default function ProtoChipBar<T extends string>({
           >
             {opt.iconName ? <Icon name={opt.iconName as IconName} size={11} aria-hidden /> : null}
             {opt.label}
+            {opt.trailing ?? null}
           </button>
         );
       })}

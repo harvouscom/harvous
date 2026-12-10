@@ -139,6 +139,8 @@ export const REVIEW_EMPTY_UP_TO_DATE_TITLE = 'You are up to date';
  * already be in; this one names it as a thing finished.
  */
 export const REVIEW_SITTING_DONE_TITLE = "That's today's sitting";
+/** Over the few things today's sitting left the reader holding, on the done card. */
+export const REVIEW_SITTING_HOLDING_LABEL = 'Holding now';
 
 /** Said on the second look at something missed, so it does not read as the same card repeating. */
 export const REVIEW_PRACTICE_LABEL = 'One more look';
@@ -259,8 +261,9 @@ export const REVIEW_TAKEAWAY_OPEN_NOTE_COPY = 'Open my note';
 /** The three answers. Descriptions of a memory, never ratings of the app. */
 export const REVIEW_RECALLED_COPY = 'I recalled it';
 export const REVIEW_ALMOST_COPY = 'I almost had it';
-/** After looking without having it: the honest answer is that it needed the look. */
-export const REVIEW_REVEALED_ACK_COPY = 'Got it now';
+/** After looking without having it: the honest answer is that it needed the look — and it
+ * agrees with what the dock says back ("Not this time."), where "Got it now" contradicted it. */
+export const REVIEW_REVEALED_ACK_COPY = 'I needed to look';
 
 /**
  * What the dock says back after an answer, before the next return.

@@ -34,12 +34,14 @@ import {
   reviewResultSubject,
   type ReviewEchoShown,
 } from '@/utils/review-answer-echo';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { prototypeHref } from '@/lib/prototype-path';
 import Icon from '@/components/react/Icon';
 import ProtoLoadingDots from './ProtoLoadingDots';
+/* Only ever on a result card with a highlight behind it, so it stays off the entry chunk. */
+const PrototypeReviewAddLine = lazy(() => import('./PrototypeReviewAddLine'));
 import StudyDockCardShell from '@/components/react/StudyDockCardShell';
 import {
   resolveReviewDockItem,
@@ -507,6 +509,14 @@ export default function PrototypeReviewDock() {
     const quote = annotation?.quote?.trim() || null;
     const thought = annotation?.thought?.trim() || null;
     if (!quote && !thought) return null;
+    /* With the highlight's id, "What you wrote" can be added to — see PrototypeReviewAddLine. */
+    const canAdd = Boolean(annotation?.entryId && annotation.field);
+    const wrote = thought ? (
+      <>
+        <p className="proto-caption proto-review-dock__context-label">{REVIEW_CONTEXT_WROTE_LABEL}</p>
+        <p className="proto-review-dock__context-thought">{thought}</p>
+      </>
+    ) : null;
     return (
       <div className="proto-review-dock__context">
         <p className="proto-caption proto-review-dock__truth-label">{REVIEW_CONTEXT_LABEL}</p>
@@ -518,14 +528,19 @@ export default function PrototypeReviewDock() {
             <p className="proto-review-dock__verse proto-review-dock__context-quote">{quote}</p>
           </>
         ) : null}
-        {thought ? (
-          <>
-            <p className="proto-caption proto-review-dock__context-label">
-              {REVIEW_CONTEXT_WROTE_LABEL}
-            </p>
-            <p className="proto-review-dock__context-thought">{thought}</p>
-          </>
-        ) : null}
+        {canAdd ? (
+          <Suspense fallback={wrote}>
+            <PrototypeReviewAddLine
+              key={lastResult?.at}
+              entryId={annotation!.entryId!}
+              field={annotation!.field!}
+              thought={thought}
+              thoughtHtml={annotation!.thoughtHtml ?? ''}
+            />
+          </Suspense>
+        ) : (
+          wrote
+        )}
       </div>
     );
   })();

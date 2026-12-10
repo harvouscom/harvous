@@ -64,8 +64,9 @@ describe('citations are found by containment', () => {
 describe('the annotation on the reveal', () => {
   it('falls back to the newest covering highlight, one with a thought first, when none is stamped', () => {
     const fn = body(service, 'async function loadItemAnnotation(');
-    const fallback = fn.slice(0, fn.indexOf('eq(StudyThreadEntries.id, item.studyThreadEntryId)'));
-    expect(fallback).toContain('if (!item.studyThreadEntryId)');
+    const fallback = fn.slice(0, fn.indexOf('eq(StudyThreadEntries.id, entryId)'));
+    expect(fallback).toContain('let entryId = item.studyThreadEntryId;');
+    expect(fallback).toContain('if (!entryId)');
     expect(fallback).toContain('loadCoveringMarks(userId, at)');
     expect(fallback).toContain('covering.find((mark) => mark.thought) ?? covering[0]');
   });

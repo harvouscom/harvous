@@ -537,7 +537,14 @@ export type ReviewDockResult = {
     /** The provenance sentence the Home row leads with, already filled. */
     framing?: string | null;
     /** What they marked, and what they wrote on it. Either half may be missing. */
-    annotation?: { quote: string | null; thought: string | null } | null;
+    annotation?: {
+      quote: string | null;
+      thought: string | null;
+      /** The highlight's id and which field holds its thought, for adding a line to it. */
+      entryId?: string;
+      field?: 'miniNoteBody' | 'notesBody';
+      thoughtHtml?: string;
+    } | null;
     /** The note this is about, for the way back to it. */
     note?: { id: string; title: string | null } | null;
     /** The passage, for the way back into the reader. */

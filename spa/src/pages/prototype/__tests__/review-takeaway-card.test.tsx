@@ -32,7 +32,7 @@ describe('TakeawayCard', () => {
     expect(screen.getByText('What did you take from Adoption, not slavery?')).toBeInTheDocument();
     expect(screen.getByText('Bring it to mind first, then check.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open my note' })).toBeInTheDocument();
-    for (const label of ['Got it now', 'I almost had it', 'I recalled it']) {
+    for (const label of ['I needed to look', 'I almost had it', 'I recalled it']) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }
     // The note is warmed before it is asked for.
@@ -50,7 +50,7 @@ describe('TakeawayCard', () => {
     expect(onOpenNote).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Open my note' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Got it now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'I needed to look' }));
     fireEvent.click(screen.getByRole('button', { name: 'I almost had it' }));
     fireEvent.click(screen.getByRole('button', { name: 'I recalled it' }));
     expect(onVerdict.mock.calls.map(([outcome]) => outcome)).toEqual(['revealed', 'almost', 'recalled']);

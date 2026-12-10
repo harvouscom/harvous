@@ -1,8 +1,8 @@
 {
-  "initialPayloadGzip": 898967,
+  "initialPayloadGzip": 903593,
   "chunks": {
-    "index.js": 614161,
-    "index.css": 151725,
+    "index.js": 620238,
+    "index.css": 150274,
     "react-vendor.js": 60895,
     "router.js": 29130,
     "clerk.js": 28600,
