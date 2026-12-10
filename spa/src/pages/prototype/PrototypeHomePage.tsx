@@ -1,4 +1,5 @@
 import PrototypeMainPaneShell from './PrototypeMainPaneShell';
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 import PrototypeInstallWebAppCard from './PrototypeInstallWebAppCard';
 import PrototypeRemindersCard from './PrototypeRemindersCard';
 import PrototypeStudyFeedPage from './PrototypeStudyFeedPage';
@@ -89,8 +90,19 @@ export default function PrototypeHomePage() {
 
   return (
     <PrototypeMainPaneShell>
-      <PrototypeInstallWebAppCard />
-      <PrototypeRemindersCard />
+      {isHarvous4Preview() ? (
+        /* Harvous 4 preview: Harvous talking about itself gets one slot, not a stack. Each
+           card decides whether it renders; the tray shows only the first that does. */
+        <div className="proto-v4-tray">
+          <PrototypeInstallWebAppCard />
+          <PrototypeRemindersCard />
+        </div>
+      ) : (
+        <>
+          <PrototypeInstallWebAppCard />
+          <PrototypeRemindersCard />
+        </>
+      )}
       <PrototypeStudyFeedPage />
     </PrototypeMainPaneShell>
   );

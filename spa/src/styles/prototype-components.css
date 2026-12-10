@@ -27030,3 +27030,87 @@ html.harvous-prototype-route h3.proto-daily-passage__title {
     --feed-prompt-inset: var(--pds-space-3);
   }
 }
+
+/* Harvous 4 preview: on a note the Today/Bible switch has no current half, so no thumb. */
+.proto-seg-track[data-thumb='none']::before {
+  opacity: 0;
+}
+
+/* Harvous 4 preview: the Write button — the one filled control in the toolbar, because it
+   is the one thing you came to do. Accent blue is action, per the design system. */
+.proto-toolbar-write {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--pds-radius-button);
+  background: var(--pds-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: var(--pds-shadow-accent-button);
+  transition: background var(--pds-duration-press) ease;
+}
+.proto-toolbar-write:hover:not(:disabled) {
+  background: var(--pds-accent-pressed);
+}
+.proto-toolbar-write:focus-visible {
+  outline: 2px solid var(--pds-accent);
+  outline-offset: 2px;
+}
+.proto-toolbar-write:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 640px) {
+  .proto-toolbar-write span {
+    display: none;
+  }
+  .proto-toolbar-write {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* Harvous 4 preview: the tray holds one system card at a time. */
+.proto-v4-tray > * + * {
+  display: none;
+}
+.proto-v4-tray:empty {
+  display: none;
+}
+
+/*
+ * Harvous 4 preview: Today without tabs. Each deck shows one card at a time under its own
+ * eyebrow — Pick up, then Remember, then Review — so the first screen holds the passage and
+ * a card from each, not a tab group to choose between.
+ */
+.proto-feed-today--v4 .proto-feed-tabs__bar {
+  display: none;
+}
+.proto-feed-today--v4 .proto-feed-tabs__panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pds-space-5, 24px);
+}
+.proto-feed-today--v4 [data-today-tab='suggestions'] {
+  order: 1;
+}
+.proto-feed-today--v4 [data-today-tab='review'] {
+  order: 2;
+}
+.proto-feed-today--v4 .proto-feed-tabs__panel:not(:has(.proto-deck:not([data-count='0']))) {
+  display: none;
+}
+.proto-feed-today--v4 .proto-feed-tabs .proto-deck__eyebrow {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}

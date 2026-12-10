@@ -15,6 +15,8 @@ import Icon from '@/components/react/Icon';
 import { SHELL_SWITCH_STATE, useInAppBackTarget } from '../../lib/in-app-back';
 import { toast } from '@/utils/toast';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
+import { playSound } from '@/utils/sounds';
 import ShellModeSegmented from './ShellModeSegmented';
 import { useNote } from '../../hooks/queries/useNote';
 import { useForeignSharedNote } from '../../hooks/useForeignSharedNote';
@@ -425,6 +427,7 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
    */
   const { mode, isOnReadPage, hasNoteToResume, openActivity, openNote, openReader } =
     useShellModeNav();
+  const harvous4 = isHarvous4Preview();
 
   const onSidebarButton = () => {
     if (isMobileSidebar) toggleDrawer();
@@ -560,6 +563,7 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
         ) : null}
         {/* The three things you can be doing here, as one control. */}
         <ShellModeSegmented
+          harvous4={harvous4}
           mode={mode}
           unseenLabel={unseen.label}
           hasNoteToResume={hasNoteToResume}
@@ -861,6 +865,25 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
           {/* Offline, saving, or failed — nothing at all while caught up. A guest has nothing
               to sync. */}
           {isGuest ? null : <PrototypeSyncStatusButton />}
+
+          {/* Harvous 4 preview: writing is an action, not a place. Always a fresh page —
+              the note you left is under Pick up on Today and in Search's recents. */}
+          {harvous4 ? (
+            <button
+              type="button"
+              className="proto-toolbar-write"
+              onClick={() => {
+                playSound('nav.select');
+                onCompose();
+              }}
+              disabled={(!homeSpaceId && !isGuest) || !(canComposeInContext || isGuest)}
+              title={canComposeInContext || isGuest ? composeDestinationLabel : 'Writing is not available here yet'}
+              aria-label={canComposeInContext || isGuest ? composeDestinationLabel : 'Writing is not available here yet'}
+            >
+              <Icon name="pen-to-square" size={14} />
+              <span>Write</span>
+            </button>
+          ) : null}
 
           <AccountMenu iconSize={PROTO_TOOLBAR_ORB_ICON_SIZE} />
         </div>

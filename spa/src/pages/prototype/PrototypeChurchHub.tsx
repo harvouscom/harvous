@@ -14,6 +14,7 @@
  * `PrototypeHomeSection` renders on the day sheet. That is why this was a hosting change and
  * never a rewrite, and why the deletion of the rail's half was a deletion.
  */
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 import { useMemo, useState } from 'react';
 import Icon from '@/components/react/Icon';
 import { useProtoShell } from '../../layouts/proto-shell-context';
@@ -807,7 +808,7 @@ export default function PrototypeChurchHub() {
                   ariaLabel="Show"
                   options={[
                     { value: 'groups', label: 'Groups' },
-                    { value: 'tools', label: 'Tools' },
+                    { value: 'tools', label: isHarvous4Preview() ? 'Lead' : 'Tools' },
                   ]}
                   value={hubTab}
                   onChange={setHubTab}

@@ -2,6 +2,7 @@
  * List view popover — Notes, Folders, Highlights, Scripture (native SidebarPanelView parity).
  * Icon-only trigger lives in the sidebar toolbar cluster (desktop column + mobile drawer header).
  */
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '@/components/react/Icon';
@@ -43,7 +44,7 @@ const LIST_VIEW_POPOVER_FALLBACK_HEIGHT = 220;
 function listModeShortLabel(mode: SidebarListMode): string {
   switch (mode) {
     case 'notes':      return 'Notes';
-    case 'folders':    return 'Folders';
+    case 'folders':    return isHarvous4Preview() ? 'Topics' : 'Folders';
     case 'highlights': return 'Highlights';
     case 'scripture':  return 'Scripture';
     case 'threads':    return 'Threads';

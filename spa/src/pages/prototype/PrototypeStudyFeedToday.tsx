@@ -32,6 +32,7 @@
  * It still takes the whole of `useHomeSurfaceData` as one prop, so a value added there cannot go
  * unnoticed here.
  */
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 import PrototypeHomeRow from './PrototypeHomeRow';
 import ProtoDeck, { DECK_SHOW_EVENT } from './ProtoDeck';
 import PrototypeHomeThisSunday from './PrototypeHomeThisSunday';
@@ -155,6 +156,12 @@ export default function PrototypeStudyFeedToday({
   onStepAction: (id: OnboardingStepId) => void;
 }) {
   const { homeSpaceId } = usePrototypeHomeSpaceId();
+  /*
+   * Harvous 4 preview: no tabs. Today's passage, one Pick up, one Remember — each deck shows a
+   * card at a time, which is the budget. Church rows move to the church's own space, filing is
+   * automatic (topics), and the Bible shelf leaves the first screen.
+   */
+  const harvous4 = isHarvous4Preview();
   const libraryNav = useLibraryPanelNav();
   /* Which Up next card is in front, so a recall prompt counts as seen only when it is. */
   const [upNextShownId, setUpNextShownId] = useState<string | null>(null);
@@ -224,7 +231,7 @@ export default function PrototypeStudyFeedToday({
   const onboarding = <PrototypeOnboardingDock variant="deck" onStepAction={onStepAction} />;
 
   return (
-    <div className="proto-feed-today">
+    <div className={harvous4 ? 'proto-feed-today proto-feed-today--v4' : 'proto-feed-today'}>
       {/*
         * Today's passage, on its own above the tabs, until you act on it — the day's one offer
         * that is new every day, so it is not filed behind a tab. Acted on, it folds to its row in
@@ -236,7 +243,7 @@ export default function PrototypeStudyFeedToday({
 
       <div className="proto-feed-tabs">
         <div className="proto-feed-tabs__bar">
-          {tabs.length > 1 ? (
+          {!harvous4 && tabs.length > 1 ? (
             <ProtoChipBar
               ariaLabel="Today"
               options={tabs}
@@ -246,7 +253,7 @@ export default function PrototypeStudyFeedToday({
           ) : null}
         </div>
         <div ref={panelsRef} className="proto-feed-tabs__panels">
-          <div className="proto-feed-tabs__panel" data-today-tab="pickup" role="tabpanel" hidden={activeTab !== 'pickup'}>
+          <div className="proto-feed-tabs__panel" data-today-tab="pickup" role="tabpanel" hidden={!harvous4 && activeTab !== 'pickup'}>
             <ProtoDeck label="Pick up" expand>
               {onboardingLeads ? onboarding : null}
               {continueRow ? (
@@ -293,18 +300,22 @@ export default function PrototypeStudyFeedToday({
           </div>
           {/* Review decides its own visibility, including whether it exists at all for this
               account; an empty Review simply leaves its tab out. */}
-          <div className="proto-feed-tabs__panel" data-today-tab="review" role="tabpanel" hidden={activeTab !== 'review'}>
+          <div className="proto-feed-tabs__panel" data-today-tab="review" role="tabpanel" hidden={!harvous4 && activeTab !== 'review'}>
             <PrototypeReviewSection />
           </div>
-          <div className="proto-feed-tabs__panel" data-today-tab="suggestions" role="tabpanel" hidden={activeTab !== 'suggestions'}>
+          <div className="proto-feed-tabs__panel" data-today-tab="suggestions" role="tabpanel" hidden={!harvous4 && activeTab !== 'suggestions'}>
             <ProtoDeck
-              label="Suggestions"
+              label={harvous4 ? 'Remember' : 'Suggestions'}
               spotlight="home-up-next"
               onActiveChange={setUpNextShownId}
               expand
             >
-              <PrototypeHomeThisSunday homeSpaceId={homeSpaceId ?? ''} />
-              <PrototypeHomeChurchFeed />
+              {harvous4 ? null : (
+                <>
+                  <PrototypeHomeThisSunday homeSpaceId={homeSpaceId ?? ''} />
+                  <PrototypeHomeChurchFeed />
+                </>
+              )}
               {/*
                 * The shelf's own rows, not a copy of them: the overflow with snooze and dismiss is the
                 * carousel's, and rebuilding a second one here is how two menus start disagreeing about
@@ -317,7 +328,7 @@ export default function PrototypeStudyFeedToday({
                 onOpened={handleRecallOpened}
                 onRecallSynced={handleRecallSynced}
                 homeSpaceId={homeSpaceId}
-                shownId={activeTab === 'suggestions' ? upNextShownId : null}
+                shownId={harvous4 || activeTab === 'suggestions' ? upNextShownId : null}
               />
               {/* A Thread with enough in it to be worth a path through. Renders nothing when there
                   is no such Thread, when one already has a challenge open, or without the key. */}
@@ -327,7 +338,7 @@ export default function PrototypeStudyFeedToday({
               ) : null}
               {/* Filing is a suggestion like any other. It opens the unfiled notes themselves, in
                   select mode — the row names a job, so it lands where the job is done. */}
-              {looseCount >= LOOSE_MIN ? (
+              {!harvous4 && looseCount >= LOOSE_MIN ? (
                 <PrototypeHomeRow
                   deckId="unfiled"
                   icon="folder"
@@ -348,7 +359,7 @@ export default function PrototypeStudyFeedToday({
 
       {/* My Bible — a standing picture, not an offer, so it sits under the decks rather than
           in one. Renders nothing until there is something on the shelf. */}
-      <PrototypeHomeBibleShelfCard coverage={home.bibleCoverage} />
+      {harvous4 ? null : <PrototypeHomeBibleShelfCard coverage={home.bibleCoverage} />}
     </div>
   );
 }

@@ -11,6 +11,8 @@
  * a decision rather than a side effect of what some component imports.
  */
 import './styles/prototype-components.css';
+/* Reads ?v4= before the router can rewrite the URL. */
+import './lib/harvous4-preview';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';

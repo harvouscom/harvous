@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { isHarvous4Preview, setHarvous4Preview } from '../../../lib/harvous4-preview';
 import Icon from '@/components/react/Icon';
 import {
   BG_PRESETS,
@@ -176,6 +177,32 @@ export default function PrototypeAppearancePage() {
           onPickImage={onPickImagePreset}
         />
       )}
+
+      {/* Harvous 4 preview — the Quiet desk direction, off by default. Reloads to apply. */}
+      <div className="proto-settings__inset" style={{ marginTop: 20 }}>
+        <SettingsGroup>
+          <button
+            type="button"
+            className="proto-note-row"
+            role="switch"
+            aria-checked={isHarvous4Preview()}
+            onClick={() => setHarvous4Preview(!isHarvous4Preview())}
+            style={rowStyle}
+          >
+            <span style={{ display: 'grid', gap: 2 }}>
+              <span className="pds-list-title">Harvous 4 preview</span>
+              <span className="pds-caption" style={{ color: 'var(--pds-text-secondary)' }}>
+                Today and Bible, a Write button, a calmer Today, Topics, and Lead. Reloads the app.
+              </span>
+            </span>
+            {isHarvous4Preview() ? (
+              <span style={{ color: 'var(--pds-accent)', display: 'flex' }} aria-hidden>
+                <Icon name="check" size={14} />
+              </span>
+            ) : null}
+          </button>
+        </SettingsGroup>
+      </div>
     </SettingsShell>
   );
 }

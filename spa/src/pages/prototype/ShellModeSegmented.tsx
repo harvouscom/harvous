@@ -39,6 +39,7 @@ export default function ShellModeSegmented({
   spaceLabel,
   spaceMenuOpen = false,
   hasSpaceMenu = true,
+  harvous4 = false,
   onOpenSpaceMenu = () => {},
   spaceMenuTriggerRef,
   unseenLabel = null,
@@ -72,6 +73,11 @@ export default function ShellModeSegmented({
   /** Whether pressing this on Activity actually opens a menu — false for a guest, who has
       no spaces to switch between and gets an explanation instead. */
   hasSpaceMenu?: boolean;
+  /**
+   * Harvous 4 preview: two halves, Today and Bible. Writing moves to the toolbar's Write
+   * button, which always starts a fresh note, so the Note half no longer has two jobs.
+   */
+  harvous4?: boolean;
 }) {
   /*
    * The Activity half says what it will do, which changes with where you are. On Activity
@@ -79,7 +85,11 @@ export default function ShellModeSegmented({
    * describing the job it no longer has.
    */
   const activityBase =
-    mode === 'activity' && hasSpaceMenu ? `${spaceLabel ?? 'My Home'} — switch space` : 'Activity';
+    mode === 'activity' && hasSpaceMenu
+      ? `${spaceLabel ?? 'My Home'} — switch space`
+      : harvous4
+        ? 'Today'
+        : 'Activity';
   /* Comma, not a third dash — the base label already spends two on naming its two jobs. */
   const activityLabel = unseenLabel ? `${activityBase}, ${unseenLabel}` : activityBase;
   const noteLabel = hasNoteToResume
@@ -96,12 +106,14 @@ export default function ShellModeSegmented({
     <div
       className="proto-toolbar-seg proto-seg-track"
       role="group"
-      aria-label="Activity, note, or Bible"
+      aria-label={harvous4 ? 'Today or Bible' : 'Activity, note, or Bible'}
+      /* Writing has no half in the preview, so on a note no half is the current one. */
+      data-thumb={harvous4 && mode === 'note' ? 'none' : undefined}
       /* All three halves always render, so the thumb always has somewhere to be. */
       style={
         {
-          '--proto-seg-index': MODE_INDEX[mode],
-          '--proto-seg-count': 3,
+          '--proto-seg-index': harvous4 && mode === 'note' ? 0 : MODE_INDEX[mode],
+          '--proto-seg-count': harvous4 ? 2 : 3,
         } as CSSProperties
       }
     >
@@ -171,6 +183,7 @@ export default function ShellModeSegmented({
       {/* N stays "new note" from anywhere, so it is only advertised on the half that would
           actually compose — a keycap reading N under a button labelled "Back to your note"
           would be claiming something the click does not do. */}
+      {harvous4 ? null : (
       <PrototypeToolbarShortcutItem
         shortcut={hasNoteToResume ? undefined : 'N'}
         showShortcut={showShortcuts}
@@ -191,6 +204,7 @@ export default function ShellModeSegmented({
           <Icon name="pen-to-square" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
         </button>
       </PrototypeToolbarShortcutItem>
+      )}
 
     </div>
   );

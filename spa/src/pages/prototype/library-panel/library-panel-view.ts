@@ -15,6 +15,7 @@
  *
  * Nothing here is persisted. Every open derives its view from where the reader already is.
  */
+import { isHarvous4Preview } from '../../../lib/harvous4-preview';
 import type { ScriptureDrillState } from '../sidebar-universal-search';
 /* Type-only, and it must stay that way: this module is in the eager graph (proto-shell-context
    and NativeToolbar both import it), so a value import would drag the tab table and its icon
@@ -159,7 +160,7 @@ export function libraryDrillKind(view: LibraryPanelView): string | null {
 export const LIBRARY_TAB_LABELS: Record<LibraryTab, string> = {
   all: 'Everything',
   notes: 'Notes',
-  folders: 'Folders',
+  folders: isHarvous4Preview() ? 'Topics' : 'Folders',
   threads: 'Threads',
   highlights: 'Highlights',
   scripture: 'Scripture',

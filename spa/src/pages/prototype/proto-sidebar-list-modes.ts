@@ -1,5 +1,6 @@
 import type { IconName } from '@/components/react/Icon';
 import type { SidebarListMode } from '../../layouts/proto-shell-context';
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 
 export type SidebarListModeEntry = {
   mode: SidebarListMode;
@@ -9,7 +10,7 @@ export type SidebarListModeEntry = {
 
 export const SIDEBAR_LIST_MODES: readonly SidebarListModeEntry[] = [
   { mode: 'notes', icon: 'note-sticky', label: 'Notes' },
-  { mode: 'folders', icon: 'folder', label: 'Folders' },
+  { mode: 'folders', icon: 'folder', label: isHarvous4Preview() ? 'Topics' : 'Folders' },
   { mode: 'threads', icon: 'arrow-right-arrow-left', label: 'Threads' },
   { mode: 'highlights', icon: 'highlighter', label: 'Highlights' },
   { mode: 'scripture', icon: 'scroll', label: 'Scripture' },

@@ -1,3 +1,4 @@
+import { isHarvous4Preview } from '../../lib/harvous4-preview';
 import { highlightEntryKindIconName } from './proto-highlight-subtitle';
 
 export type SidebarSearchResultKind =
@@ -54,7 +55,7 @@ export const SIDEBAR_ELSEWHERE_TYPE_OPTIONS: {
 }[] = [
   { id: 'all', label: 'All' },
   { id: 'notes', label: 'Notes', iconName: 'note-sticky' },
-  { id: 'folders', label: 'Folders', iconName: 'folder' },
+  { id: 'folders', label: isHarvous4Preview() ? 'Topics' : 'Folders', iconName: 'folder' },
   { id: 'threads', label: 'Threads', iconName: 'arrow-right-arrow-left' },
   { id: 'highlights', label: 'Highlights', iconName: 'highlighter' },
   { id: 'scripture', label: 'Scripture', iconName: 'scroll' },
