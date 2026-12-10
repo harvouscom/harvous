@@ -55,6 +55,7 @@ import { LOOSE_MIN, type useHomeSurfaceData } from './use-home-surface-data';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import ProtoChipBar from './components/ProtoChipBar';
+import { useReviewInbox } from '../../hooks/queries/useReview';
 import type { SpaceNoteRow } from '../../hooks/queries/useSpace';
 import type { OnboardingStepId } from '@/utils/onboarding-state';
 
@@ -92,6 +93,13 @@ const TODAY_TABS: { id: TodayTab; label: string }[] = [
 
 /** The tab you left Home on, on this device — a convenience, never a fact about the account. */
 const TODAY_TAB_KEY = 'harvous-home-today-tab';
+/** The local day that choice was made on. A choice from an earlier day yields to a waiting sitting. */
+const TODAY_TAB_DAY_KEY = 'harvous-home-today-tab-day';
+
+function localDayKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+}
 
 function readTodayTab(): TodayTab {
   try {
@@ -101,6 +109,39 @@ function readTodayTab(): TodayTab {
     /* private window or blocked storage: start on Pick up */
   }
   return 'pickup';
+}
+
+function choseTabToday(): boolean {
+  try {
+    return window.localStorage.getItem(TODAY_TAB_DAY_KEY) === localDayKey();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Review's mark on its chip: a ring that fills as today's sitting is answered. Shown only while
+ * the sitting is under way or waiting — it says how far you have come, never how much is owed.
+ */
+function ReviewChipRing({ answered, goal }: { answered: number; goal: number }) {
+  const r = 5;
+  const c = 2 * Math.PI * r;
+  const done = Math.min(1, Math.max(0, answered / goal));
+  return (
+    <svg className="proto-chip__ring" width={12} height={12} viewBox="0 0 12 12" aria-hidden>
+      <circle cx={6} cy={6} r={r} className="proto-chip__ring-track" />
+      {done > 0 ? (
+        <circle
+          cx={6}
+          cy={6}
+          r={r}
+          className="proto-chip__ring-fill"
+          strokeDasharray={`${c * done} ${c}`}
+          transform="rotate(-90 6 6)"
+        />
+      ) : null}
+    </svg>
+  );
 }
 
 /**
@@ -163,7 +204,27 @@ export default function PrototypeStudyFeedToday({
   const counts = useDeckCounts(panelsRef);
   /* Offer only the tabs with something in them, and fall back to the first that has anything
      when the one you left on has emptied — answering today's last question empties Review. */
-  const tabs = TODAY_TABS.filter((tab) => counts[tab.id] > 0);
+  const reviewToday = useReviewInbox().data?.today ?? null;
+  const sittingWaits =
+    reviewToday != null && reviewToday.goal > 0 && reviewToday.answered < reviewToday.goal;
+  /*
+   * A sitting that is waiting is the day's one thing to do, so Today opens on it — unless you
+   * already chose a tab today, which this never overrides.
+   */
+  const openedOnReview = useRef(false);
+  useEffect(() => {
+    if (openedOnReview.current || !sittingWaits || counts.review === 0) return;
+    openedOnReview.current = true;
+    if (!choseTabToday()) setChosenTab('review');
+  }, [sittingWaits, counts.review]);
+  const tabs = TODAY_TABS.filter((tab) => counts[tab.id] > 0).map((tab) =>
+    tab.id === 'review' && sittingWaits && reviewToday
+      ? {
+          ...tab,
+          trailing: <ReviewChipRing answered={reviewToday.answered} goal={reviewToday.goal} />,
+        }
+      : tab,
+  );
   const activeTab: TodayTab = counts[chosenTab] > 0 ? chosenTab : (tabs[0]?.id ?? chosenTab);
   /*
    * Something inside a tab asked to be shown — today's passage, folded into Suggestions, when a
@@ -186,6 +247,7 @@ export default function PrototypeStudyFeedToday({
     setChosenTab(tab);
     try {
       window.localStorage.setItem(TODAY_TAB_KEY, tab);
+      window.localStorage.setItem(TODAY_TAB_DAY_KEY, localDayKey());
     } catch {
       /* the choice still holds for this visit */
     }

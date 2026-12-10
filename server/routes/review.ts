@@ -55,6 +55,7 @@ import {
   deferReviewItem,
   getReviewItem,
   composeTodaySittingFor,
+  listHeldSince,
   listReviewItems,
   nextScheduledReviewAt,
   recordReviewEvent,
@@ -176,6 +177,15 @@ route.get('/api/review/inbox', requireAuth, rateLimit('read'), requireReviewAcce
      * how it was reported, three times, by someone who could see the feature existed and had
      * never been shown a single item.
      */
+    /*
+     * Once the sitting is done, what it left the reader with: up to three things that are holding
+     * now. Built only on a finished day, so the ordinary load pays nothing for it.
+     */
+    const holding =
+      since && items.length === 0 && sitting.answered > 0
+        ? await buildReviewItemViews(auth.userId, await listHeldSince(auth.userId, since))
+        : [];
+
     const coldStart = items.length === 0 && scope.access === 'full' ? await engineColdStartFor(auth.userId, now) : null;
 
     return c.json({
@@ -188,6 +198,7 @@ route.get('/api/review/inbox', requireAuth, rateLimit('read'), requireReviewAcce
          that answers "is there more" has to be the built one. See the note above the cut. */
       hasMore: sitting.askableDue.some((row) => !shownIds.has(row.id)) || sitting.dueHitLimit,
       today,
+      holding,
       coldStart: coldStart
         ? { ready: coldStart.ready, needed: coldStart.needed, opensAt: coldStart.opensAt?.toISOString() ?? null }
         : null,

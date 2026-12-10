@@ -87,6 +87,8 @@ export interface ReviewInboxResponse {
    * "See all" exactly as it always did.
    */
   today?: { answered: number; goal: number } | null;
+  /** Once today's sitting is done: up to three things answered today that are holding now. */
+  holding?: ReviewItemView[];
   coldStart: {
     ready: number;
     needed: number;
@@ -145,7 +147,14 @@ export interface ReviewRevealResponse {
   context?: {
     sourceLabel: string | null;
     sourceAt: string | null;
-    annotation: { quote: string | null; thought: string | null } | null;
+    annotation: {
+      quote: string | null;
+      thought: string | null;
+      /** The highlight's id and which field holds its thought, for adding a line to it. */
+      entryId?: string;
+      field?: 'miniNoteBody' | 'notesBody';
+      thoughtHtml?: string;
+    } | null;
   } | null;
   keywords?: { count: number } | null;
   before?: { options: string[] } | null;
