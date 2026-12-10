@@ -5,24 +5,31 @@
  * and showed only a reference, so the passage was something you had to go and fetch before
  * you could decide whether it spoke to you. This puts the words where the day starts.
  *
- * A signed epigraph (Nov 2026). A small head names the card and holds its ×; the words come
- * first, large, in the reading face; a dash, the reference and the translation sign them; and
- * two labeled buttons sit on their own row under a hairline. It replaced the plain epigraph (a
- * hung quote mark, two bare icon buttons on the reference line), which Derek found unfinished,
- * and he picked it over a Home-row header because it keeps the card unlike the rows around it.
- * Earlier rounds tried a margin column, a running head, the day's sky behind the reference, and
- * four paper and glass headers; all read as decoration rather than as a different card.
+ * Just the words (Dec 2026). The words come first, in the reading face, signed by a dash, the
+ * reference and the translation; that is the whole card. A tap on it opens the chapter, the way
+ * a Home row opens its note, and one ⋯ holds Write a note and Not today. It replaced the signed
+ * epigraph (a label row with the ×, a hairline, two full-width buttons), which Derek found
+ * messy and too tall; he picked this from four compact concepts over a one-line button strip.
+ * Still unlike the Home rows: it leads with Scripture rather than a row's tile and title.
  *
  * It is here until you act on it. Opening it in the reader or writing about it — here or on
  * another device — folds it down to the row in Suggestions for the rest of the day. "Not
  * today" hides both, as it always has.
  */
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '@/components/react/Icon';
 import { TRANSLATIONS } from '@/data/translations';
 import type { SpaceNoteRow } from '../../hooks/queries/useSpace';
 import type { VotdToday } from '../../lib/votd-today';
 import { useDailyPassageActions } from './use-daily-passage-actions';
+import { useDismissOnOutside } from '../../hooks/usePopoverDismiss';
+import { computeRightAnchoredPopoverPosition } from './proto-popover-position';
+import { PROTO_TOOLBAR_POPOVER_OFFSET } from './proto-toolbar-tokens';
+
+/** Matches `.proto-daily-passage__menu`; used only until the real popover can be measured. */
+const MENU_WIDTH = 200;
+const MENU_FALLBACK_HEIGHT = 92;
 
 export const DAILY_PASSAGE_SECTION_TITLE = 'Today’s passage';
 /** A Catholic reader's card: the day's Mass Gospel in the passage's place, the same card. */
@@ -71,6 +78,63 @@ export default function PrototypeDailyPassageCard({
     return () => observer.disconnect();
   }, [markup, expanded]);
 
+  /*
+   * The ⋯ menu, portaled like a Home row's (`PrototypeReviewRow`): the dismiss hook watches the
+   * portaled card, and exempts the trigger so the control that opened it can close it.
+   */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [anchorPos, setAnchorPos] = useState<{ top: number; left: number } | null>(null);
+  useDismissOnOutside(popoverRef, () => setMenuOpen(false), menuOpen, {
+    ignoreSelector: '.proto-daily-passage__more',
+  });
+  useLayoutEffect(() => {
+    if (!menuOpen) {
+      setAnchorPos(null);
+      return undefined;
+    }
+    const update = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const measured = popoverRef.current?.getBoundingClientRect();
+      const pos = computeRightAnchoredPopoverPosition(
+        rect,
+        measured?.width || MENU_WIDTH,
+        measured?.height || MENU_FALLBACK_HEIGHT,
+        PROTO_TOOLBAR_POPOVER_OFFSET,
+      );
+      setAnchorPos({ top: pos.top, left: pos.left });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [menuOpen]);
+
+  /* Closed before the action runs: both take the card away, and a menu closing on a card that
+     is already gone paints over whatever moved up. */
+  const choose = (act: () => void) => () => {
+    setMenuOpen(false);
+    act();
+  };
+
+  /*
+   * A tap on the card opens the chapter, as a Home row opens its note. Not when the tap lands
+   * on a control (the ⋯, a folded passage that opens on tap), and not when it ends a selection:
+   * someone copying a phrase out of the verse has not asked to leave.
+   */
+  const readFromCard = (e: MouseEvent<HTMLDivElement>) => {
+    const target = e.target as Element | null;
+    if (target?.closest('button, a, [role="button"]')) return;
+    const selection = typeof window !== 'undefined' ? window.getSelection() : null;
+    if (selection && !selection.isCollapsed && selection.toString().trim()) return;
+    openInReader();
+  };
+
   if (!homeSpaceId || hidden) return null;
 
   const translation = TRANSLATIONS[votd.translation];
@@ -86,24 +150,13 @@ export default function PrototypeDailyPassageCard({
     /* The surface is the card's own, so a dismissed passage takes its panel with it. */
     <div className="proto-glass-surface proto-glass-surface--panel proto-list-panel proto-feed-today__passage">
       {/* The reminder link scrolls to this anchor, whichever shape the passage is in. */}
-      <div className="proto-daily-passage" id="todays-passage" role="region" aria-label={title}>
-        {/* A small head that names the card and holds its ×, so the × sits on a line with
-            something rather than floating in the corner (Nov 2026, Derek picked this "signed
-            epigraph" over a Home-row header, because it keeps the card unlike the rows). */}
-        <div className="proto-daily-passage__head">
-          <span className="proto-daily-passage__label" aria-hidden>
-            {title}
-          </span>
-          <button
-            type="button"
-            className="proto-side-panel__action-btn proto-daily-passage__dismiss"
-            aria-label="Dismiss today's passage"
-            title="Not today"
-            onClick={dismiss}
-          >
-            <Icon name="xmark" size={12} aria-hidden />
-          </button>
-        </div>
+      <div
+        className="proto-daily-passage"
+        id="todays-passage"
+        role="region"
+        aria-label={title}
+        onClick={readFromCard}
+      >
         <div className="proto-daily-passage__words">
           <p
             ref={textRef}
@@ -117,7 +170,10 @@ export default function PrototypeDailyPassageCard({
                   tabIndex: 0,
                   'aria-expanded': false,
                   'aria-label': 'Show the whole passage',
-                  onClick: () => setExpanded(true),
+                  onClick: (e: MouseEvent) => {
+                    e.stopPropagation();
+                    setExpanded(true);
+                  },
                   onKeyDown: (e: KeyboardEvent) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
@@ -129,41 +185,71 @@ export default function PrototypeDailyPassageCard({
             dangerouslySetInnerHTML={markup}
           />
         </div>
-        {/* The signature: a dash, the reference, and the translation, under the words the way a
-            quotation is signed. */}
-        <div className="proto-daily-passage__sig">
-          <span className="proto-daily-passage__dash" aria-hidden>
-            {'\u2014'}
-          </span>
-          <h3 className="proto-daily-passage__title">{reference}</h3>
-          <span
-            className="proto-daily-passage__trans"
-            title={translation?.name ?? votd.translation}
-            aria-label={`Translation: ${translation?.name ?? votd.translation}`}
-          >
-            {(translation?.abbreviation ?? votd.translation).toUpperCase()}
+        {/* The signature under the words, and one ⋯ for the rest. The reference is the
+            keyboard's way into the reader; a tap anywhere else on the card goes there too. */}
+        <div className="proto-daily-passage__line">
+          <div className="proto-daily-passage__sig">
+            <span className="proto-daily-passage__dash" aria-hidden>
+              {'\u2014'}
+            </span>
+            <h3 className="proto-daily-passage__title">
+              <button
+                type="button"
+                className="proto-daily-passage__read"
+                aria-label={`Read chapter, ${reference}`}
+                onClick={openInReader}
+              >
+                {reference}
+              </button>
+            </h3>
+            <span
+              className="proto-daily-passage__trans"
+              title={translation?.name ?? votd.translation}
+              aria-label={`Translation: ${translation?.name ?? votd.translation}`}
+            >
+              {(translation?.abbreviation ?? votd.translation).toUpperCase()}
+            </span>
+          </div>
+          <span className="proto-daily-passage__more">
+            <button
+              ref={triggerRef}
+              type="button"
+              className="proto-side-panel__action-btn"
+              aria-label={`More for ${title.toLowerCase()}`}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((wasOpen) => !wasOpen)}
+            >
+              <Icon name="ellipsis-vertical" size={14} aria-hidden />
+            </button>
           </span>
         </div>
-        {/* Two labeled buttons on their own row, equal halves, under a hairline. Labeled because
-            two bare icons did not say what they did; both secondary so the words stay loudest. */}
-        <div className="proto-daily-passage__foot">
-          <button
-            type="button"
-            className="proto-settings-btn proto-settings-btn--secondary proto-daily-passage__action"
-            onClick={openInReader}
-          >
-            <Icon name="book-open" size={14} aria-hidden />
-            Read chapter
-          </button>
-          <button
-            type="button"
-            className="proto-settings-btn proto-settings-btn--secondary proto-daily-passage__action"
-            onClick={takeNote}
-          >
-            <Icon name={todaysNote ? 'note-sticky' : 'pen-to-square'} size={14} aria-hidden />
-            {noteActionLabel}
-          </button>
-        </div>
+        {menuOpen && typeof document !== 'undefined'
+          ? createPortal(
+              <div
+                ref={popoverRef}
+                className="proto-menu__popover proto-menu__popover--list-view proto-daily-passage__menu"
+                role="menu"
+                aria-label={title}
+                /* Off-screen until measured, so the first paint is never in the wrong place. */
+                style={{ top: anchorPos?.top ?? -9999, left: anchorPos?.left ?? 0 }}
+              >
+                <button type="button" role="menuitem" className="proto-menu-item" onClick={choose(takeNote)}>
+                  <span className="proto-menu-item__icon" aria-hidden>
+                    <Icon name={todaysNote ? 'note-sticky' : 'pen-to-square'} size={14} />
+                  </span>
+                  <span className="proto-menu-item__label">{noteActionLabel}</span>
+                </button>
+                <button type="button" role="menuitem" className="proto-menu-item" onClick={choose(dismiss)}>
+                  <span className="proto-menu-item__icon" aria-hidden>
+                    <Icon name="xmark" size={14} />
+                  </span>
+                  <span className="proto-menu-item__label">Not today</span>
+                </button>
+              </div>,
+              document.body,
+            )
+          : null}
       </div>
     </div>
   );
