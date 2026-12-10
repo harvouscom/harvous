@@ -11,7 +11,6 @@ const base = {
   sourceSpaceType: 'personal',
   channel: { type: 'public', orgId: 'org_1', deletedAt: null },
   callerLeadsChannel: true,
-  approvalRequired: false,
 };
 
 describe('decidePlanPublishToChannel', () => {
@@ -56,9 +55,8 @@ describe('decidePlanPublishToChannel', () => {
     ).toMatchObject({ code: 'CHANNEL_NOT_FOUND' });
   });
 
-  it('honours content approval like add-note does', () => {
-    const d = decidePlanPublishToChannel({ ...base, approvalRequired: true });
-    expect(d).toMatchObject({ ok: false, status: 409, code: 'CONTENT_APPROVAL_REQUIRED' });
+  it('leaves approval to the route, which sends the plan for review instead of refusing it', () => {
+    expect(decidePlanPublishToChannel(base)).toEqual({ ok: true });
   });
 });
 
@@ -68,6 +66,13 @@ describe('publish route wiring', () => {
   it('proves staff, sponsorship-gated, before the decision', () => {
     expect(route).toMatch(/sponsorshipGated: true/);
     expect(route.indexOf('resolveChurchOrgAccess(')).toBeLessThan(route.indexOf('decidePlanPublishToChannel('));
+  });
+
+  it('sends a plan for review, or schedules it, through the note rule', () => {
+    expect(route).toContain('planSubmission({ approvalRequired, publishAt: when.publishAt })');
+    expect(route).toContain('planThreadId: threadId');
+    // Something already waiting goes out through its own row, so it is claimed once.
+    expect(route.indexOf('publishSubmission(open.id')).toBeGreaterThan(-1);
   });
 
   it('is mounted in the app', () => {

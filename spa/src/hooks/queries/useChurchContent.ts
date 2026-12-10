@@ -20,7 +20,12 @@ export type ChurchContentSubmission = {
   reviewNote: string | null;
   publishedAt: string | null;
   createdAt: string;
+  /** A whole study plan; `noteId` is its first step and `title` the plan's. */
+  plan?: PlanRef | null;
 };
+
+/** A study plan in the Content list: one row, not one per step. */
+type PlanRef = { threadId: string; stepCount: number };
 
 export type ChurchPublishedItem = {
   noteId: string;
@@ -28,6 +33,7 @@ export type ChurchPublishedItem = {
   channel: ChannelRef;
   author: AuthorRef;
   publishedAt: string | null;
+  plan?: PlanRef | null;
 };
 
 export type ChurchContentResponse = {
@@ -57,6 +63,8 @@ export type NoteSubmissionsResponse = {
 export type SubmissionPreview = {
   note: { id: string; title: string; content: string; noteType: string };
   editedSinceSubmitted: boolean;
+  /** A study plan: its title and step titles in order. `note` is then its first step. */
+  plan?: { title: string; steps: string[] } | null;
 };
 
 export function churchContentQueryKey(userId: string | null | undefined, orgId: string | null | undefined) {

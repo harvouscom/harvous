@@ -164,8 +164,10 @@ describe('thread copy attribution schema', () => {
 
   it('constrains one copy of a shared thread per account', () => {
     const table = threadsTable();
-    expect(table).toContain("uniqueIndex('Threads_copiedFromThread_unique')");
-    expect(table).toContain('.on(table.userId, table.copiedFromThreadId)');
+    // Per place since plan publishing, but an import always lands with spaceId NULL, which the
+    // coalesce folds to one value: a repeat import is still refused.
+    expect(table).toContain("uniqueIndex('Threads_copiedFromThread_space_unique')");
+    expect(table).toContain(".on(table.userId, table.copiedFromThreadId, sql`coalesce(${table.spaceId}, '')`)");
   });
 
   it('keeps the index partial, so it covers only imported threads', () => {
@@ -177,6 +179,6 @@ describe('thread copy attribution schema', () => {
   it('fails a deploy whose database is missing either half', () => {
     const validator = source('server/db/validate-schema.ts');
     expect(validator).toContain("Threads: ['copiedFromThreadId', 'copiedFromAuthorId']");
-    expect(validator).toContain("Threads: ['Threads_copiedFromThread_unique']");
+    expect(validator).toContain("Threads: ['Threads_copiedFromThread_space_unique']");
   });
 });

@@ -262,7 +262,7 @@ export const Threads = pgTable(
       .on(table.spaceId)
       .where(sql`${table.spaceId} IS NOT NULL AND ${table.isPinned} = true`),
     /**
-     * One copy of any given shared Thread per account.
+     * One copy of any given shared Thread per account, per place it landed.
      *
      * Load-bearing, not decorative. The import route inserts this row first
      * inside its transaction and reads a 23505 back as "already imported", so
@@ -274,9 +274,16 @@ export const Threads = pgTable(
      * Partial because the constraint is only about imported Threads. NULLs are
      * distinct to a Postgres unique index anyway, so the predicate changes no
      * behaviour; it keeps the index to the rows it is actually about.
+     *
+     * Per place (`coalesce(spaceId, '')`) since Dec 2026, so church staff can publish one Home
+     * study plan into more than one channel (Derek, Dec 10 2026, canvas "How a published study
+     * plan reaches the congregation": A). Every import into Home writes spaceId NULL, which the
+     * coalesce folds to one value, so a repeat import is still refused. Replaced
+     * `Threads_copiedFromThread_unique` (userId, copiedFromThreadId): see
+     * `server/scripts/add-plan-publishing-schema.ts`.
      */
-    uniqueIndex('Threads_copiedFromThread_unique')
-      .on(table.userId, table.copiedFromThreadId)
+    uniqueIndex('Threads_copiedFromThread_space_unique')
+      .on(table.userId, table.copiedFromThreadId, sql`coalesce(${table.spaceId}, '')`)
       .where(sql`${table.copiedFromThreadId} IS NOT NULL`),
   ],
 );
@@ -2444,6 +2451,13 @@ export const ChurchContentSubmissions = pgTable('ChurchContentSubmissions', {
    * followers' Home card for that date shows the note.
    */
   serviceId: text('serviceId'),
+  /**
+   * Set when the submission is a whole study plan rather than one note: the author's own Home
+   * plan (a sequence Thread). `noteId` is then the plan's first step, which keeps the open-row
+   * index meaning "one open submission per plan per channel". Going live publishes a copy of the
+   * plan (`study-plan-publish.ts`) instead of adding `noteId` to the channel.
+   */
+  planThreadId: text('planThreadId'),
   status: text('status').notNull(),
   /** When it goes live. Null = as soon as it is approved. */
   publishAt: ts('publishAt'),
@@ -2474,7 +2488,7 @@ export const ChurchContentSubmissions = pgTable('ChurchContentSubmissions', {
  * All four are separate tables, never columns on `Notes`, `Threads` or `ChurchServices`: every
  * note and plan read path goes to members, and these are for leaders only
  * (`canManageSpaceThreadStructure`). Keyed by the *copy's* thread, not the group — the copy
- * guard is per person (`Threads_copiedFromThread_unique`), not per group.
+ * guard is per person and place (`Threads_copiedFromThread_space_unique`), not per group.
  */
 
 /** A step's leader notes and discussion questions. Row ids: `spg_…`. */

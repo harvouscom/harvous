@@ -28,6 +28,7 @@ export const ADDITIVE_CHURCH_CONTENT_DDL = [
     "noteId" text NOT NULL,
     "authorUserId" text NOT NULL,
     "serviceId" text,
+    "planThreadId" text,
     "status" text NOT NULL,
     "publishAt" timestamptz,
     "reviewedByUserId" text,
@@ -45,6 +46,8 @@ export const ADDITIVE_CHURCH_CONTENT_DDL = [
   `ALTER TABLE "ChurchContentSubmissions" ENABLE ROW LEVEL SECURITY`,
   // Added after the first apply (planner content → published): re-running this script adds it.
   `ALTER TABLE "ChurchContentSubmissions" ADD COLUMN IF NOT EXISTS "serviceId" text`,
+  // Added for study plan submissions (send for review, Later): re-running this script adds it.
+  `ALTER TABLE "ChurchContentSubmissions" ADD COLUMN IF NOT EXISTS "planThreadId" text`,
   // Off: every church publishes directly until an admin turns approval on.
   `ALTER TABLE "Churches" ADD COLUMN IF NOT EXISTS "contentApproval" boolean NOT NULL DEFAULT false`,
 ] as const;

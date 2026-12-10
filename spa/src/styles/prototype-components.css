@@ -13137,6 +13137,22 @@ html.harvous-prototype-route .pds-banner .pds-banner__action > button:disabled,
   margin: 0 0 0.6em;
 }
 
+/* A study plan under review: its steps, then the first one read in full. */
+.proto-church-content__steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--pds-text-primary);
+}
+
+.proto-church-content__step-label {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--pds-border);
+  color: var(--pds-text-secondary);
+}
+
 /* Engagement under ministry names: a small caption over each panel. */
 .proto-church-engagement__group + .proto-church-engagement__group {
   margin-top: 12px;

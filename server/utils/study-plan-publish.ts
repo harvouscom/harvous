@@ -11,20 +11,26 @@
  *
  *   - **A copy, not a move.** Moving the Home Thread would take the staffer's own progress and
  *     notes with it, and a plan from Discover would stop being theirs to walk.
- *   - **One publish per plan per person.** The copy carries `copiedFromThreadId` = the Home
- *     plan, so `Threads_copiedFromThread_unique` makes a second tap a no-op that points at the
- *     first channel copy. The source is a personal Thread, so `resolveSourcePlan` never treats
- *     it as a church plan and no "your church updated this plan" prompt appears.
- *   - **Approval is honoured.** With `Churches.contentApproval` on, someone without
- *     `review_content` is refused with `CONTENT_APPROVAL_REQUIRED`, like `add-note`.
+ *   - **One publish per plan per channel.** The copy carries `copiedFromThreadId` = the Home
+ *     plan, so `Threads_copiedFromThread_space_unique` makes a second tap into the same channel
+ *     a no-op that points at the copy already there, while another channel gets its own copy
+ *     (Derek, Dec 10 2026, canvas "How a published study plan reaches the congregation": A). The
+ *     source is a personal Thread, so `resolveSourcePlan` never treats it as a church plan and
+ *     no "your church updated this plan" prompt appears.
+ *   - **Approval and Later go through a submission.** With `Churches.contentApproval` on, or a
+ *     time ahead, the route writes a `ChurchContentSubmissions` row with `planThreadId`, and
+ *     `publishSubmission` (church-content.ts) calls `publishPlanSubmission` here when it goes
+ *     live: on approval, at its time, or on Publish now.
  *   - **Every step lands at once.** Members walk the plan at their own pace (Derek, Nov 26 2026).
  */
-import { db, first, Notes, Threads, UserMetadata, and, eq, inArray } from '../db';
+import { db, first, Notes, SpaceMemberships, Spaces, Threads, UserMetadata, and, eq, inArray } from '../db';
 import { nowISO } from '../db/dates';
 import { generateThreadId } from '@/utils/ids';
 import { ensurePersonalHomeSpace } from './ensure-personal-home-space';
 import { getEffectiveHighestSimpleNoteId } from './highest-simple-note-id';
 import { isUniqueViolationError } from './db-errors';
+import { broadcastInvalidation } from './realtime';
+import { staffLeadsChannel } from './church-review-access';
 import { parseSequenceNoteIds, serializeSequenceNoteIds } from './thread-sequence';
 import {
   buildCopiedStepRows,
@@ -50,7 +56,6 @@ export function decidePlanPublishToChannel(input: {
   sourceSpaceType: string | null;
   channel: { type: string | null; orgId: string | null; deletedAt: unknown } | null;
   callerLeadsChannel: boolean;
-  approvalRequired: boolean;
 }): PlanPublishDecision {
   const { thread, channel } = input;
   if (!thread || thread.userId !== input.actorId) {
@@ -74,15 +79,94 @@ export function decidePlanPublishToChannel(input: {
   if (!input.callerLeadsChannel) {
     return { ok: false, status: 404, code: 'CHANNEL_NOT_FOUND', error: 'Channel not found' };
   }
-  if (input.approvalRequired) {
-    return {
-      ok: false,
-      status: 409,
-      code: 'CONTENT_APPROVAL_REQUIRED',
-      error: 'Your church reviews channel posts first. Ask an admin or pastor to publish this plan.',
-    };
-  }
   return { ok: true };
+}
+
+export type PlanPublishSource = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  color: string | null;
+  userId: string;
+  spaceId: string | null;
+  mode: string;
+  sequenceNoteIds: string | null;
+};
+
+/** What `decidePlanPublishToChannel` needs, looked up. */
+export async function loadPlanPublishContext(actorId: string, threadId: string, channelSpaceId: string) {
+  const [thread, channel] = await Promise.all([
+    db
+      .select({
+        id: Threads.id,
+        title: Threads.title,
+        subtitle: Threads.subtitle,
+        color: Threads.color,
+        userId: Threads.userId,
+        spaceId: Threads.spaceId,
+        mode: Threads.mode,
+        sequenceNoteIds: Threads.sequenceNoteIds,
+      })
+      .from(Threads)
+      .where(eq(Threads.id, threadId))
+      .limit(1)
+      .then(first),
+    db
+      .select({ type: Spaces.type, orgId: Spaces.orgId, deletedAt: Spaces.deletedAt, title: Spaces.title })
+      .from(Spaces)
+      .where(eq(Spaces.id, channelSpaceId))
+      .limit(1)
+      .then(first),
+  ]);
+  const sourceSpace = thread?.spaceId
+    ? first(await db.select({ type: Spaces.type, userId: Spaces.userId }).from(Spaces).where(eq(Spaces.id, thread.spaceId)).limit(1))
+    : null;
+  // A personal space only counts as "your own study" when it is yours.
+  const sourceSpaceType = sourceSpace && sourceSpace.userId === actorId ? sourceSpace.type : null;
+  const callerLeadsChannel = channel ? await staffLeadsChannel(actorId, channelSpaceId) : false;
+  return {
+    thread: (thread ?? null) as PlanPublishSource | null,
+    channel: channel ?? null,
+    sourceSpaceType,
+    callerLeadsChannel,
+  };
+}
+
+/** Tell the channel's followers (and the publisher) that it changed. */
+export async function announceChannelUpdate(actorId: string, channelSpaceId: string): Promise<void> {
+  const recipients = await db
+    .select({ userId: SpaceMemberships.userId })
+    .from(SpaceMemberships)
+    .where(eq(SpaceMemberships.spaceId, channelSpaceId));
+  for (const recipientId of new Set([actorId, ...recipients.map((row) => row.userId)])) {
+    broadcastInvalidation(recipientId, { type: 'space:updated', id: channelSpaceId });
+  }
+}
+
+/** The first step of the caller's plan that can be published, or null when there is none. */
+export async function firstPublishableStepId(sequenceNoteIds: string | null, actorId: string): Promise<string | null> {
+  return (await loadOwnSteps(sequenceNoteIds, actorId))[0]?.id ?? null;
+}
+
+/**
+ * A plan submission going live: the same checks as a tap, as its author, then the copy.
+ * Approval is not asked again; the submission is the approval (or never needed one).
+ */
+export async function publishPlanSubmission(input: {
+  authorUserId: string;
+  planThreadId: string;
+  channelSpaceId: string;
+}): Promise<{ ok: true; result: PlanPublishResult } | { ok: false; code: string; error: string }> {
+  const context = await loadPlanPublishContext(input.authorUserId, input.planThreadId, input.channelSpaceId);
+  const decision = decidePlanPublishToChannel({ actorId: input.authorUserId, ...context });
+  if (!decision.ok) return { ok: false, code: decision.code, error: decision.error };
+  const result = await publishPlanToChannel({
+    source: context.thread!,
+    actorId: input.authorUserId,
+    channelSpaceId: input.channelSpaceId,
+  });
+  if (!result.alreadyPublished) await announceChannelUpdate(input.authorUserId, input.channelSpaceId);
+  return { ok: true, result };
 }
 
 /** The caller's own steps, in plan order, skipping locked notes. */
@@ -107,19 +191,25 @@ export type PlanPublishResult = {
   threadId: string;
   channelSpaceId: string;
   noteCount: number;
-  /** This plan was already published by this person; `channelSpaceId` is where it went. */
+  /** This person had already published this plan into this channel; nothing new was made. */
   alreadyPublished: boolean;
   pinned: boolean;
   /** The copy's first step, which the success toast's Open goes to. */
   firstNoteId: string | null;
 };
 
-async function findExistingPublish(actorId: string, sourceThreadId: string) {
+async function findExistingPublish(actorId: string, sourceThreadId: string, channelSpaceId: string) {
   return first(
     await db
       .select({ id: Threads.id, spaceId: Threads.spaceId, firstNoteId: Threads.sequenceCurrentNoteId })
       .from(Threads)
-      .where(and(eq(Threads.userId, actorId), eq(Threads.copiedFromThreadId, sourceThreadId)))
+      .where(
+        and(
+          eq(Threads.userId, actorId),
+          eq(Threads.copiedFromThreadId, sourceThreadId),
+          eq(Threads.spaceId, channelSpaceId),
+        ),
+      )
       .limit(1),
   );
 }
@@ -132,7 +222,7 @@ export async function publishPlanToChannel(input: {
 }): Promise<PlanPublishResult> {
   const { source, actorId, channelSpaceId } = input;
 
-  const existing = await findExistingPublish(actorId, source.id);
+  const existing = await findExistingPublish(actorId, source.id, channelSpaceId);
   if (existing) {
     return {
       threadId: existing.id,
@@ -210,7 +300,7 @@ export async function publishPlanToChannel(input: {
     });
   } catch (error) {
     if (!isUniqueViolationError(error)) throw error;
-    const raced = await findExistingPublish(actorId, source.id);
+    const raced = await findExistingPublish(actorId, source.id, channelSpaceId);
     if (!raced) throw error;
     return {
       threadId: raced.id,

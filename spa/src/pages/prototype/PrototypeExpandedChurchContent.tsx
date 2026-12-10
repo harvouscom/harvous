@@ -52,7 +52,18 @@ function relativeDay(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** "Study plan · 5 steps" for a plan, so a plan reads as one item. */
+function planLabel(plan: { stepCount: number } | null | undefined): string | null {
+  return plan ? `Study plan · ${plan.stepCount} ${plan.stepCount === 1 ? 'step' : 'steps'}` : null;
+}
+
 function submissionMeta(item: ChurchContentSubmission): string {
+  const meta = submissionStatusMeta(item);
+  const plan = planLabel(item.plan);
+  return plan ? `${plan} · ${meta}` : meta;
+}
+
+function submissionStatusMeta(item: ChurchContentSubmission): string {
   const who = item.author.isYou ? 'You' : item.author.displayName;
   switch (item.status) {
     case 'in_review':
@@ -185,13 +196,15 @@ export default function PrototypeExpandedChurchContent({ exiting, origin, onClos
                     {data.published.map((item) => (
                       <div key={`${item.channel.id}:${item.noteId}`} className="proto-church-tools__row proto-church-tools__row--status">
                         <span className="proto-church-tools__row-icon" aria-hidden>
-                          <Icon name="rss" size={13} />
+                          <Icon name={item.plan ? 'list-ol' : 'rss'} size={13} />
                         </span>
                         <button type="button" className="proto-church-review__row-open" onClick={() => openNote(item.noteId)}>
                           <span className="proto-church-tools__row-text">
                             <span className="pds-list-title proto-church-tools__row-title">{item.title}</span>
                             <span className="proto-caption proto-church-tools__row-meta">
-                              {[item.channel.title, item.author.isYou ? 'You' : item.author.displayName, relativeDay(item.publishedAt)].join(' · ')}
+                              {[planLabel(item.plan), item.channel.title, item.author.isYou ? 'You' : item.author.displayName, relativeDay(item.publishedAt)]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </span>
                           </span>
                         </button>
@@ -276,7 +289,7 @@ function SubmissionPane({
               <>
                 {' · '}
                 <button type="button" className="proto-church-review__text-btn" onClick={() => openNote(submission.noteId)}>
-                  Open note
+                  {submission.plan ? 'Open first step' : 'Open note'}
                 </button>
               </>
             ) : null}
@@ -287,6 +300,21 @@ function SubmissionPane({
             <p className="proto-caption proto-church-review-editor__hint">This note is no longer available.</p>
           ) : (
             <>
+              {preview.data.plan ? (
+                <>
+                  {/* A plan: what the congregation gets, step by step, then the first step itself. */}
+                  <h3 className="proto-church-content__title">{preview.data.plan.title}</h3>
+                  <p className="proto-caption proto-church-review-editor__hint">
+                    Study plan · everyone who follows {submission.channel.title} gets every step at once.
+                  </p>
+                  <ol className="proto-church-content__steps">
+                    {preview.data.plan.steps.map((title, index) => (
+                      <li key={index}>{title}</li>
+                    ))}
+                  </ol>
+                  <p className="proto-caption proto-church-content__step-label">Step 1</p>
+                </>
+              ) : null}
               <h3 className="proto-church-content__title">{preview.data.note.title}</h3>
               {preview.data.editedSinceSubmitted ? (
                 <p className="proto-caption proto-church-review-editor__hint">
