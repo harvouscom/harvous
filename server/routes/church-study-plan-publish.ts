@@ -3,8 +3,11 @@
  * See `server/utils/study-plan-publish.ts`.
  *
  * Endpoints:
- *   GET  /api/church/publish-plan/channels
- *        The church channels the caller leads, for the "Publish to a channel" menu.
+ *   GET  /api/church/publish-plan/channels?threadId=
+ *        The church channels the caller leads, for the "Publish to a channel" menu. With a
+ *        threadId (the caller's own plan), each channel says whether it already holds this
+ *        plan, and whether the caller's church reviews posts first, so the menu can say so
+ *        before the tap rather than after it.
  *   POST /api/threads/:threadId/publish-to-channel
  *        body { channelSpaceId: string }
  */
@@ -52,9 +55,34 @@ app.get('/api/church/publish-plan/channels', requireAuth, async (c) => {
         ),
       );
     const seen = new Set<string>();
-    const channels = rows
-      .filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
-      .map((row) => ({ id: row.id, title: row.title, orgId: row.orgId }));
+    const unique = rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+
+    /* Where this plan already went: the caller's own copies of it (`copiedFromThreadId`).
+       Scoped to the caller, so a plan id names nothing of anyone else's. */
+    const sourceThreadId = (c.req.query('threadId') ?? '').trim();
+    const published = sourceThreadId
+      ? await db
+          .select({ id: Threads.id, spaceId: Threads.spaceId, currentNoteId: Threads.sequenceCurrentNoteId })
+          .from(Threads)
+          .where(and(eq(Threads.userId, auth.userId), eq(Threads.copiedFromThreadId, sourceThreadId)))
+      : [];
+    const copyBySpace = new Map(published.filter((row) => row.spaceId).map((row) => [row.spaceId!, row]));
+
+    const approvalByOrg = new Map<string, boolean>();
+    for (const orgId of new Set(unique.map((row) => row.orgId).filter((id): id is string => Boolean(id)))) {
+      approvalByOrg.set(orgId, await contentApprovalRequired(auth.userId, orgId));
+    }
+
+    const channels = unique.map((row) => {
+      const copy = copyBySpace.get(row.id);
+      return {
+        id: row.id,
+        title: row.title,
+        orgId: row.orgId,
+        approvalRequired: row.orgId ? approvalByOrg.get(row.orgId) === true : false,
+        publishedCopy: copy ? { threadId: copy.id, firstNoteId: copy.currentNoteId } : null,
+      };
+    });
     return c.json({ channels }, 200, { 'Cache-Control': 'private, no-cache' });
   } catch (error) {
     const standardError = handleAPIError(error, {

@@ -110,12 +110,14 @@ export type PlanPublishResult = {
   /** This plan was already published by this person; `channelSpaceId` is where it went. */
   alreadyPublished: boolean;
   pinned: boolean;
+  /** The copy's first step, which the success toast's Open goes to. */
+  firstNoteId: string | null;
 };
 
 async function findExistingPublish(actorId: string, sourceThreadId: string) {
   return first(
     await db
-      .select({ id: Threads.id, spaceId: Threads.spaceId })
+      .select({ id: Threads.id, spaceId: Threads.spaceId, firstNoteId: Threads.sequenceCurrentNoteId })
       .from(Threads)
       .where(and(eq(Threads.userId, actorId), eq(Threads.copiedFromThreadId, sourceThreadId)))
       .limit(1),
@@ -138,6 +140,7 @@ export async function publishPlanToChannel(input: {
       noteCount: 0,
       alreadyPublished: true,
       pinned: false,
+      firstNoteId: existing.firstNoteId ?? null,
     };
   }
 
@@ -215,10 +218,18 @@ export async function publishPlanToChannel(input: {
       noteCount: 0,
       alreadyPublished: true,
       pinned: false,
+      firstNoteId: raced.firstNoteId ?? null,
     };
   }
 
   await postProcessCopiedSteps(noteRows, actorId, threadId);
 
-  return { threadId, channelSpaceId, noteCount: noteRows.length, alreadyPublished: false, pinned };
+  return {
+    threadId,
+    channelSpaceId,
+    noteCount: noteRows.length,
+    alreadyPublished: false,
+    pinned,
+    firstNoteId: newIds[0] ?? null,
+  };
 }

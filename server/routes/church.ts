@@ -55,6 +55,7 @@ import {
   sql,
 } from '../db';
 import { getAuthenticatedAuth, requireAuth } from '../middleware/auth';
+import { foldPlanRows, loadFeedPlans } from '../utils/church-feed-plans';
 import { rateLimit } from '@/utils/rate-limit';
 import { handleAPIError } from '@/utils/error-handling';
 import {
@@ -132,6 +133,8 @@ const app = new Hono();
 const FEED_EXCERPT_LENGTH = 180;
 const FEED_LIMIT_DEFAULT = 12;
 const FEED_LIMIT_MAX = 50;
+/** Extra rows read so a folded plan doesn't leave the feed short (see church-feed-plans.ts). */
+const FEED_PLAN_HEADROOM = 12;
 
 /**
  * How long a service stays visible after its date, in days.
@@ -515,11 +518,13 @@ app.get('/api/church/feed', requireAuth, rateLimit('read'), async (c) => {
         ),
       )
       .orderBy(desc(SpaceNotes.addedAt))
-      .limit(limit);
+      /* A little past the limit: a published plan's steps fold into one item below, and
+         without the headroom a five-step plan would leave Home with one row instead of three. */
+      .limit(Math.min(FEED_LIMIT_MAX + FEED_PLAN_HEADROOM, limit + FEED_PLAN_HEADROOM));
 
     const authors = await batchAuthorAttribution(rows.map((row) => row.authorUserId));
 
-    const items = rows.map((row) => {
+    const noteItem = (row: (typeof rows)[number]) => {
       const space = spaceById.get(row.spaceId!)!;
       const author = authors[row.authorUserId];
       const watermark = space.lastVisitedAt ?? space.joinedAt ?? null;
@@ -550,7 +555,30 @@ app.get('/api/church/feed', requireAuth, rateLimit('read'), async (c) => {
           profileImageUrl: author?.profileImageUrl ?? null,
         },
       };
-    });
+    };
+
+    /* A plan published into a channel is one item, not one per step (church-feed-plans.ts).
+       It opens the plan's first step in the channel, where the plan's trail shows the rest. */
+    const plansByNote = await loadFeedPlans(
+      rows.map((row) => ({ noteId: row.noteId, spaceId: row.spaceId!, addedAt: row.addedAt })),
+    );
+    const items = foldPlanRows(
+      rows.map((row) => ({ ...row, spaceId: row.spaceId! })),
+      plansByNote,
+    )
+      .slice(0, limit)
+      .map((entry) => {
+        if (entry.kind === 'note') return noteItem(entry.row);
+        const lead = noteItem(entry.rows[0]);
+        return {
+          ...lead,
+          noteId: entry.firstNoteId,
+          title: entry.plan.title,
+          excerpt: '',
+          isNew: entry.rows.some((row) => noteItem(row).isNew),
+          plan: { threadId: entry.plan.threadId, stepCount: entry.plan.stepNoteIds.length },
+        };
+      });
 
     // Carries per-viewer read state now; a cached copy would resurrect a cleared marker.
     return c.json(

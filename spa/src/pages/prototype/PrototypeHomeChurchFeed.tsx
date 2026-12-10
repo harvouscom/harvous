@@ -40,24 +40,34 @@ function ChurchFeedCard({
   const title =
     stripServerAutoUntitledNoteTitleForDisplay(item.title?.trim() ?? '') || 'Untitled';
   const rel = protoRelativeCaptionAbbrev(item.publishedAt ?? item.updatedAt ?? null);
+  /* A plan published into the channel is one row (Derek, Dec 10 2026, canvas "How a published
+     study plan reaches the congregation": A): what it is and how long, in place of an excerpt.
+     Only plans of two or more steps fold, so "steps" is always plural. */
+  const plan = item.plan;
+  const icon = plan ? 'list-ol' : 'rss';
 
   // The channel's own tile stands in for the neutral block: this note came from a room
   // with a colour, and the row should say which. The excerpt joins the meta line rather
   // than taking a line of its own — a row is a row.
   return (
     <PrototypeHomeRow
-      icon="rss"
+      icon={icon}
       iconNode={
         <ProtoSpaceMenuIcon
           color={item.channel.color || 'paper'}
           size={26}
           radius={8}
-          iconName="rss"
+          iconName={icon}
         />
       }
       title={title}
       titleTrailing={item.isNew ? <span className="proto-feed-said__new">New</span> : null}
-      meta={['From your church', item.channel.title, rel, item.excerpt]}
+      meta={[
+        'From your church',
+        item.channel.title,
+        plan ? 'Study plan' : rel,
+        plan ? `${plan.stepCount} steps` : item.excerpt,
+      ]}
       onClick={() => onOpen(item)}
     />
   );
