@@ -27046,17 +27046,24 @@ html.harvous-prototype-route h3.proto-daily-passage__title {
   padding: 0 14px;
   border: 0;
   border-radius: var(--pds-radius-button);
-  background: var(--pds-accent);
-  color: #fff;
+  background: var(--pds-bg-accent-button, var(--pds-accent));
+  color: var(--pds-on-accent);
   font: inherit;
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
   box-shadow: var(--pds-shadow-accent-button);
-  transition: background var(--pds-duration-press) ease;
+  transition: filter var(--pds-duration-press) ease;
+}
+/* The accent is the gradient, never flat blue; white ink comes from `proto-ink-on-accent` on the
+   button, which beats the blanket dark `button *` colour that turned the label and glyph black. */
+.proto-toolbar-write svg,
+.proto-toolbar-write svg path {
+  fill: var(--pds-on-accent);
 }
 .proto-toolbar-write:hover:not(:disabled) {
-  background: var(--pds-accent-pressed);
+  background: var(--pds-bg-accent-button, var(--pds-accent));
+  filter: brightness(1.06);
 }
 .proto-toolbar-write:focus-visible {
   outline: 2px solid var(--pds-accent);

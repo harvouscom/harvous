@@ -871,7 +871,7 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
           {harvous4 ? (
             <button
               type="button"
-              className="proto-toolbar-write"
+              className="proto-toolbar-write proto-ink-on-accent"
               onClick={() => {
                 playSound('nav.select');
                 onCompose();
