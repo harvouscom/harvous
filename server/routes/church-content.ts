@@ -28,6 +28,7 @@ import {
   SpaceMemberships,
   SpaceNotes,
   Spaces,
+  Threads,
   and,
   desc,
   eq,
@@ -62,6 +63,8 @@ import {
 import { associateAuthoredNoteWithSpace, SharedSpaceLifecycleError } from '../utils/shared-space-lifecycle';
 import { broadcastCanonicalNoteInvalidation } from '../utils/broadcast-shared-space-note';
 import { notifyAuthorOfOutcome } from '../utils/church-content-push';
+import { foldPlanRows, loadFeedPlans } from '../utils/church-feed-plans';
+import { parseSequenceNoteIds } from '../utils/thread-sequence';
 
 const app = new Hono();
 
@@ -101,6 +104,36 @@ async function loadForActor(userId: string, submissionId: string, rule: ChurchOr
   return { ok: true as const, submission, actor };
 }
 
+/** The note is the first step of a study plan already waiting for this channel. */
+const PLAN_HOLDS_NOTE = {
+  error: 'This note is waiting to go out as part of a study plan',
+  code: 'WAITING_AS_PLAN',
+};
+
+/** A plan submission's title and step titles, for a reviewer. Only the author's own, unlocked steps. */
+async function planPreview(planThreadId: string, authorUserId: string) {
+  const thread = first(
+    await db
+      .select({ title: Threads.title, sequenceNoteIds: Threads.sequenceNoteIds, userId: Threads.userId })
+      .from(Threads)
+      .where(eq(Threads.id, planThreadId))
+      .limit(1),
+  );
+  if (!thread || thread.userId !== authorUserId) return null;
+  const order = parseSequenceNoteIds(thread.sequenceNoteIds);
+  const steps = order.length
+    ? await db
+        .select({ id: Notes.id, title: Notes.title })
+        .from(Notes)
+        .where(and(inArray(Notes.id, order), eq(Notes.userId, authorUserId), eq(Notes.contentEncrypted, false)))
+    : [];
+  const titleOf = new Map(steps.map((step) => [step.id, step.title || 'Untitled']));
+  return {
+    title: thread.title || 'Untitled',
+    steps: order.filter((id) => titleOf.has(id)).map((id) => titleOf.get(id)!),
+  };
+}
+
 function fail(c: any, error: unknown, endpoint: string, action: string) {
   const e = handleAPIError(error, { endpoint, action });
   return c.json({ error: e.message, code: e.code }, 500);
@@ -130,6 +163,9 @@ app.get('/api/church/content', requireAuth, async (c) => {
         reviewNote: ChurchContentSubmissions.reviewNote,
         publishedAt: ChurchContentSubmissions.publishedAt,
         createdAt: ChurchContentSubmissions.createdAt,
+        planThreadId: ChurchContentSubmissions.planThreadId,
+        planTitle: Threads.title,
+        planSequence: Threads.sequenceNoteIds,
         // A note locked after it was submitted: its author sees their own title, a reviewer
         // sees nothing of it (submitting refuses locked notes, but locking later is allowed).
         noteTitle: sql<string | null>`CASE WHEN ${Notes.contentEncrypted} AND ${ChurchContentSubmissions.authorUserId} <> ${auth.userId} THEN NULL ELSE ${Notes.title} END`,
@@ -139,6 +175,8 @@ app.get('/api/church/content', requireAuth, async (c) => {
       .from(ChurchContentSubmissions)
       .innerJoin(Notes, eq(Notes.id, ChurchContentSubmissions.noteId))
       .innerJoin(Spaces, eq(Spaces.id, ChurchContentSubmissions.channelSpaceId))
+      // A study plan submission: its title and length, from the author's Home plan.
+      .leftJoin(Threads, eq(Threads.id, ChurchContentSubmissions.planThreadId))
       .where(
         and(
           eq(ChurchContentSubmissions.orgId, orgId),
@@ -161,6 +199,8 @@ app.get('/api/church/content', requireAuth, async (c) => {
         channelTitle: Spaces.title,
         channelColor: Spaces.color,
         publishedAt: SpaceNotes.addedAt,
+        spaceId: SpaceNotes.spaceId,
+        addedAt: SpaceNotes.addedAt,
       })
       .from(SpaceNotes)
       .innerJoin(Spaces, eq(Spaces.id, SpaceNotes.spaceId))
@@ -175,7 +215,10 @@ app.get('/api/church/content', requireAuth, async (c) => {
         ),
       )
       .orderBy(desc(SpaceNotes.addedAt))
-      .limit(40);
+      // Headroom for plans, whose steps fold into one row below.
+      .limit(60);
+    // A study plan published in one go is one row, as on Home (church-feed-plans.ts).
+    const publishedEntries = foldPlanRows(published, await loadFeedPlans(published)).slice(0, 40);
 
     const authors = await batchAuthorAttribution([
       ...rows.map((row) => row.authorUserId),
@@ -194,7 +237,10 @@ app.get('/api/church/content', requireAuth, async (c) => {
           id: row.id,
           status: row.status,
           noteId: row.noteId,
-          title: row.noteTitle || 'Untitled',
+          title: (row.planThreadId ? row.planTitle : row.noteTitle) || 'Untitled',
+          plan: row.planThreadId
+            ? { threadId: row.planThreadId, stepCount: parseSequenceNoteIds(row.planSequence).length }
+            : null,
           channel: { id: row.channelSpaceId, title: row.channelTitle, color: row.channelColor },
           author: authorOf(row.authorUserId),
           publishAt: row.publishAt,
@@ -203,13 +249,17 @@ app.get('/api/church/content', requireAuth, async (c) => {
           publishedAt: row.publishedAt,
           createdAt: row.createdAt,
         })),
-        published: published.map((row) => ({
-          noteId: row.noteId,
-          title: row.title || 'Untitled',
-          channel: { id: row.channelSpaceId, title: row.channelTitle, color: row.channelColor },
-          author: authorOf(row.authorUserId),
-          publishedAt: row.publishedAt,
-        })),
+        published: publishedEntries.map((entry) => {
+          const row = entry.kind === 'note' ? entry.row : entry.rows[0];
+          return {
+            noteId: entry.kind === 'note' ? row.noteId : entry.firstNoteId,
+            title: (entry.kind === 'note' ? row.title : entry.plan.title) || 'Untitled',
+            channel: { id: row.channelSpaceId, title: row.channelTitle, color: row.channelColor },
+            author: authorOf(row.authorUserId),
+            publishedAt: row.publishedAt,
+            plan: entry.kind === 'plan' ? { threadId: entry.plan.threadId, stepCount: entry.plan.stepNoteIds.length } : null,
+          };
+        }),
       },
       200,
       { 'Cache-Control': 'private, max-age=0, no-store' },
@@ -242,6 +292,8 @@ app.get('/api/church/content/for-note/:noteId', requireAuth, async (c) => {
           eq(ChurchContentSubmissions.noteId, noteId),
           eq(ChurchContentSubmissions.authorUserId, auth.userId),
           inArray(ChurchContentSubmissions.status, OPEN_SUBMISSION_STATUSES),
+          // A plan waiting is the plan's menu to show, not its first step's.
+          isNull(ChurchContentSubmissions.planThreadId),
         ),
       );
 
@@ -307,9 +359,12 @@ app.get('/api/church/content/submissions/:id', requireAuth, async (c) => {
         .limit(1),
     );
     if (!note || note.contentEncrypted) return c.json({ error: 'This note is no longer available', code: 'NOTE_GONE' }, 404);
+    const plan = loaded.submission.planThreadId ? await planPreview(loaded.submission.planThreadId, loaded.submission.authorUserId) : null;
     return c.json(
       {
         note: { id: note.id, title: note.title || 'Untitled', content: note.content ?? '', noteType: note.noteType ?? 'default' },
+        /** A study plan: its title and every step's title, in order. `note` is its first step. */
+        plan,
         /** The note changed after it was submitted — what gets approved is what is there now. */
         editedSinceSubmitted: Boolean(
           note.updatedAt && new Date(note.updatedAt).getTime() > new Date(loaded.submission.createdAt).getTime() + 1000,
@@ -401,7 +456,7 @@ app.post('/api/church/content/submit', requireAuth, rateLimit('write'), async (c
     if (plan === 'publish_now') {
       const existingOpen = first(
         await db
-          .select({ id: ChurchContentSubmissions.id })
+          .select({ id: ChurchContentSubmissions.id, planThreadId: ChurchContentSubmissions.planThreadId })
           .from(ChurchContentSubmissions)
           .where(
             and(
@@ -412,6 +467,7 @@ app.post('/api/church/content/submit', requireAuth, rateLimit('write'), async (c
           )
           .limit(1),
       );
+      if (existingOpen?.planThreadId) return c.json(PLAN_HOLDS_NOTE, 409);
       if (existingOpen) {
         if (serviceId) {
           await db.update(ChurchContentSubmissions).set({ serviceId }).where(eq(ChurchContentSubmissions.id, existingOpen.id));
@@ -442,6 +498,7 @@ app.post('/api/church/content/submit', requireAuth, rateLimit('write'), async (c
         )
         .limit(1),
     ) as SubmissionRow | undefined;
+    if (existing?.planThreadId) return c.json(PLAN_HOLDS_NOTE, 409);
     // An approved, scheduled item keeps its approval when only its time moves.
     const status = existing?.status === 'scheduled' && existing.reviewedAt ? 'scheduled' : plan;
     if (existing) {

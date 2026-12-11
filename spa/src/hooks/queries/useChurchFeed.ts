@@ -18,6 +18,12 @@ export type ChurchFeedItem = {
   updatedAt: string | null;
   channel: { id: string; title: string; color: string | null };
   author: { displayName: string; userColor: string; profileImageUrl: string | null };
+  /**
+   * Set when this item is a whole study plan that arrived in the channel at once: its steps fold
+   * into this one item, `noteId` is the plan's first step and `title` is the plan's.
+   * Optional so a payload cached before this shipped still parses.
+   */
+  plan?: { threadId: string; stepCount: number };
 };
 
 export type ChurchFeedResponse = {

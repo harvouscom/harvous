@@ -57,20 +57,19 @@ describe('thread copy attribution migration', () => {
     }
   });
 
-  it('creates the unique index under the name Drizzle and the validator use', () => {
+  it('creates the first unique index, which the plan publishing stage later replaces', () => {
+    // History, not today's schema: add-plan-publishing-schema.ts swaps this for the per-place
+    // `Threads_copiedFromThread_space_unique` (its own test pins that pair to schema.ts).
     expect(ddl()).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "Threads_copiedFromThread_unique"');
-    expect(source('server/db/schema.ts')).toContain("uniqueIndex('Threads_copiedFromThread_unique')");
-    expect(source('server/db/validate-schema.ts')).toContain('Threads_copiedFromThread_unique');
+    expect(source('server/scripts/add-plan-publishing-schema.ts')).toContain(
+      'DROP INDEX IF EXISTS "Threads_copiedFromThread_unique"',
+    );
   });
 
-  it('matches the schema on both the index columns and its predicate', () => {
-    // A non-partial index, or one on the wrong pair, would still be *an* index
-    // named right — and would either constrain the wrong thing or nothing.
+  it('keeps the index partial on the column it guards', () => {
     expect(ddl()).toContain('ON "Threads" ("userId", "copiedFromThreadId")');
     expect(ddl()).toContain('WHERE "copiedFromThreadId" IS NOT NULL');
-    const schema = source('server/db/schema.ts');
-    expect(schema).toContain('.on(table.userId, table.copiedFromThreadId)');
-    expect(schema).toContain('.where(sql`${table.copiedFromThreadId} IS NOT NULL`)');
+    expect(source('server/db/schema.ts')).toContain('.where(sql`${table.copiedFromThreadId} IS NOT NULL`)');
   });
 
   it('adds the columns before the index that constrains them', () => {

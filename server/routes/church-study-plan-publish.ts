@@ -3,21 +3,39 @@
  * See `server/utils/study-plan-publish.ts`.
  *
  * Endpoints:
- *   GET  /api/church/publish-plan/channels
- *        The church channels the caller leads, for the "Publish to a channel" menu.
+ *   GET  /api/church/publish-plan/channels?threadId=
+ *        The church channels the caller leads, for the "Publish to a channel" menu. With a
+ *        threadId (the caller's own plan), each channel says whether it already holds this
+ *        plan, whether it is waiting there (for review, or for its time), and whether the
+ *        caller's church reviews posts first, so the menu can say so before the tap.
  *   POST /api/threads/:threadId/publish-to-channel
- *        body { channelSpaceId: string }
+ *        body { channelSpaceId: string, publishAt?: ISO string | null }
+ *        Publishes now, or, with a time ahead or when the church reviews this person's posts
+ *        first, writes a plan submission (`ChurchContentSubmissions.planThreadId`) that goes
+ *        live on approval or at its time. Answers { status: 'published' | 'scheduled' |
+ *        'in_review', ... }.
  */
 import { Hono } from 'hono';
-import { db, first, SpaceMemberships, Spaces, Threads, and, eq, inArray, isNull, isNotNull, or } from '../db';
+import { db, first, ChurchContentSubmissions, SpaceMemberships, Spaces, Threads, and, eq, inArray, isNull, isNotNull, or } from '../db';
 import { getAuthenticatedAuth, requireAuth, requireParam } from '../middleware/auth';
 import { rateLimit } from '@/utils/rate-limit';
 import { handleAPIError } from '@/utils/error-handling';
-import { broadcastInvalidation } from '../utils/realtime';
 import { resolveChurchOrgAccess, type ChurchOrgAccessRule } from '../utils/church-org-access';
-import { staffLeadsChannel } from '../utils/church-review-access';
-import { contentApprovalRequired } from '../utils/church-content';
-import { decidePlanPublishToChannel, publishPlanToChannel } from '../utils/study-plan-publish';
+import {
+  OPEN_SUBMISSION_STATUSES,
+  contentApprovalRequired,
+  parsePublishAt,
+  planSubmission,
+  publishSubmission,
+} from '../utils/church-content';
+import { isUniqueViolationError } from '../utils/db-errors';
+import {
+  announceChannelUpdate,
+  decidePlanPublishToChannel,
+  firstPublishableStepId,
+  loadPlanPublishContext,
+  publishPlanToChannel,
+} from '../utils/study-plan-publish';
 
 const app = new Hono();
 
@@ -52,9 +70,57 @@ app.get('/api/church/publish-plan/channels', requireAuth, async (c) => {
         ),
       );
     const seen = new Set<string>();
-    const channels = rows
-      .filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
-      .map((row) => ({ id: row.id, title: row.title, orgId: row.orgId }));
+    const unique = rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+
+    /* Where this plan already went: the caller's own copies of it (`copiedFromThreadId`).
+       Scoped to the caller, so a plan id names nothing of anyone else's. */
+    const sourceThreadId = (c.req.query('threadId') ?? '').trim();
+    const published = sourceThreadId
+      ? await db
+          .select({ id: Threads.id, spaceId: Threads.spaceId, currentNoteId: Threads.sequenceCurrentNoteId })
+          .from(Threads)
+          .where(and(eq(Threads.userId, auth.userId), eq(Threads.copiedFromThreadId, sourceThreadId)))
+      : [];
+    const copyBySpace = new Map(published.filter((row) => row.spaceId).map((row) => [row.spaceId!, row]));
+    // And where it is waiting: for a pastor, or for its time.
+    const waiting = sourceThreadId
+      ? await db
+          .select({
+            id: ChurchContentSubmissions.id,
+            channelSpaceId: ChurchContentSubmissions.channelSpaceId,
+            status: ChurchContentSubmissions.status,
+            publishAt: ChurchContentSubmissions.publishAt,
+          })
+          .from(ChurchContentSubmissions)
+          .where(
+            and(
+              eq(ChurchContentSubmissions.authorUserId, auth.userId),
+              eq(ChurchContentSubmissions.planThreadId, sourceThreadId),
+              inArray(ChurchContentSubmissions.status, OPEN_SUBMISSION_STATUSES),
+            ),
+          )
+      : [];
+    const waitingBySpace = new Map(waiting.map((row) => [row.channelSpaceId, row]));
+
+    const approvalByOrg = new Map<string, boolean>();
+    for (const orgId of new Set(unique.map((row) => row.orgId).filter((id): id is string => Boolean(id)))) {
+      approvalByOrg.set(orgId, await contentApprovalRequired(auth.userId, orgId));
+    }
+
+    const channels = unique.map((row) => {
+      const copy = copyBySpace.get(row.id);
+      return {
+        id: row.id,
+        title: row.title,
+        orgId: row.orgId,
+        approvalRequired: row.orgId ? approvalByOrg.get(row.orgId) === true : false,
+        publishedCopy: copy ? { threadId: copy.id, firstNoteId: copy.currentNoteId } : null,
+        pending: (() => {
+          const open = waitingBySpace.get(row.id);
+          return open ? { submissionId: open.id, status: open.status, publishAt: open.publishAt } : null;
+        })(),
+      };
+    });
     return c.json({ channels }, 200, { 'Cache-Control': 'private, no-cache' });
   } catch (error) {
     const standardError = handleAPIError(error, {
@@ -69,40 +135,14 @@ app.post('/api/threads/:threadId/publish-to-channel', requireAuth, rateLimit('wr
   try {
     const auth = getAuthenticatedAuth(c);
     const threadId = requireParam(c, 'threadId');
-    const body = (await c.req.json().catch(() => ({}))) as { channelSpaceId?: string };
+    const body = (await c.req.json().catch(() => ({}))) as { channelSpaceId?: string; publishAt?: unknown };
     const rawChannel = (body.channelSpaceId ?? '').trim();
     if (!rawChannel) return c.json({ error: 'Pick a channel to publish into', code: 'CHANNEL_REQUIRED' }, 400);
     const channelSpaceId = normalizeSpaceId(rawChannel);
+    const now = new Date();
 
-    const [thread, channel] = await Promise.all([
-      db
-        .select({
-          id: Threads.id,
-          title: Threads.title,
-          subtitle: Threads.subtitle,
-          color: Threads.color,
-          userId: Threads.userId,
-          spaceId: Threads.spaceId,
-          mode: Threads.mode,
-          sequenceNoteIds: Threads.sequenceNoteIds,
-        })
-        .from(Threads)
-        .where(eq(Threads.id, threadId))
-        .limit(1)
-        .then(first),
-      db
-        .select({ type: Spaces.type, orgId: Spaces.orgId, deletedAt: Spaces.deletedAt })
-        .from(Spaces)
-        .where(eq(Spaces.id, channelSpaceId))
-        .limit(1)
-        .then(first),
-    ]);
-
-    const sourceSpace = thread?.spaceId
-      ? first(await db.select({ type: Spaces.type, userId: Spaces.userId }).from(Spaces).where(eq(Spaces.id, thread.spaceId)).limit(1))
-      : null;
-    // A personal space only counts as "your own study" when it is yours.
-    const sourceSpaceType = sourceSpace && sourceSpace.userId === auth.userId ? sourceSpace.type : null;
+    const context = await loadPlanPublishContext(auth.userId, threadId, channelSpaceId);
+    const { thread, channel } = context;
 
     /* Staff first, before anything reveals whether the church lapsed. */
     if (channel?.orgId && channel.type === 'public' && !channel.deletedAt) {
@@ -116,43 +156,70 @@ app.post('/api/threads/:threadId/publish-to-channel', requireAuth, rateLimit('wr
       }
     }
 
-    const callerLeadsChannel = channel ? await staffLeadsChannel(auth.userId, channelSpaceId) : false;
-    const approvalRequired =
-      channel?.orgId && callerLeadsChannel ? await contentApprovalRequired(auth.userId, channel.orgId) : false;
-
-    const decision = decidePlanPublishToChannel({
-      actorId: auth.userId,
-      thread: thread ?? null,
-      sourceSpaceType,
-      channel: channel ?? null,
-      callerLeadsChannel,
-      approvalRequired,
-    });
+    const decision = decidePlanPublishToChannel({ actorId: auth.userId, ...context });
     if (!decision.ok) return c.json({ error: decision.error, code: decision.code }, decision.status);
 
-    const result = await publishPlanToChannel({
-      source: {
-        id: thread!.id,
-        title: thread!.title,
-        subtitle: thread!.subtitle,
-        color: thread!.color,
-        sequenceNoteIds: thread!.sequenceNoteIds,
-      },
-      actorId: auth.userId,
-      channelSpaceId,
-    });
+    /* Now, at a time ahead (Later), or to a pastor first (Send for review): the same rule a
+       note follows (`planSubmission`). Approval wins over a time; the time rides along. */
+    const when = parsePublishAt(body.publishAt ?? null, now);
+    if (!when.ok) return c.json({ error: when.error, code: 'INVALID_PUBLISH_AT' }, 400);
+    const approvalRequired = await contentApprovalRequired(auth.userId, channel!.orgId!);
+    const plan = planSubmission({ approvalRequired, publishAt: when.publishAt });
 
-    if (!result.alreadyPublished) {
-      const recipients = await db
-        .select({ userId: SpaceMemberships.userId })
-        .from(SpaceMemberships)
-        .where(eq(SpaceMemberships.spaceId, channelSpaceId));
-      for (const recipientId of new Set([auth.userId, ...recipients.map((row) => row.userId)])) {
-        broadcastInvalidation(recipientId, { type: 'space:updated', id: channelSpaceId });
+    const open = await openPlanSubmission(auth.userId, threadId, channelSpaceId);
+
+    if (plan === 'publish_now') {
+      // Something already waiting for this channel goes out through its own row, so it is claimed once.
+      if (open) {
+        const outcome = await publishSubmission(open.id, now);
+        if (!outcome.ok) return c.json({ error: outcome.error, code: outcome.code }, 409);
+        return c.json({ success: true, status: 'published', ...(await copyIn(auth.userId, threadId, channelSpaceId)) });
       }
+      const result = await publishPlanToChannel({ source: thread!, actorId: auth.userId, channelSpaceId });
+      if (!result.alreadyPublished) await announceChannelUpdate(auth.userId, channelSpaceId);
+      return c.json({ success: true, status: 'published', ...result });
     }
 
-    return c.json({ success: true, ...result });
+    // Already live there: nothing to wait for.
+    const live = await copyIn(auth.userId, threadId, channelSpaceId);
+    if (live) return c.json({ success: true, status: 'published', ...live });
+
+    const firstStepId = await firstPublishableStepId(thread!.sequenceNoteIds, auth.userId);
+    if (!firstStepId) {
+      return c.json({ error: 'This plan has no steps to publish yet', code: 'PLAN_HAS_NO_STEPS' }, 400);
+    }
+
+    // One open submission per plan per channel: a second Later or Send for review changes the first.
+    if (open) {
+      const status = open.status === 'scheduled' && open.reviewedAt ? 'scheduled' : plan;
+      await db
+        .update(ChurchContentSubmissions)
+        .set({ status, publishAt: when.publishAt, updatedAt: now })
+        .where(eq(ChurchContentSubmissions.id, open.id));
+      return c.json({ success: true, status, submissionId: open.id, channelSpaceId, publishAt: when.publishAt });
+    }
+    const id = `ccs_${crypto.randomUUID()}`;
+    try {
+      await db.insert(ChurchContentSubmissions).values({
+        id,
+        orgId: channel!.orgId!,
+        channelSpaceId,
+        noteId: firstStepId,
+        planThreadId: threadId,
+        authorUserId: auth.userId,
+        status: plan,
+        publishAt: when.publishAt,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } catch (error) {
+      // The first step is already waiting on its own for this channel (the open-row index).
+      if (isUniqueViolationError(error)) {
+        return c.json({ error: 'The first step of this plan is already waiting for this channel on its own', code: 'STEP_ALREADY_WAITING' }, 409);
+      }
+      throw error;
+    }
+    return c.json({ success: true, status: plan, submissionId: id, channelSpaceId, publishAt: when.publishAt });
   } catch (error) {
     const standardError = handleAPIError(error, {
       endpoint: '/api/threads/[threadId]/publish-to-channel',
@@ -161,5 +228,43 @@ app.post('/api/threads/:threadId/publish-to-channel', requireAuth, rateLimit('wr
     return c.json({ error: standardError.message, code: standardError.code }, 500);
   }
 });
+
+/** This author's open submission of this plan for this channel, if any. */
+async function openPlanSubmission(userId: string, planThreadId: string, channelSpaceId: string) {
+  return first(
+    await db
+      .select({ id: ChurchContentSubmissions.id, status: ChurchContentSubmissions.status, reviewedAt: ChurchContentSubmissions.reviewedAt })
+      .from(ChurchContentSubmissions)
+      .where(
+        and(
+          eq(ChurchContentSubmissions.authorUserId, userId),
+          eq(ChurchContentSubmissions.planThreadId, planThreadId),
+          eq(ChurchContentSubmissions.channelSpaceId, channelSpaceId),
+          inArray(ChurchContentSubmissions.status, OPEN_SUBMISSION_STATUSES),
+        ),
+      )
+      .limit(1),
+  );
+}
+
+/** The caller's copy of this plan in this channel, shaped like a publish result, or null. */
+async function copyIn(userId: string, sourceThreadId: string, channelSpaceId: string) {
+  const copy = first(
+    await db
+      .select({ id: Threads.id, firstNoteId: Threads.sequenceCurrentNoteId })
+      .from(Threads)
+      .where(
+        and(
+          eq(Threads.userId, userId),
+          eq(Threads.copiedFromThreadId, sourceThreadId),
+          eq(Threads.spaceId, channelSpaceId),
+        ),
+      )
+      .limit(1),
+  );
+  return copy
+    ? { threadId: copy.id, channelSpaceId, noteCount: 0, alreadyPublished: true, pinned: false, firstNoteId: copy.firstNoteId ?? null }
+    : null;
+}
 
 export default app;

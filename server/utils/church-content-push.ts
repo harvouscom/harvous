@@ -28,6 +28,7 @@ import {
   PushSubscriptions,
   ReminderDeliveries,
   Spaces,
+  Threads,
   UserMetadata,
 } from '../db';
 import { enterSpaceUrl } from '@/utils/enter-space-link';
@@ -167,12 +168,14 @@ export async function notifyAuthorOfOutcome(input: {
           channelSpaceId: ChurchContentSubmissions.channelSpaceId,
           reviewNote: ChurchContentSubmissions.reviewNote,
           publishAt: ChurchContentSubmissions.publishAt,
-          noteTitle: Notes.title,
+          // A study plan reads as the plan, not its first step.
+          noteTitle: sql<string | null>`coalesce(${Threads.title}, ${Notes.title})`,
           channelTitle: Spaces.title,
         })
         .from(ChurchContentSubmissions)
         .innerJoin(Notes, eq(Notes.id, ChurchContentSubmissions.noteId))
         .innerJoin(Spaces, eq(Spaces.id, ChurchContentSubmissions.channelSpaceId))
+        .leftJoin(Threads, eq(Threads.id, ChurchContentSubmissions.planThreadId))
         .where(eq(ChurchContentSubmissions.id, input.submissionId))
         .limit(1)
     )[0];

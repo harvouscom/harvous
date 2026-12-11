@@ -201,6 +201,8 @@ export async function publishSubmission(
           .returning(),
       ) as SubmissionRow | undefined;
       if (!row) return undefined;
+      // A study plan is copied after the claim, outside this transaction (it takes its own lock).
+      if (row.planThreadId) return row;
       await associateAuthoredNoteWithSpace(tx, {
         spaceId: row.channelSpaceId,
         noteId: row.noteId,
@@ -227,11 +229,41 @@ export async function publishSubmission(
     throw error;
   }
   if (!claimed) return { ok: false, error: 'Already published or no longer waiting', code: 'NOT_OPEN' };
+  if (claimed.planThreadId) return publishClaimedPlan(claimed, now);
   await broadcastCanonicalNoteInvalidation(claimed.authorUserId, claimed.noteId, {
     type: 'note:updated',
     id: claimed.noteId,
   }).catch(() => undefined);
   return { ok: true };
+}
+
+/**
+ * A claimed plan submission: publish the copy now. The claim already reads `published`, so a
+ * second tick cannot repeat it; if the copy is refused (the author no longer leads the channel,
+ * or the plan is gone) or throws, the row goes to `failed` with the reason, like a note's.
+ */
+async function publishClaimedPlan(row: SubmissionRow, now: Date): Promise<PublishOutcome> {
+  // Imported here, not at the top: study-plan-publish pulls in the realtime and copy modules.
+  const { publishPlanSubmission } = await import('./study-plan-publish');
+  let outcome: Awaited<ReturnType<typeof publishPlanSubmission>>;
+  try {
+    outcome = await publishPlanSubmission({
+      authorUserId: row.authorUserId,
+      planThreadId: row.planThreadId!,
+      channelSpaceId: row.channelSpaceId,
+    });
+  } catch (error) {
+    outcome = { ok: false, code: 'PLAN_PUBLISH_FAILED', error: 'The study plan could not be copied into the channel' };
+    console.warn('[church-content] plan publish failed', error instanceof Error ? error.message : error);
+  }
+  if (outcome.ok) return { ok: true };
+  await db
+    .update(ChurchContentSubmissions)
+    .set({ status: 'failed', publishedAt: null, reviewNote: outcome.error.slice(0, REVIEW_NOTE_MAX), updatedAt: now })
+    .where(and(eq(ChurchContentSubmissions.id, row.id), eq(ChurchContentSubmissions.status, 'published')));
+  const { notifyAuthorOfOutcome } = await import('./church-content-push');
+  void notifyAuthorOfOutcome({ submissionId: row.id, outcome: 'failed', now });
+  return { ok: false, error: outcome.error, code: outcome.code };
 }
 
 /**

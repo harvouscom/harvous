@@ -351,3 +351,43 @@
 .proto-shared-thread-tabs {
   margin: 0 0 8px;
 }
+
+/* "Publish to a channel": the confirm under the channel list (Derek, Dec 10 2026, Publishing: A).
+   The sentence says who gets what before anything goes out; the buttons sit under it. */
+.proto-plan-publish__has {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pds-text-secondary);
+  white-space: nowrap;
+}
+
+.proto-plan-publish__note {
+  margin: 4px 8px 10px;
+  max-width: 34ch;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--pds-text-secondary);
+}
+
+.proto-plan-publish__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 4px 4px;
+}
+
+/* Later: the time, on its own line, at the menu's width. */
+.proto-plan-publish__when {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 0 8px 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pds-border);
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: var(--pds-text-primary);
+}

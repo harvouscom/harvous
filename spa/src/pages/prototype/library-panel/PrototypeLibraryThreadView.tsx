@@ -433,6 +433,7 @@ function SharedThreadMembers({ threadId, data }: { threadId: string; data: Libra
           <PrototypeStudyPlanPublishAction
             threadId={threadId}
             enabled={firstPage?.mode === 'sequence' && data.viewingHome}
+            stepCount={firstPage?.sequence?.total ?? 0}
           />
         </>
       }

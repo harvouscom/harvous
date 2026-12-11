@@ -20,7 +20,7 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   ChurchMinistries: ['id', 'orgId', 'name', 'description', 'sortOrder', 'createdByUserId', 'archivedAt', 'createdAt', 'updatedAt'],
   ChurchMinistryStaff: ['id', 'orgId', 'ministryId', 'userId', 'createdByUserId', 'createdAt'],
   ChurchContentSubmissions: [
-    'id', 'orgId', 'channelSpaceId', 'noteId', 'authorUserId', 'status', 'publishAt',
+    'id', 'orgId', 'channelSpaceId', 'noteId', 'authorUserId', 'planThreadId', 'status', 'publishAt',
     'reviewedByUserId', 'reviewedAt', 'reviewNote', 'publishedAt', 'createdAt', 'updatedAt',
   ],
   StudyPlanStepGuides: ['id', 'threadId', 'noteId', 'leaderNotes', 'questions', 'copiedFromGuideId', 'updatedByUserId', 'createdAt', 'updatedAt'],
@@ -288,7 +288,7 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
 const REQUIRED_INDEXES: Record<string, readonly string[]> = {
   Spaces: ['Spaces_deletedAt_recoveryUntilIndex'],
   /** The import's duplicate guard itself, not an access path. */
-  Threads: ['Threads_copiedFromThread_unique'],
+  Threads: ['Threads_copiedFromThread_space_unique'],
   Notes: [
     'Notes_copiedFromNoteIdIndex',
     'Notes_startedFromServiceIdIndex',
