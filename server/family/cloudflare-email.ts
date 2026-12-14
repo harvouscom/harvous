@@ -1,6 +1,7 @@
 /**
  * Sends one email through Cloudflare Email Sending's REST API
- * (POST /accounts/{account_id}/email/sending/send). Used only by the parent notice-change script.
+ * (POST /accounts/{account_id}/email/sending/send). Used by the parent notice-change script and by
+ * the new-church-request ping to the Harvous team (server/utils/church-application-notify.ts).
  *
  * Cloudflare is already a Harvous service provider (it serves the notebook), and the children's
  * policy names it as delivering emails to parents too. Only parent addresses and the notice text go
@@ -20,7 +21,13 @@ export function cloudflareEmailConfig(env: NodeJS.ProcessEnv): CloudflareEmailCo
   return accountId && apiToken ? { accountId, apiToken } : null;
 }
 
-export interface OutgoingEmail { to: string; subject: string; html: string; text: string }
+export interface OutgoingEmail {
+  to: string; subject: string; html: string; text: string;
+  /** Defaults to NOTICE_FROM. Must be on a domain onboarded for Email Sending. */
+  from?: string;
+  /** Where "Reply" goes, when it should not be the sender. */
+  replyTo?: string;
+}
 
 export type SendResult =
   | { ok: true; messageId: string; queued: boolean }
@@ -35,7 +42,10 @@ export async function sendCloudflareEmail(config: CloudflareEmailConfig, email: 
       method: 'POST',
       headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
       // `from` is the plain address, so a reply goes straight to Derek.
-      body: JSON.stringify({ from: NOTICE_FROM, to: email.to, subject: email.subject, html: email.html, text: email.text })
+      body: JSON.stringify({
+        from: email.from ?? NOTICE_FROM, to: email.to, subject: email.subject, html: email.html, text: email.text,
+        ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      })
     });
   } catch (error) {
     return { ok: false, status: 0, code: error instanceof Error ? error.message : 'network error', retryable: true };
