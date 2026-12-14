@@ -269,6 +269,17 @@ import type { VerseKey } from './scripture-knowledge';
 import { REVIEWED_SOURCE } from '@/utils/study-bible-source-copy';
 import { READING_DWELL_BUCKETS, readingDwellCountsAsRead } from '@/utils/reading-event-kinds';
 
+/** The highlight a question came from, and what the reader wrote on it. */
+export interface ReviewItemAnnotation {
+  quote: string | null;
+  thought: string | null;
+  /** The highlight's own id, so the result card can add a line to what was written. */
+  entryId: string;
+  field: 'miniNoteBody' | 'notesBody';
+  /** The thought as stored. Appended to, never rewritten. */
+  thoughtHtml: string;
+}
+
 export interface ReviewItemRow {
   id: string;
   userId: string;
@@ -1675,6 +1686,32 @@ export async function countReviewedSince(userId: string, since: Date): Promise<n
 }
 
 /**
+ * What the reader now holds from today: items answered since the local day start whose recall
+ * has reached "You have this". Read only once the day's sitting is done, to name a few on the
+ * done card — what the sitting left them with, rather than a count of what they did.
+ */
+export async function listHeldSince(userId: string, since: Date, limit = 3): Promise<ReviewItemRow[]> {
+  try {
+    return await db
+      .select()
+      .from(ReviewItems)
+      .where(
+        and(
+          eq(ReviewItems.userId, userId),
+          eq(ReviewItems.status, 'active'),
+          eq(ReviewItems.recallState, 'durable'),
+          gte(ReviewItems.lastReviewedAt, since),
+        ),
+      )
+      .orderBy(desc(ReviewItems.lastReviewedAt))
+      .limit(limit);
+  } catch (error) {
+    if (isReviewTableMissing(error)) return [];
+    throw error;
+  }
+}
+
+/**
  * Today's sitting, composed once for both surfaces that ask for one.
  *
  * The inbox and the session route each built this themselves, in the same four steps, and the
@@ -2463,7 +2500,7 @@ export interface ReviewRevealPayload {
   context?: {
     sourceLabel: string | null;
     sourceAt: string | null;
-    annotation: { quote: string | null; thought: string | null } | null;
+    annotation: ReviewItemAnnotation | null;
   } | null;
   /** How many words to name. Nothing about which. */
   keywords?: { count: number } | null;
@@ -4712,14 +4749,15 @@ export async function loadCoveringMarks(
 async function loadItemAnnotation(
   userId: string,
   item: ReviewItemRow,
-): Promise<{ quote: string | null; thought: string | null } | null> {
+): Promise<ReviewItemAnnotation | null> {
   /*
    * No stamped highlight — an item made before the engine recorded one, or one whose highlight
    * was since deleted with others still covering the verse. The newest mark covering the verse
    * stands in, one carrying a written thought first, so existing items show the reader's words
    * with no backfill.
    */
-  if (!item.studyThreadEntryId) {
+  let entryId = item.studyThreadEntryId;
+  if (!entryId) {
     if (item.kind !== 'verse' || !item.scriptureReference) return null;
     try {
       const at = lastVerseOf(item.scriptureReference);
@@ -4727,8 +4765,7 @@ async function loadItemAnnotation(
       const covering = await loadCoveringMarks(userId, at);
       const best = covering.find((mark) => mark.thought) ?? covering[0];
       if (!best) return null;
-      const quote = stripHtml(best.excerpt ?? '').trim() || null;
-      return quote || best.thought ? { quote, thought: best.thought } : null;
+      entryId = best.id;
     } catch {
       return null;
     }
@@ -4743,7 +4780,7 @@ async function loadItemAnnotation(
       .from(StudyThreadEntries)
       .where(
         and(
-          eq(StudyThreadEntries.id, item.studyThreadEntryId),
+          eq(StudyThreadEntries.id, entryId),
           // Scoped to the reader, because an id alone is not an authorisation.
           eq(StudyThreadEntries.userId, userId),
         ),
@@ -4751,7 +4788,19 @@ async function loadItemAnnotation(
     if (!row) return null;
     const quote = stripHtml(row.excerpt ?? '').trim() || null;
     const thought = stripHtml(row.miniNoteBody || row.notesBody || '').trim() || null;
-    return quote || thought ? { quote, thought } : null;
+    if (!quote && !thought) return null;
+    /*
+     * Which field holds the thought, and its HTML as written, so the result card can add a line
+     * to it through the ordinary highlight edit. The short thought is the default home for one.
+     */
+    const field = row.miniNoteBody?.trim() || !row.notesBody?.trim() ? 'miniNoteBody' : 'notesBody';
+    return {
+      quote,
+      thought,
+      entryId,
+      field,
+      thoughtHtml: (field === 'miniNoteBody' ? row.miniNoteBody : row.notesBody) ?? '',
+    };
   } catch {
     // A missing table or column costs the card one block, never the answer the reader is owed.
     return null;

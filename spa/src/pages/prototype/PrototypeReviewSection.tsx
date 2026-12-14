@@ -65,7 +65,7 @@ import { useDismissibleReviewSample } from './use-dismissible-review-sample';
  * Falls back to the bare task for an item from before the server sent a family.
  */
 function reviewRowTask(item: { task: string; exercise?: { label: string } | null }) {
-  if (!item.exercise) return item.task;
+  if (!item.exercise || taskSaysLabel(item.task, item.exercise.label)) return item.task;
   return (
     <>
       <span className="proto-review-row__exercise">{item.exercise.label}</span>
@@ -73,6 +73,17 @@ function reviewRowTask(item: { task: string; exercise?: { label: string } | null
       {item.task}
     </>
   );
+}
+
+/**
+ * Whether the task already names the exercise — "Put in order" beside "Put them in order", or
+ * "Blanks" beside "Fill in the blanks" — in which case saying both reads as a stutter.
+ */
+function taskSaysLabel(task: string, label: string): boolean {
+  const words = (text: string) => text.toLowerCase().split(/[^a-z-]+/).filter(Boolean);
+  const taskWords = new Set(words(task));
+  const labelWords = words(label);
+  return labelWords.length > 0 && labelWords.every((word) => taskWords.has(word));
 }
 
 /**
@@ -426,6 +437,7 @@ export default function PrototypeReviewSection() {
           head={doneForToday ? null : head}
           today={today}
           nextReturn={nextReturn}
+          holding={doneForToday ? inboxQuery.data?.holding : undefined}
           onBegin={openInDock}
         />
       ) : (

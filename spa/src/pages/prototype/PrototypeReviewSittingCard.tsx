@@ -1,10 +1,12 @@
 import type { ReviewItemView } from '../../hooks/queries/useReview';
 import { fillFraming } from '@/utils/review-framing';
+import { recallChip } from './PrototypeRecallStateChip';
 import { reviewRowSource, reviewRowSubject } from '@/utils/review-row-subtitle';
 import {
   REVIEW_BEGIN_COPY,
   REVIEW_KEEP_GOING_COPY,
   REVIEW_SITTING_DONE_TITLE,
+  REVIEW_SITTING_HOLDING_LABEL,
   REVIEW_SITTING_PROGRESS_LABEL,
   reviewNextReturnCopy,
   reviewTodayProgressCopy,
@@ -33,6 +35,7 @@ export default function PrototypeReviewSittingCard({
   head,
   today,
   nextReturn,
+  holding = [],
   onBegin,
 }: {
   /** The question Begin opens. Null when today is finished. */
@@ -40,6 +43,8 @@ export default function PrototypeReviewSittingCard({
   today: { answered: number; goal: number } | null;
   /** When there will be more, from `describeNextDue` — said only once today is done. */
   nextReturn: string | null;
+  /** On the done card: what today's sitting left the reader holding. */
+  holding?: readonly ReviewItemView[];
   onBegin: (itemId: string) => void;
 }) {
   const goal = today?.goal ?? 0;
@@ -75,6 +80,19 @@ export default function PrototypeReviewSittingCard({
     return (
       <div className="proto-review-sitting" data-state="done">
         <p className="proto-review-sitting__prompt">{REVIEW_SITTING_DONE_TITLE}</p>
+        {holding.length > 0 ? (
+          <div className="proto-review-sitting__holding">
+            <p className="proto-caption proto-review-sitting__eyebrow">{REVIEW_SITTING_HOLDING_LABEL}</p>
+            <ul className="proto-review-sitting__holding-list">
+              {holding.map((item) => (
+                <li key={item.id} className="proto-review-sitting__holding-item">
+                  <span className="proto-review-sitting__holding-subject">{reviewRowSubject(item)}</span>
+                  {recallChip(item)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {nextReturn ? (
           <p className="proto-caption proto-review-sitting__source">{reviewNextReturnCopy(nextReturn)}</p>
         ) : null}
