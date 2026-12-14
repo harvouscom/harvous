@@ -53,3 +53,18 @@ export async function isStaleBuild(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Is this error a lazy chunk that failed to download, rather than a bug in the code?
+ *
+ * Browsers remember a failed module fetch for the life of the page, so re-rendering ("Try
+ * again") fails identically even when the file is being served fine. Only a reload helps.
+ * Wording differs per engine: Chromium "Failed to fetch dynamically imported module", Safari
+ * "Importing a module script failed", Firefox "error loading dynamically imported module".
+ */
+export function isChunkLoadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(
+    message,
+  );
+}

@@ -175,6 +175,7 @@ import PrototypeGuestModeRow from '../pages/prototype/PrototypeGuestModeRow';
 import { useGuestAdoption } from '../hooks/useGuestAdoption';
 import { useGuestExitPrompt } from '../hooks/useGuestExitPrompt';
 import { useHistoryWindowReminder } from '../hooks/useHistoryWindowReminder';
+import OptionalChunkBoundary from '../components/OptionalChunkBoundary';
 
 /* Never needed for first paint — a callout arrives after the page has — so it stays off the
    critical path every route pays for. */
@@ -1150,9 +1151,11 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
             inline on Home instead). Steps aside for the welcome above. Never over admin
             screens: "Where you've been in Scripture" covered the church registry's buttons. */}
         {userId && !isGuest && !isAdminRoute ? (
-          <Suspense fallback={null}>
-            <PrototypeFeatureCalloutCorner />
-          </Suspense>
+          <OptionalChunkBoundary>
+            <Suspense fallback={null}>
+              <PrototypeFeatureCalloutCorner />
+            </Suspense>
+          </OptionalChunkBoundary>
         ) : null}
         <PrototypeFeedbackToast />
         <PrototypeShortcutBridge />

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
 import { isDedicatedPrototypeHost, prototypeHomeRouteTo } from '@/lib/prototype-path';
 import { reportRouteBoundaryError } from '@/utils/diagnostics-client';
-import { isStaleBuild } from '@/utils/build-freshness';
+import { isChunkLoadError, isStaleBuild } from '@/utils/build-freshness';
 import { reloadPrototypeAfterUpdate } from '@/utils/prototype-app-update-notice';
 import PrototypeMainPaneShell from './PrototypeMainPaneShell';
 import PrototypePaneEmptyState from './PrototypePaneEmptyState';
@@ -25,6 +25,9 @@ export default function PrototypeRouteErrorState({ error, reset }: Props) {
   const reportedRef = useRef(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [staleBuild, setStaleBuild] = useState(false);
+  // A chunk that failed to download cannot be retried in place: the browser remembers the
+  // failure until a reload, even when the file is being served fine.
+  const chunkFailed = isChunkLoadError(error);
 
   /*
    * Ask whether this bundle is still the deployed one before blaming the code.
@@ -40,7 +43,10 @@ export default function PrototypeRouteErrorState({ error, reset }: Props) {
     let cancelled = false;
     void isStaleBuild().then((stale) => {
       if (!cancelled && stale) setStaleBuild(true);
-      reportRouteBoundaryError(error, stale ? { staleBuild: true } : null);
+      reportRouteBoundaryError(
+        error,
+        stale || chunkFailed ? { ...(stale ? { staleBuild: true } : {}), ...(chunkFailed ? { chunkLoad: true } : {}) } : null,
+      );
     });
     return () => {
       cancelled = true;
@@ -49,15 +55,17 @@ export default function PrototypeRouteErrorState({ error, reset }: Props) {
 
   const detail = errorMessage(error);
 
-  if (staleBuild) {
+  if (staleBuild || chunkFailed) {
     const stalePane = (
       <PrototypePaneEmptyState
         className="proto-editor-empty-state--route-error"
         role="alert"
-        title="Harvous was updated"
+        title={staleBuild ? 'Harvous was updated' : 'Part of Harvous didn\u2019t load'}
         description={
           <p className="proto-editor-empty-state__line">
-            This tab is still running an older version. Reload to pick up the latest.
+            {staleBuild
+              ? 'This tab is still running an older version. Reload to pick up the latest.'
+              : 'The connection dropped while it was loading. Reload to fetch it again.'}
           </p>
         }
         action={{ label: 'Reload', onClick: reloadPrototypeAfterUpdate }}

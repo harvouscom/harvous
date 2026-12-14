@@ -81,6 +81,7 @@ import type { PrototypeHighlightStudyThreadRow } from '../../hooks/queries/usePr
 import { useLibraryPanelNav } from './library-panel/use-library-panel-nav';
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { useOrganizeApi } from '../../lib/prototype-organize-runner-store';
+import OptionalChunkBoundary from '../../components/OptionalChunkBoundary';
 
 /* Off the critical path: a callout arrives after the page does. */
 const PrototypeFeatureCalloutDock = lazy(() =>
@@ -1004,9 +1005,11 @@ export default function PrototypeStudyFeedPage() {
               ? createPortal(
                   <>
                     {/* On a phone, what's new rides folded just above it — see the dock. */}
-                    <Suspense fallback={null}>
-                      <PrototypeFeatureCalloutDock />
-                    </Suspense>
+                    <OptionalChunkBoundary>
+                      <Suspense fallback={null}>
+                        <PrototypeFeatureCalloutDock />
+                      </Suspense>
+                    </OptionalChunkBoundary>
                     <PrototypeFeedComposePrompt prompts={composePrompts} />
                   </>,
                   composeDockHostEl,
