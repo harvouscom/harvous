@@ -12,7 +12,10 @@ const isStaleBuild = vi.fn();
 const reportRouteBoundaryError = vi.fn();
 const reloadPrototypeAfterUpdate = vi.fn();
 
-vi.mock('@/utils/build-freshness', () => ({ isStaleBuild }));
+vi.mock('@/utils/build-freshness', async (orig) => ({
+  ...(await orig<typeof import('@/utils/build-freshness')>()),
+  isStaleBuild,
+}));
 vi.mock('@/utils/diagnostics-client', () => ({ reportRouteBoundaryError }));
 vi.mock('@/utils/prototype-app-update-notice', () => ({ reloadPrototypeAfterUpdate }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
@@ -47,5 +50,18 @@ describe('a route crash', () => {
     expect(screen.getByText(/Something went wrong/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
     expect(screen.queryByText(/Harvous was updated/)).toBeNull();
+  });
+
+  it('offers a reload when a lazy chunk failed to download, even on the current build', async () => {
+    isStaleBuild.mockResolvedValue(false);
+    const chunkError = new TypeError(
+      'Failed to fetch dynamically imported module: https://app.harvous.com/assets/PrototypeFeatureCallout-qIyQ_CfW.js',
+    );
+    render(<PrototypeRouteErrorState error={chunkError} reset={vi.fn()} />);
+
+    expect(screen.getByText(/didn.t load/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /reload/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull();
+    await waitFor(() => expect(reportRouteBoundaryError).toHaveBeenCalledWith(chunkError, { chunkLoad: true }));
   });
 });
