@@ -1,82 +1,79 @@
+/**
+ * The admin's rail (Derek, 2026-12-17, canvas "How the church admin should work", page "The whole
+ * admin": B). On desktop it is a column of icons, labels in their tooltips; in the phone drawer the
+ * labels show. Go to sits on top, then the inbox with everything waiting, then each section.
+ * Support and Discover have no icon of their own: what waits there is in the inbox, and Go to
+ * opens either page.
+ */
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
-import {
-  prototypeAdminUsageRouteTo,
-  prototypeAdminReportsRouteTo,
-  prototypeAdminVotdRouteTo,
-  prototypeAdminPulseRouteTo,
-  prototypeAdminPublishRouteTo,
-  prototypeAdminMaintenanceRouteTo,
-  prototypeAdminSupportRouteTo,
-  prototypeAdminChurchesRouteTo,
-  prototypeAdminFamiliesRouteTo,
-  prototypeAdminDiscoverRouteTo,
-} from '@/lib/prototype-path';
-import { useAdminSupportUnreadCount } from '@/hooks/queries/useAdminSupport';
-import { useAdminDiscoverUnreadCount } from '../../hooks/queries/useDiscoverListings';
+import { isPrototypeAdminHomePath, prototypeAdminRouteTo } from '@/lib/prototype-path';
+import { useAdminInbox } from '@/hooks/queries/useAdminInbox';
+import { ADMIN_GO_TO_EVENT, ADMIN_SECTIONS } from '@/components/react/admin-inbox/admin-sections';
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import PrototypeSidebarToolbar from './PrototypeSidebarToolbar';
 import '@/styles/admin-usage.css';
+import '@/styles/admin-rail.css';
 
-const NAV = [
-  { key: 'usage', label: 'Usage', icon: 'chart-pie' as const, to: prototypeAdminUsageRouteTo() },
-  { key: 'pulse', label: 'Pulse', icon: 'heart-pulse' as const, to: prototypeAdminPulseRouteTo() },
-  { key: 'reports', label: 'Reports', icon: 'calendar' as const, to: prototypeAdminReportsRouteTo() },
-  { key: 'publish', label: 'Publish', icon: 'share' as const, to: prototypeAdminPublishRouteTo() },
-  { key: 'churches', label: 'Churches', icon: 'church' as const, to: prototypeAdminChurchesRouteTo() },
-  { key: 'families', label: 'Families', icon: 'user-group' as const, to: prototypeAdminFamiliesRouteTo() },
-  { key: 'support', label: 'Support', icon: 'envelope' as const, to: prototypeAdminSupportRouteTo(), badge: 'support' as const },
-  { key: 'discover', label: 'Discover', icon: 'compass' as const, to: prototypeAdminDiscoverRouteTo(), badge: 'discover' as const },
-  { key: 'maintenance', label: 'Maintenance', icon: 'wrench' as const, to: prototypeAdminMaintenanceRouteTo() },
-  { key: 'votd', label: "Today's Passage", icon: 'scroll' as const, to: prototypeAdminVotdRouteTo() },
-];
+const AdminGoTo = lazy(() => import('@/components/react/admin-inbox/AdminGoTo'));
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export default function PrototypeAdminSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { isMobileSidebar } = useProtoShell();
-  const supportUnread = useAdminSupportUnreadCount();
-  const discoverUnread = useAdminDiscoverUnreadCount();
-  /* `badge: true` could only ever mean Support. Naming what each badge counts is
-     what lets a second queue have one without the first one's number. */
-  const badgeCounts: Record<string, number> = {
-    support: supportUnread.data ?? 0,
-    discover: discoverUnread.data ?? 0,
-  };
-  const badgeLabels: Record<string, (n: number) => string> = {
-    support: (n) => `${n} unread support ${n === 1 ? 'ticket' : 'tickets'}`,
-    discover: (n) => `${n} ${n === 1 ? 'submission' : 'submissions'} waiting`,
-  };
+  const inbox = useAdminInbox();
+  const [goToOpen, setGoToOpen] = useState(false);
+
+  useEffect(() => {
+    const open = () => setGoToOpen(true);
+    window.addEventListener(ADMIN_GO_TO_EVENT, open);
+    return () => window.removeEventListener(ADMIN_GO_TO_EVENT, open);
+  }, []);
+
+  const waiting = inbox.counts.all;
+  const homeTo = prototypeAdminRouteTo();
+  const goToLabel = `Go to (${isMac ? '⌘' : 'Ctrl+'}K)`;
 
   return (
     <div className="proto-sidebar-root">
       {isMobileSidebar ? <PrototypeSidebarToolbar variant="drawer" admin /> : null}
       <div className="proto-sidebar-scroll">
-        <nav className="proto-admin-sidebar__nav" aria-label="Admin sections">
-          {NAV.map((item) => {
-            const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
-            const badgeCount = item.badge ? (badgeCounts[item.badge] ?? 0) : 0;
-            const showBadge = Boolean(item.badge) && badgeCount > 0;
+        <nav className="proto-admin-sidebar__nav proto-admin-rail" aria-label="Admin sections">
+          <button
+            type="button"
+            className="proto-settings__nav-item proto-admin-rail__goto"
+            title={goToLabel}
+            aria-label={goToLabel}
+            onClick={() => setGoToOpen(true)}
+          >
+            <span className="proto-settings__nav-icon" aria-hidden>
+              <Icon name="magnifying-glass" size={15} />
+            </span>
+            <span className="proto-settings__nav-title">Go to</span>
+          </button>
+          <span className="proto-admin-rail__rule" aria-hidden />
+          {ADMIN_SECTIONS.filter((s) => s.rail).map((item) => {
+            const active =
+              item.to === homeTo
+                ? isPrototypeAdminHomePath(pathname)
+                : pathname === item.to || pathname.startsWith(`${item.to}/`);
+            const badge = item.key === 'inbox' && waiting > 0 ? waiting : 0;
+            const label = badge ? `${item.label}, ${badge} waiting` : item.label;
             return (
               <Link
                 key={item.key}
                 to={item.to}
+                title={item.label}
+                aria-label={label}
                 className="proto-settings__nav-item"
                 data-active={active ? 'true' : 'false'}
                 aria-current={active ? 'page' : undefined}
               >
-                <span
-                  className={`proto-settings__nav-icon${item.badge ? ' proto-admin-sidebar__nav-icon-wrap' : ''}`}
-                  aria-hidden
-                >
+                <span className="proto-settings__nav-icon proto-admin-sidebar__nav-icon-wrap" aria-hidden>
                   <Icon name={item.icon} size={15} />
-                  {showBadge && item.badge ? (
-                    <span
-                      className="proto-admin-sidebar__badge"
-                      aria-label={badgeLabels[item.badge]?.(badgeCount)}
-                    >
-                      {badgeCount > 99 ? '99+' : badgeCount}
-                    </span>
-                  ) : null}
+                  {badge ? <span className="proto-admin-sidebar__badge">{badge > 99 ? '99+' : badge}</span> : null}
                 </span>
                 <span className="proto-settings__nav-title">{item.label}</span>
               </Link>
@@ -84,6 +81,11 @@ export default function PrototypeAdminSidebar() {
           })}
         </nav>
       </div>
+      {goToOpen ? (
+        <Suspense fallback={null}>
+          <AdminGoTo onClose={() => setGoToOpen(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

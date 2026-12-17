@@ -401,6 +401,12 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/AdminChurchesPage')),
   });
 
+  const prototypeAdminChurchRoute = createRoute({
+    getParentRoute: () => simplifiedPrototypeRoute,
+    path: 'admin/churches/$churchId',
+    component: lazyRouteComponent(() => import('./pages/AdminChurchesPage')),
+  });
+
   const prototypeAdminFamiliesRoute = createRoute({
     getParentRoute: () => simplifiedPrototypeRoute,
     path: 'admin/families',
@@ -447,6 +453,7 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     prototypeAdminDiscoverRoute,
     prototypeAdminVotdRoute,
     prototypeAdminChurchesRoute,
+    prototypeAdminChurchRoute,
     prototypeAdminFamiliesRoute,
     prototypeAdminFamilyRoute,
     ...(prototypeDevRouteErrorPreviewRoute ? [prototypeDevRouteErrorPreviewRoute] : []),
