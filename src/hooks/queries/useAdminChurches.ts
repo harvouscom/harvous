@@ -289,6 +289,10 @@ export type AdminChurchApplication = {
   contactEmail: string | null;
   timezone: string | null;
   notes: string | null;
+  /** Tap answers from the app's request form (Dec 2026); absent on older and site requests. */
+  startWith?: string | null;
+  startWhen?: string | null;
+  sundaySize?: string | null;
   status: 'pending' | 'approved' | 'declined' | 'withdrawn';
   createdAt: string;
   /** People who already picked this church in Settings — connected the moment it's approved. */

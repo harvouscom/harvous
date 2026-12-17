@@ -30,6 +30,24 @@ describe('cleanApplicationInput', () => {
     const r = cleanApplicationInput({ hmcChurchId: 'TX-1', applicantRole: 'x', notes: 'a'.repeat(5000) });
     expect(r.ok && r.value.notes?.length).toBe(1000);
   });
+  it('keeps the tap answers it knows, in the form’s order, and drops the rest', () => {
+    const r = cleanApplicationInput({
+      hmcChurchId: 'TX-1',
+      applicantRole: 'Lead pastor',
+      startWith: ['Sunday school', 'Bowling league', 'Small groups'],
+      startWhen: 'After Christmas',
+      sundaySize: 'About a million',
+    });
+    expect(r.ok && r.value).toMatchObject({
+      startWith: 'Small groups, Sunday school',
+      startWhen: 'After Christmas',
+      sundaySize: null,
+    });
+  });
+  it('leaves the tap answers empty when an older client sends none', () => {
+    const r = cleanApplicationInput({ hmcChurchId: 'TX-1', applicantRole: 'Elder' });
+    expect(r.ok && r.value).toMatchObject({ startWith: null, startWhen: null, sundaySize: null });
+  });
 });
 
 describe('canWithdraw', () => {

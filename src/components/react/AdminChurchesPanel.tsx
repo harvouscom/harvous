@@ -689,6 +689,17 @@ function ChurchApplicationsSection() {
                 {row.timezone ? ` · ${row.timezone}` : ''}
                 {` · ${new Date(row.createdAt).toLocaleDateString()}`}
               </span>
+              {row.startWith || row.startWhen || row.sundaySize ? (
+                <span className="admin-publish__space-meta">
+                  {[
+                    row.startWith ? `Starting with ${row.startWith}` : null,
+                    row.startWhen,
+                    row.sundaySize ? `${row.sundaySize} on a Sunday` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              ) : null}
               {row.notes ? <p className="admin-churches__note">{row.notes}</p> : null}
               <div className="admin-churches__inline">
                 {row.applicantUserId ? (

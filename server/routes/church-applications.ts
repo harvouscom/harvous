@@ -10,6 +10,7 @@
  *   POST /api/church-applications                       — submit
  *   POST /api/church-applications/:id/withdraw
  *   POST /api/church-applications/intake                — the harvous.com form, server to server
+ *   GET  /api/church-applications/directory-search      — /churches/start, before sign-in
  *   GET  /api/admin/church-applications?status=pending
  *   POST /api/admin/church-applications/:id/approve
  *   POST /api/admin/church-applications/:id/decline
@@ -31,7 +32,7 @@ import {
   type ApplicationStatus,
   type ChurchApplicationRow,
 } from '../utils/church-applications';
-import { HmcPartnerError } from '../utils/hmc-partner';
+import { HmcPartnerError, hmcSearchChurches } from '../utils/hmc-partner';
 import { timingSafeEqual } from 'node:crypto';
 import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '../utils/church-applications';
 
@@ -48,6 +49,12 @@ function forApplicant(row: ChurchApplicationRow) {
     state: row.state,
     churchId: row.churchId,
     decisionNote: row.status === 'declined' ? row.decisionNote : null,
+    // Their own answers, for the "What happens next" summary after sending.
+    applicantRole: row.applicantRole,
+    contactEmail: row.contactEmail,
+    startWith: row.startWith,
+    startWhen: row.startWhen,
+    sundaySize: row.sundaySize,
     createdAt: row.createdAt,
   };
 }
@@ -139,6 +146,30 @@ app.post('/api/church-applications/intake', rateLimit('write'), async (c) => {
     return c.json({ ok: true, id: result.id || null, duplicate: result.duplicate });
   } catch (error) {
     const e = handleAPIError(error, { endpoint: '/api/church-applications/intake', action: 'church_application_intake' });
+    return c.json({ error: e.message, code: e.code }, 500);
+  }
+});
+
+/**
+ * Here's My Church search for /churches/start, where staff find their church before they have
+ * an account. The signed-in twin is /api/user/churches/hmc/search; this one is the same partner
+ * lookup with no account, so it is held to the stricter write budget per IP (the partner key's
+ * quota is what it spends) and returns at most ten rows.
+ */
+app.get('/api/church-applications/directory-search', rateLimit('write'), async (c) => {
+  try {
+    const q = String(c.req.query('q') ?? '').slice(0, 80);
+    const state = String(c.req.query('state') ?? '').slice(0, 8);
+    const results = await hmcSearchChurches({ q, state, limit: 10 });
+    return c.json({ success: true, results, query: q.trim() });
+  } catch (error) {
+    if (error instanceof HmcPartnerError) {
+      return c.json({ error: error.message, code: error.code }, error.status as 400 | 429 | 502 | 503);
+    }
+    const e = handleAPIError(error, {
+      endpoint: '/api/church-applications/directory-search',
+      action: 'church_application_directory_search',
+    });
     return c.json({ error: e.message, code: e.code }, 500);
   }
 });

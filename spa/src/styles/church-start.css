@@ -1,280 +1,276 @@
 /*
- * /churches/start — the letter on a sky, after the sign-in page. Loaded only by
- * PublicStartChurchPage. Site palette (cream paper, warm ink, marker highlight) from
- * public-pages.css / auth-page-site.css; the accent is the gradient only.
+ * /churches/start — in harvous.com's churches-page look (white, centered headline, pill
+ * breadcrumb, a soft colour stage) with the church lookup on the page. Loaded only by
+ * PublicStartChurchPage. Canvas "How a church starts on Harvous" (Derek, Dec 17 2026).
  */
 
-.cs-a {
-  --cs-ink: #1a1916;
-  --cs-ink-soft: #5d5a52;
-  --cs-paper: #f6f4ee;
-  --cs-card: #fffefb;
-  --cs-rule: rgba(26, 25, 22, 0.1);
-  --cs-highlight: #ffe8a8;
-  --cs-accent: linear-gradient(171deg, #2bb5ff 7%, #006eff 93%);
+.cs-site {
+  --cs-ink: oklch(24% 0.01 285);
+  --cs-ink-soft: oklch(24% 0.01 285 / 0.62);
+  --cs-accent: oklch(52% 0.21 260);
+  --cs-gradient: linear-gradient(171deg, #2bb5ff 7%, #006eff 93%);
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 16px 56px;
+  box-sizing: border-box;
+  background: #fff;
   font-family: var(--pds-font-body, "Google Sans Flex", system-ui, sans-serif);
   color: var(--cs-ink);
   -webkit-font-smoothing: antialiased;
 }
 
-.cs-loading {
-  min-height: 100dvh;
+.cs-loading { min-height: 100dvh; }
+
+.cs-site__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--cs-ink);
+  text-decoration: none;
+}
+.cs-site__logo img { border-radius: 9px; }
+
+.cs-site__crumb {
+  margin: 40px 0 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.045);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cs-site__crumb-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* ─── Shared pieces ─────────────────────────────────────────────────────── */
-
-.cs-eyebrow {
-  margin: 0 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--cs-ink-soft);
-}
-
-.cs-headline {
-  margin: 0;
-  font-family: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
-  font-weight: 600;
-  /* Two lines on the letter: "Bring your church / to Harvous." */
-  font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
+.cs-site__headline {
+  margin: 22px 0 0;
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 1.6rem + 3vw, 3.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  text-align: center;
   text-wrap: balance;
 }
 
-/* The sign-in page's marker swipe. */
-.cs-mark {
-  background: linear-gradient(180deg, transparent 56%, var(--cs-highlight) 56%);
-  padding: 0 0.06em;
-  border-radius: 2px;
-}
-
-.cs-pitch {
-  margin: 16px 0 0;
-  font-size: 1.0625rem;
-  line-height: 1.55;
+.cs-site__pitch {
+  margin: 18px 0 0;
+  max-width: 560px;
+  text-align: center;
+  font-size: 1.125rem;
+  line-height: 1.5;
   color: var(--cs-ink-soft);
   text-wrap: pretty;
 }
 
-.cs-step-title {
-  display: block;
-  font-size: 0.9375rem;
-  font-weight: 600;
+/* The site's soft stage: warm left, sky right, a little gold below. */
+.cs-site__stage {
+  margin-top: 34px;
+  width: 100%;
+  max-width: 1080px;
+  box-sizing: border-box;
+  padding: 40px 20px 32px;
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  background:
+    radial-gradient(60% 80% at 12% 30%, #ffd9c7 0%, rgba(255, 217, 199, 0) 70%),
+    radial-gradient(55% 75% at 88% 40%, #bfe0ff 0%, rgba(191, 224, 255, 0) 70%),
+    radial-gradient(50% 70% at 50% 100%, #ffe9b8 0%, rgba(255, 233, 184, 0) 70%),
+    #fbf7f2;
+}
+
+.cs-site__card {
+  width: 100%;
+  max-width: 540px;
+  box-sizing: border-box;
+  padding: 22px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(20, 18, 12, 0.04), 0 20px 50px -20px rgba(20, 18, 12, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+.cs-site__label { margin: 0; font-size: 12px; font-weight: 600; color: var(--cs-ink-soft); }
+
+.cs-site__where { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.cs-site__select select,
+.cs-site__search {
+  width: 100%;
+  box-sizing: border-box;
+  height: 44px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.045);
+  font: 500 15px var(--pds-font-body, "Google Sans Flex", sans-serif);
   color: var(--cs-ink);
 }
-
-.cs-step-meta {
-  display: block;
-  margin-top: 2px;
-  font-size: 0.8125rem;
-  line-height: 1.4;
+.cs-site__select select { padding: 0 12px; appearance: auto; }
+.cs-site__search {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
   color: var(--cs-ink-soft);
 }
+.cs-site__search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--cs-ink);
+  outline: none;
+}
+.cs-site__search:focus-within,
+.cs-site__select select:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -2px;
+}
 
-.cs-actions {
+.cs-site__status { margin: 10px 4px 0; font-size: 13px; line-height: 1.45; color: var(--cs-ink-soft); }
+
+.cs-site__results { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cs-site__result,
+.cs-site__picked {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--cs-ink);
+}
+.cs-site__result { cursor: pointer; }
+.cs-site__result:hover,
+.cs-site__result:focus-visible { background: oklch(52% 0.21 260 / 0.08); outline: none; }
+.cs-site__picked { padding: 4px 0; }
+.cs-site__tile {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 30, 37, 0.05);
+  color: var(--cs-ink-soft);
+}
+.cs-site__result-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cs-site__result-name { font-size: 15px; font-weight: 600; line-height: 19px; }
+.cs-site__result-meta { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--cs-ink-soft); }
+
+.cs-site__foot {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-top: 28px;
+  justify-content: space-between;
+  gap: 12px;
 }
+.cs-site__next { flex: 1 1 220px; font-size: 13px; line-height: 1.4; color: var(--cs-ink-soft); }
 
-.cs-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.cs-site__primary {
+  flex: none;
   height: 46px;
-  padding: 0 22px;
+  padding: 0 24px;
   border: 0;
   border-radius: 999px;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: #fff;
-  background: var(--cs-accent);
+  font: 600 15px var(--pds-font-body, "Google Sans Flex", sans-serif);
+  background: var(--cs-gradient);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 26px -12px rgba(0, 110, 255, 0.65);
   cursor: pointer;
   transition: transform 0.12s, filter 0.12s;
 }
+.cs-site__primary:hover { filter: brightness(1.06); }
+.cs-site__primary:active { transform: scale(0.98); }
 
-.cs-primary:hover {
-  filter: brightness(1.06);
-}
-
-.cs-primary:active {
-  transform: scale(0.98);
-}
-
-.cs-quiet {
-  padding: 8px 6px;
+.cs-site__link,
+.cs-site__quiet {
   border: 0;
   background: none;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--cs-ink-soft);
+  padding: 6px 2px;
+  font: 600 14px var(--pds-font-body, "Google Sans Flex", sans-serif);
   cursor: pointer;
 }
 
-.cs-quiet:hover {
-  color: var(--cs-ink);
-}
-
-.cs-primary:focus-visible,
-.cs-quiet:focus-visible,
-.cs-a a:focus-visible {
-  outline: 2px solid #2f7cf6;
-  outline-offset: 3px;
-}
-
-/* ─── a — Letter ────────────────────────────────────────────────────────── */
-
-.cs-a {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 16px 48px;
-  background: var(--cs-paper);
-  overflow: hidden;
-}
-
-.cs-a__sky {
-  position: absolute;
-  inset: 0 0 auto;
-  height: min(58vh, 520px);
-  background: linear-gradient(160deg, #cfe6ff, #f7e6cf);
-  background-size: cover;
-  background-position: center;
-  opacity: 0.85;
-  transition: opacity 0.6s;
-}
-
-.cs-a__sky::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 140px;
-  background: linear-gradient(to bottom, transparent, var(--cs-paper));
-}
-
-.cs-a__sky--ready {
-  opacity: 1;
-}
-
-.cs-a__logo {
-  position: relative;
-  z-index: 1;
-  margin: clamp(36px, 8vh, 72px) 0 clamp(28px, 6vh, 48px);
-  line-height: 0;
-}
-
-.cs-a__logo img {
-  border-radius: 22%;
-  box-shadow: 0 10px 30px -12px rgba(20, 18, 12, 0.45);
-}
-
-.cs-a__stack {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 520px;
-  padding: 10px 16px;
-}
-
-.cs-a__leaf {
-  position: absolute;
-  inset: 10px 16px;
-  background: #fcfbf7;
-  border: 0.5px solid var(--cs-rule);
-  box-shadow: 0 8px 24px -12px rgba(20, 18, 12, 0.1);
-}
-
-.cs-a__leaf--back {
-  transform: rotate(2.4deg) translate(5px, -4px);
-}
-
-.cs-a__leaf--mid {
-  transform: rotate(-2.6deg) translate(-5px, 4px);
-}
-
-.cs-a__letter {
-  position: relative;
-  padding: 40px 34px 32px;
-  background-color: var(--cs-card);
-  background-image:
-    radial-gradient(rgba(20, 18, 12, 0.025) 1px, transparent 1px),
-    radial-gradient(rgba(20, 18, 12, 0.018) 1px, transparent 1px);
-  background-size: 28px 28px, 17px 17px;
-  background-position: 0 0, 9px 9px;
-  border: 0.5px solid var(--cs-rule);
-  box-shadow: 0 2px 6px rgba(20, 18, 12, 0.04), 0 24px 60px -24px rgba(20, 18, 12, 0.22);
-}
-
-.cs-a__steps {
+.cs-site__steps {
   list-style: none;
-  margin: 26px 0 0;
-  padding: 18px 0 0;
-  border-top: 0.5px dashed rgba(26, 25, 22, 0.22);
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 900px;
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
-
-.cs-a__steps li {
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  gap: 12px;
-  align-items: start;
-}
-
-.cs-a__num {
+.cs-site__steps li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start; }
+.cs-site__num {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
-  font-family: "Google Sans Flex", system-ui, sans-serif;
-  font-size: 0.875rem;
+  font-size: 13px;
   font-weight: 600;
-  /* Neutral, like the app's tiles — the warm beige was the old Harvous. */
-  background: rgba(20, 20, 24, 0.06);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
+.cs-site__step-title { display: block; font-size: 15px; font-weight: 600; }
+.cs-site__step-meta { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--cs-ink-soft); }
 
-.cs-a__foot {
-  position: relative;
-  z-index: 1;
-  margin: 28px 0 0;
-  font-size: 0.9375rem;
-  color: var(--cs-ink-soft);
-}
+.cs-site__after { margin: 22px 0 0; font-size: 14px; color: var(--cs-ink-soft); text-align: center; }
+.cs-site__after a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
 
-.cs-a__foot a {
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.cs-site__primary:focus-visible,
+.cs-site__link:focus-visible,
+.cs-site__quiet:focus-visible,
+.cs-site a:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 3px;
 }
 
 /* A legacy global `button { color: … !important }` (and a heading colour) would otherwise grey
    the white-on-gradient label and the headline. Pinned here, for this page only. */
-.cs-a .cs-headline {
-  color: var(--cs-ink) !important;
-}
-.cs-primary {
-  color: #fff !important;
-}
-.cs-quiet {
-  color: var(--cs-ink-soft) !important;
-}
-.cs-quiet:hover {
-  color: var(--cs-ink) !important;
+.cs-site .cs-site__headline { color: var(--cs-ink) !important; }
+.cs-site .cs-site__primary { color: #fff !important; }
+.cs-site .cs-site__link { color: var(--cs-accent) !important; }
+.cs-site .cs-site__quiet { color: var(--cs-ink-soft) !important; }
+.cs-site .cs-site__quiet:hover { color: var(--cs-ink) !important; }
+.cs-site .cs-site__result,
+.cs-site .cs-site__result * { color: inherit !important; }
+.cs-site .cs-site__result-meta { color: var(--cs-ink-soft) !important; }
+
+@media (max-width: 480px) {
+  /* Two pills stacked read as a blob on a phone; the pilot is said again in step 3. */
+  .cs-site__crumb { padding: 5px 12px; }
+  .cs-site__crumb-tag { display: none; }
 }
 
-@media (max-width: 640px) {
-  .cs-a__letter {
-    padding: 32px 22px 26px;
-  }
+@media (max-width: 720px) {
+  .cs-site__stage { padding: 20px 12px 24px; border-radius: 22px; }
+  .cs-site__steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cs-site__primary { flex: 1 1 100%; }
 }

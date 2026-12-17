@@ -1290,6 +1290,12 @@ export const ChurchApplications = pgTable('ChurchApplications', {
   /** IANA zone the church's service times are on; prefilled from the applicant's browser. */
   timezone: text('timezone'),
   notes: text('notes'),
+  /** "Small groups, Sunday school": what they would start with (church-application-options.ts). */
+  startWith: text('startWith'),
+  /** "After Christmas": when they would like to start. */
+  startWhen: text('startWhen'),
+  /** "100 to 300": about how many attend on a Sunday. */
+  sundaySize: text('sundaySize'),
   /** 'pending' | 'approved' | 'declined' | 'withdrawn'. */
   status: text('status').notNull(),
   decidedByUserId: text('decidedByUserId'),

@@ -45,6 +45,12 @@ import { createClerkOrganization, deleteClerkOrganization } from './clerk-org';
 import { connectUserToChurch } from './church-selection-write';
 import { seedServiceTimesFromDirectory } from './church-service-choice';
 import { createClerkClient } from '@clerk/backend';
+import {
+  CHURCH_APPLICATION_START_WHEN,
+  CHURCH_APPLICATION_SUNDAY_SIZES,
+  cleanChoice,
+  cleanMinistries,
+} from '@/utils/church-application-options';
 
 export type ChurchApplicationRow = typeof ChurchApplications.$inferSelect;
 export type ApplicationStatus = 'pending' | 'approved' | 'declined' | 'withdrawn';
@@ -72,6 +78,10 @@ export type ApplicationInput = {
   contactEmail: string | null;
   timezone: string | null;
   notes: string | null;
+  /** The form's tap answers; null when not given (older clients, typed-by-hand requests). */
+  startWith: string | null;
+  startWhen: string | null;
+  sundaySize: string | null;
 };
 
 export type CleanResult = { ok: true; value: ApplicationInput } | { ok: false; error: string; code: string };
@@ -100,6 +110,9 @@ export function cleanApplicationInput(body: Record<string, unknown>): CleanResul
       contactEmail,
       timezone: tz.ok ? tz.value : null,
       notes: typeof body.notes === 'string' ? body.notes.trim().slice(0, NOTES_MAX) || null : null,
+      startWith: cleanMinistries(body.startWith),
+      startWhen: cleanChoice(body.startWhen, CHURCH_APPLICATION_START_WHEN),
+      sundaySize: cleanChoice(body.sundaySize, CHURCH_APPLICATION_SUNDAY_SIZES),
     },
   };
 }
@@ -415,6 +428,9 @@ export async function submitApplication(userId: string, input: ApplicationInput,
           contactEmail: input.contactEmail,
           timezone: input.timezone,
           notes: input.notes,
+          startWith: input.startWith,
+          startWhen: input.startWhen,
+          sundaySize: input.sundaySize,
           status: 'pending',
           createdAt: now,
         })
