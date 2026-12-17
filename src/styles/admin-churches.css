@@ -134,3 +134,522 @@
 .admin-churches__register[open] > summary {
   margin-bottom: 14px;
 }
+
+/* ─── Dec 2026 redesign: front page (Needs you, stages) and a page per church ─────────────── */
+
+.admin-churches__h1 {
+  margin: 0;
+}
+
+.admin-churches__h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__muted {
+  font-size: 13px;
+  color: var(--pds-text-secondary);
+  margin: 0;
+}
+
+.admin-churches__meta {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--pds-text-secondary);
+}
+
+.admin-churches__body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__pad {
+  padding: 0 18px 16px;
+}
+
+.admin-churches__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.admin-churches__search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+/* The "Needs you" card: a paper panel, rows ruled between. */
+.admin-churches__panel {
+  border-radius: 14px;
+  border: 1px solid var(--pds-border-soft, color-mix(in srgb, var(--pds-text-primary) 10%, transparent));
+  background: var(--pds-paper-sheet);
+  box-shadow: var(--pds-paper-shadow-subtle);
+  overflow: hidden;
+}
+
+.admin-churches__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  padding: 16px 18px 12px;
+}
+
+.admin-churches__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-churches__list--ruled {
+  gap: 0;
+}
+
+.admin-churches__list--ruled > li {
+  border-top: 1px solid color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+}
+
+.admin-churches__todo,
+.admin-churches__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 18px;
+}
+
+.admin-churches__list:not(.admin-churches__list--ruled) > .admin-churches__todo,
+.admin-churches__list:not(.admin-churches__list--ruled) > .admin-churches__person {
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  background: var(--pds-paper-sheet);
+}
+
+.admin-churches__kind {
+  flex: 0 0 auto;
+  min-width: 72px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__todo-main {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-churches__todo-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__todo-title .admin-churches__muted {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.admin-churches__note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-churches__actions--start {
+  justify-content: flex-start;
+}
+
+.admin-churches__actions--end {
+  justify-content: flex-end;
+}
+
+.admin-churches__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Primary: the blue gradient with white text (accent-button-style). `button *` in global.css
+   forces button children dark with !important, so the text colour is set the same way. */
+.admin-action-btn.admin-action-btn--primary,
+a.admin-action-btn {
+  text-decoration: none;
+}
+
+.admin-action-btn.admin-action-btn--primary {
+  border-color: transparent;
+  background: var(--pds-bg-accent-button);
+  box-shadow: var(--pds-shadow-accent-button);
+  color: var(--pds-on-accent) !important;
+  font-weight: 600;
+}
+
+.admin-action-btn.admin-action-btn--primary:hover:not(:disabled) {
+  background: var(--pds-bg-accent-button);
+  color: var(--pds-on-accent) !important;
+  filter: brightness(1.06);
+}
+
+.admin-action-btn.admin-action-btn--primary * {
+  color: var(--pds-on-accent) !important;
+}
+
+/* Stage strip: five counts, one selected. */
+.admin-churches__stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.admin-churches__stage {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  background: var(--pds-paper-sheet);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.admin-churches__stage:hover {
+  background: var(--pds-bg-control-hover, var(--pds-bg-control));
+}
+
+.admin-churches__stage[data-active='true'] {
+  border-color: var(--pds-text-primary);
+  box-shadow: inset 0 0 0 1px var(--pds-text-primary);
+}
+
+.admin-churches__stage .admin-churches__stage-count {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--pds-text-primary) !important;
+}
+
+.admin-churches__stage .admin-churches__stage-label {
+  font-size: 13px;
+  color: var(--pds-text-secondary) !important;
+}
+
+@media (max-width: 640px) {
+  .admin-churches__stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A church row in a stage list: the whole row opens its page. */
+.admin-churches__row-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  background: var(--pds-paper-sheet);
+  color: inherit;
+  text-decoration: none;
+}
+
+.admin-churches__row-link:hover {
+  background: var(--pds-bg-control-hover, var(--pds-bg-control));
+}
+
+.admin-churches__row-link:focus-visible {
+  outline: 2px solid var(--pds-text-primary);
+  outline-offset: 2px;
+}
+
+.admin-churches__chevron {
+  font-size: 20px;
+  color: var(--pds-text-secondary);
+}
+
+/* ─── One church's page ───────────────────────────────────────────────────────────────── */
+
+.admin-churches__crumb {
+  font-size: 13px;
+  color: var(--pds-text-secondary);
+}
+
+.admin-churches__crumb a {
+  color: inherit;
+}
+
+.admin-churches__church-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: -16px;
+}
+
+.admin-churches__church-title {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-churches__church-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: flex-start;
+}
+
+.admin-churches__church-main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.admin-churches__church-side {
+  flex: 1 1 280px;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-churches__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-churches__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .admin-churches__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.admin-churches__tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  background: var(--pds-paper-sheet);
+}
+
+.admin-churches__tile-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__table-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+}
+
+.admin-churches__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.admin-churches__table th,
+.admin-churches__table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+  white-space: nowrap;
+}
+
+.admin-churches__table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pds-text-secondary);
+}
+
+.admin-churches__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-churches__plain-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--pds-text-primary);
+}
+
+.admin-churches__textarea {
+  resize: vertical;
+  min-height: 72px;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.admin-churches__history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-churches__history > li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.admin-churches__history-when {
+  font-size: 12px;
+  color: var(--pds-text-secondary);
+  padding-top: 2px;
+}
+
+.admin-churches__history-what {
+  color: var(--pds-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-churches__history > li:not([data-note]) .admin-churches__history-what {
+  color: var(--pds-text-secondary);
+}
+
+.admin-churches__history > li[data-future] .admin-churches__history-what {
+  font-weight: 600;
+  color: var(--pds-text-primary);
+}
+
+/* ─── Dialog ──────────────────────────────────────────────────────────────────────────── */
+
+.admin-dialog {
+  /* A global reset zeroes margins, which pins a modal <dialog> to the top-left corner. */
+  margin: auto;
+  inset: 0;
+  height: fit-content;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--pds-border-soft, color-mix(in srgb, var(--pds-text-primary) 12%, transparent));
+  border-radius: 16px;
+  /* Opaque: the paper sheet token is see-through, and a dialog over the page must not be. */
+  background: var(--pds-bg-popover-solid, var(--pds-bg-page));
+  color: var(--pds-text-primary);
+  box-shadow: 0 18px 48px rgba(20, 20, 18, 0.18);
+}
+
+.admin-dialog::backdrop {
+  background: rgba(20, 20, 18, 0.32);
+}
+
+.admin-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 22px 18px;
+}
+
+.admin-dialog__title {
+  margin: 0;
+  color: var(--pds-text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.admin-dialog__desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pds-text-secondary);
+}
+
+.admin-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* The register form lives in a dialog now; its own box would be a card in a card. */
+.admin-dialog .admin-churches__form-flat {
+  padding: 0;
+  border: 0;
+  background: none;
+  margin: 0;
+}
+
+.admin-churches__form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-churches__choices {
+  display: flex;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-churches__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 14%, transparent);
+  font-size: 14px;
+  cursor: pointer;
+}

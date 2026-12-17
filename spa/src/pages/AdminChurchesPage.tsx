@@ -1,16 +1,23 @@
 import { useEffect } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import AdminChurchesPanel from '@/components/react/AdminChurchesPanel';
+import AdminChurchDetail from '@/components/react/AdminChurchDetail';
 import AdminShell from '@/components/react/AdminShell';
 import ProtoStatusChip from '@/components/react/ProtoStatusChip';
 import { useHarvousAdminCheck } from '@/hooks/queries/useVotdPreview';
-import { isDedicatedPrototypeHost } from '@/lib/prototype-path';
-import CardStack from '../components/CardStack';
+import { prototypeAdminChurchesRouteTo } from '@/lib/prototype-path';
 import '@/styles/admin-usage.css';
 
-function PrototypeAdminChurchesPage() {
+/**
+ * /admin/churches and /admin/churches/<id>: the front page (what needs you, every church by
+ * stage) and one church's own page. Both live under the admin shell on the prototype host.
+ */
+export default function AdminChurchesPage() {
   const navigate = useNavigate();
   const admin = useHarvousAdminCheck();
+  const params = useParams({ strict: false }) as { churchId?: string };
+  const listHref = prototypeAdminChurchesRouteTo();
+  const churchHref = (churchId: string) => `${listHref}/${encodeURIComponent(churchId)}`;
 
   useEffect(() => {
     // Only leave after a definitive non-admin result — not while auth/admin check is in flight.
@@ -27,44 +34,25 @@ function PrototypeAdminChurchesPage() {
     return null;
   }
 
+  if (params.churchId) {
+    return (
+      <AdminShell>
+        <AdminChurchDetail
+          key={params.churchId}
+          churchId={params.churchId}
+          listHref={listHref}
+          onBack={() => navigate({ to: listHref as never })}
+        />
+      </AdminShell>
+    );
+  }
+
   return (
-    <AdminShell title="Churches" subtitle="Requests, pilots, and leads — who is using Harvous, and who is next.">
-      <AdminChurchesPanel />
+    <AdminShell title="Churches" subtitle="What needs you first, then every church by where it is.">
+      <AdminChurchesPanel
+        churchHref={churchHref}
+        onOpenChurch={(churchId) => navigate({ to: churchHref(churchId) as never })}
+      />
     </AdminShell>
   );
-}
-
-function ClassicAdminChurchesPage() {
-  const navigate = useNavigate();
-  const admin = useHarvousAdminCheck();
-
-  useEffect(() => {
-    if (admin.isError || (admin.isSuccess && admin.data && !admin.data.isAdmin)) {
-      navigate({ to: '/' });
-    }
-  }, [admin.isError, admin.isSuccess, admin.data, navigate]);
-
-  if (admin.isLoading || !admin.isSuccess) {
-    return <ProtoStatusChip visible variant="syncing" label="Loading…" />;
-  }
-
-  if (!admin.data?.isAdmin) {
-    return null;
-  }
-
-  return (
-    <div className="page-flex-column">
-      <div className="page-flex-column__main">
-        <CardStack title="Churches" centerTitle>
-          <div style={{ padding: '0 14px 24px' }}>
-            <AdminChurchesPanel />
-          </div>
-        </CardStack>
-      </div>
-    </div>
-  );
-}
-
-export default function AdminChurchesPage() {
-  return isDedicatedPrototypeHost() ? <PrototypeAdminChurchesPage /> : <ClassicAdminChurchesPage />;
 }

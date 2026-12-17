@@ -38,6 +38,8 @@ export {
   ChurchServiceChoices,
   ChurchServiceTimeSpaces,
   ChurchApplications,
+  ChurchAdminNotes,
+  ChurchInvoices,
   ChurchServicePublishedNotes,
   ChurchSeriesPublishedNotes,
   NoteTemplates,

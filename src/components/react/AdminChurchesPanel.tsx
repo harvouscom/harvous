@@ -1,909 +1,585 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+/**
+ * /admin/churches, the front page (Derek, 2026-12-17, canvas "How the church admin should work":
+ * A's to-do and stages, and each church opens its own page as in C).
+ *
+ * Top to bottom: what needs you, oldest first, with one action each; then every church by where
+ * it is (leads, requests, pilots, paid, ended); then decided requests. Search reaches across all
+ * of them. A church opens its own page (AdminChurchDetail), which the page component routes to.
+ */
+import { useMemo, useState, type MouseEvent } from 'react';
 import {
   useAdminChurches,
   useAdminHmcInterest,
   useAdminChurchApplications,
   useDecideChurchApplication,
-  useClerkOrgs,
-  useRegisterChurch,
-  useSyncChurchStaff,
-  useSetChurchActive,
-  useSetChurchPilot,
-  useSetChurchManualBilling,
-  useUpdateAdminChurch,
-  useRefreshAdminChurchHmc,
-  searchAdminHmcChurches,
   type AdminChurch,
-  type AdminChurchAttention,
+  type AdminChurchApplication,
   type AdminHmcInterestRow,
 } from '@/hooks/queries/useAdminChurches';
-import HmcChurchPicker, { type HmcChurchPick } from './HmcChurchPicker';
+import type { HmcChurchPick } from './HmcChurchPicker';
+import AdminDialog from './AdminDialog';
+import { RegisterChurchForm } from './admin-churches/forms';
+import {
+  ATTENTION_LABEL,
+  DAY_MS,
+  applicationMatches,
+  churchLocation,
+  churchMatches,
+  churchStage,
+  daysAgo,
+  formatDay,
+  healthLine,
+  leadMatches,
+  needsYouItems,
+  pilotDaysLeft,
+  planLabel,
+  setupMailto,
+  type ChurchStage,
+  type NeedsYouItem,
+} from './admin-churches/church-admin-view';
 import '@/styles/admin-usage.css';
 import '@/styles/admin-publish.css';
 import '@/styles/admin-churches.css';
 
-function copyToClipboard(text: string) {
-  void navigator.clipboard.writeText(text).then(() => {
-    window.toast?.success('Copied to clipboard');
-  });
-}
+type Stage = 'leads' | 'requests' | ChurchStage;
 
-function RegisterChurchForm({
-  onRegistered,
-  initialPick = null,
-}: {
-  onRegistered: () => void;
-  /** From a lead row: the directory church to register, already picked. */
-  initialPick?: HmcChurchPick | null;
-}) {
-  const register = useRegisterChurch();
-  const clerkOrgs = useClerkOrgs();
-  const [orgId, setOrgId] = useState('');
-  const [hmcPick, setHmcPick] = useState<HmcChurchPick | null>(initialPick);
-  const [name, setName] = useState('');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [country, setCountry] = useState('');
+const STAGES: Array<{ key: Stage; label: string }> = [
+  { key: 'leads', label: 'Leads' },
+  { key: 'requests', label: 'Requests' },
+  { key: 'pilot', label: 'In a pilot' },
+  { key: 'paid', label: 'Paid' },
+  { key: 'ended', label: 'Ended' },
+];
 
-  const searchHmc = useCallback((q: string, st: string) => searchAdminHmcChurches(q, st), []);
-
-  /** Selecting an org prefills the church name with the Clerk org's name when unlinked. */
-  const handleSelectOrg = (nextOrgId: string) => {
-    setOrgId(nextOrgId);
-    const picked = clerkOrgs.data?.orgs.find((org) => org.id === nextOrgId);
-    if (picked && !hmcPick && !name.trim()) setName(picked.name);
-  };
-
-  const selectable = (clerkOrgs.data?.orgs ?? []).filter((org) => !org.registered);
-  const clerkError = clerkOrgs.isError ? (clerkOrgs.error as Error).message : null;
-  const linked = Boolean(hmcPick);
-
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!orgId.trim()) return;
-    if (hmcPick) {
-      register.mutate(
-        { orgId: orgId.trim(), hmcChurchId: hmcPick.id },
-        {
-          onSuccess: (data) => {
-            window.toast?.success(`Registered — linked to Here’s My Church (${data.church.name})`);
-            setOrgId('');
-            setHmcPick(null);
-            setName('');
-            setCity('');
-            setState('');
-            setCountry('');
-            onRegistered();
-          },
-          onError: (err) => window.toast?.error(err.message),
-        },
-      );
-      return;
-    }
-    if (!name.trim()) return;
-    register.mutate(
-      {
-        orgId: orgId.trim(),
-        name: name.trim(),
-        city: city.trim() || undefined,
-        state: state.trim() || undefined,
-        country: country.trim() || undefined,
-      },
-      {
-        onSuccess: (data) => {
-          window.toast?.success(`Registered — Clerk org: ${data.clerkOrg.name}`);
-          setOrgId('');
-          setName('');
-          setCity('');
-          setState('');
-          setCountry('');
-          onRegistered();
-        },
-        onError: (err) => window.toast?.error(err.message),
-      },
-    );
-  };
-
-  return (
-    <form className="admin-publish__form" onSubmit={onSubmit}>
-      <div className="admin-publish__field">
-        <label className="admin-publish__label" htmlFor="church-org-id">
-          Clerk organization
-        </label>
-        {clerkError ? (
-          <p className="admin-publish__message admin-publish__message--error">{clerkError}</p>
-        ) : (
-          <select
-            id="church-org-id"
-            className="admin-publish__select"
-            value={orgId}
-            onChange={(e) => handleSelectOrg(e.target.value)}
-            required
-            disabled={clerkOrgs.isLoading}
-          >
-            <option value="">{clerkOrgs.isLoading ? 'Loading organizations…' : 'Select an organization…'}</option>
-            {selectable.map((org) => (
-              <option key={org.id} value={org.id}>
-                {org.name}
-                {typeof org.memberCount === 'number' ? ` · ${org.memberCount}/20 staff` : ''}
-              </option>
-            ))}
-          </select>
-        )}
-        {!clerkError && !clerkOrgs.isLoading && selectable.length === 0 ? (
-          <p className="admin-publish__message">
-            No unregistered organizations. Create one in the Clerk dashboard first.
-          </p>
-        ) : null}
-      </div>
-
-      <div className="admin-publish__field">
-        <span className="admin-publish__label">Here’s My Church (source of truth)</span>
-        <p className="admin-churches__hint admin-churches__hint--spaced">
-          Prefer linking a directory church so name and location stay accurate for same-name campuses.
-        </p>
-        {hmcPick ? (
-          <div className="admin-churches__stack">
-            <p className="admin-churches__strong">{hmcPick.name}</p>
-            <p className="admin-churches__hint">
-              {[hmcPick.city, hmcPick.state].filter(Boolean).join(', ')} · <code>{hmcPick.id}</code>
-            </p>
-            <button type="button" className="admin-action-btn" onClick={() => setHmcPick(null)}>
-              Clear HMC link
-            </button>
-          </div>
-        ) : (
-          <HmcChurchPicker variant="admin" onSearch={searchHmc} onPick={setHmcPick} />
-        )}
-      </div>
-
-      {!linked ? (
-        <>
-          <div className="admin-publish__field">
-            <label className="admin-publish__label" htmlFor="church-name">
-              Church name (manual fallback)
-            </label>
-            <input
-              id="church-name"
-              className="admin-publish__input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required={!linked}
-              maxLength={100}
-            />
-          </div>
-          <div className="admin-publish__field">
-            <label className="admin-publish__label" htmlFor="church-city">
-              City / State / Country
-            </label>
-            <div className="admin-churches__inline">
-              <input
-                id="church-city"
-                className="admin-publish__input"
-                data-grow=""
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="City"
-              />
-              <input
-                className="admin-publish__input"
-                data-grow=""
-                value={state}
-                onChange={(e) => setState(e.target.value)}
-                placeholder="State"
-                aria-label="State"
-              />
-              <input
-                className="admin-publish__input"
-                data-grow=""
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="Country"
-                aria-label="Country"
-              />
-            </div>
-          </div>
-        </>
-      ) : null}
-
-      <button
-        type="submit"
-        className="admin-action-btn admin-action-btn--emphasis"
-        disabled={register.isPending || !orgId || (!hmcPick && !name.trim())}
-      >
-        {register.isPending ? 'Registering…' : 'Register church'}
-      </button>
-    </form>
-  );
-}
-
-function EditChurchDetailsForm({ church }: { church: AdminChurch }) {
-  const update = useUpdateAdminChurch(church.id);
-  const refreshHmc = useRefreshAdminChurchHmc(church.id);
-  const linked = Boolean(church.hmcChurchId);
-  const [name, setName] = useState(church.name);
-  const [city, setCity] = useState(church.city ?? '');
-  const [state, setState] = useState(church.state ?? '');
-  const [country, setCountry] = useState(church.country ?? '');
-
-  useEffect(() => {
-    setName(church.name);
-    setCity(church.city ?? '');
-    setState(church.state ?? '');
-    setCountry(church.country ?? '');
-  }, [church.id, church.name, church.city, church.state, church.country, church.hmcChurchId]);
-
-  const searchHmc = useCallback((q: string, st: string) => searchAdminHmcChurches(q, st), []);
-
-  const dirty =
-    !linked &&
-    (name.trim() !== church.name.trim() ||
-      (city.trim() || '') !== (church.city ?? '') ||
-      (state.trim() || '') !== (church.state ?? '') ||
-      (country.trim() || '') !== (church.country ?? ''));
-
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (linked || !name.trim()) return;
-    update.mutate(
-      {
-        name: name.trim(),
-        city: city.trim() || null,
-        state: state.trim() || null,
-        country: country.trim() || null,
-      },
-      {
-        onSuccess: () => window.toast?.success('Church details saved'),
-        onError: (err) => window.toast?.error(err.message),
-      },
-    );
-  };
-
-  return (
-    <div className="admin-churches__stack">
-      <h4 className="admin-churches__h4">Church details</h4>
-      {linked ? (
-        <div className="admin-churches__stack">
-          <p className="admin-churches__hint">
-            Linked to Here’s My Church — name and location refresh from the directory.
-          </p>
-          <p className="admin-churches__flush">
-            <strong>{church.name}</strong>
-          </p>
-          <p className="admin-churches__hint">
-            {[church.city, church.state].filter(Boolean).join(', ') || 'No location'} ·{' '}
-            <code>{church.hmcChurchId}</code>
-          </p>
-          <div className="admin-churches__inline">
-            <button
-              type="button"
-              className="admin-action-btn admin-action-btn--emphasis"
-              disabled={refreshHmc.isPending}
-              onClick={() =>
-                refreshHmc.mutate(undefined, {
-                  onSuccess: () => window.toast?.success('Refreshed from Here’s My Church'),
-                  onError: (err) => window.toast?.error(err.message),
-                })
-              }
-            >
-              {refreshHmc.isPending ? 'Refreshing…' : 'Refresh from Here’s My Church'}
-            </button>
-            <button
-              type="button"
-              className="admin-action-btn"
-              disabled={update.isPending}
-              onClick={() =>
-                update.mutate(
-                  { hmcChurchId: null },
-                  {
-                    onSuccess: () => window.toast?.success('Unlinked from Here’s My Church'),
-                    onError: (err) => window.toast?.error(err.message),
-                  },
-                )
-              }
-            >
-              Unlink
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <p className="admin-churches__hint">
-            Link a Here’s My Church record (preferred) or edit name/location manually.
-          </p>
-          <HmcChurchPicker
-            variant="admin"
-            initialState={church.state ?? ''}
-            onSearch={searchHmc}
-            onPick={(pick) =>
-              update.mutate(
-                { hmcChurchId: pick.id },
-                {
-                  onSuccess: () => window.toast?.success(`Linked to ${pick.name}`),
-                  onError: (err) => window.toast?.error(err.message),
-                },
-              )
-            }
-          />
-          <form onSubmit={onSubmit} className="admin-churches__stack">
-            <div className="admin-publish__field">
-              <label className="admin-publish__label" htmlFor={`church-edit-name-${church.id}`}>
-                Church name
-              </label>
-              <input
-                id={`church-edit-name-${church.id}`}
-                className="admin-publish__input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                maxLength={100}
-              />
-            </div>
-            <div className="admin-publish__field">
-              <label className="admin-publish__label" htmlFor={`church-edit-city-${church.id}`}>
-                City / State / Country
-              </label>
-              <div className="admin-churches__inline">
-                <input
-                  id={`church-edit-city-${church.id}`}
-                  className="admin-publish__input"
-                  data-grow=""
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="City"
-                />
-                <input
-                  className="admin-publish__input"
-                  data-grow=""
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  placeholder="State"
-                  aria-label="State"
-                />
-                <input
-                  className="admin-publish__input"
-                  data-grow=""
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  placeholder="Country"
-                  aria-label="Country"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="admin-action-btn admin-action-btn--emphasis"
-              disabled={!dirty || update.isPending || !name.trim()}
-              data-align-start=""
-            >
-              {update.isPending ? 'Saving…' : 'Save details'}
-            </button>
-          </form>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The words a concierge reads on a row; neutral badges, never a coloured dot. */
-const ATTENTION_LABEL: Record<AdminChurchAttention, string> = {
-  lapsed: 'Plan ended',
-  pilot_ending: 'Pilot ending',
-  never_posted: 'Never posted',
-  quiet: 'Quiet 2+ weeks',
-  no_service_times: 'No service times',
-  no_one_connected: 'No one connected',
+export type AdminChurchesPanelProps = {
+  /** The church page's address, for a real link (open in a new tab works). */
+  churchHref: (churchId: string) => string;
+  /** In-app navigation to a church's page. */
+  onOpenChurch: (churchId: string) => void;
 };
 
-function relativeDays(iso: string | null): string | null {
-  if (!iso) return null;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS);
-  if (Number.isNaN(days)) return null;
-  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days}d ago`;
-}
+export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminChurchesPanelProps) {
+  const churches = useAdminChurches();
+  const applications = useAdminChurchApplications();
+  const interest = useAdminHmcInterest();
+  const decide = useDecideChurchApplication();
 
-/** One line: plan, then reach, then activity — what a pilot check-in asks, in that order. */
-function healthLine(church: AdminChurch, location: string): string {
-  const plan = church.billingPlan
-    ? 'Paid'
-    : pilotDaysLeft(church) !== null
-      ? `Pilot · ${pilotDaysLeft(church)}d left`
-      : church.isActive
-        ? 'Plan ended'
-        : null;
-  const h = church.health;
-  const parts = [
-    plan,
-    h ? `${h.connectedCount} connected` : null,
-    h ? `${h.staffCount} staff` : null,
-    h ? `${h.channelCount} channel${h.channelCount === 1 ? '' : 's'}` : null,
-    h ? (h.lastPostAt ? `last post ${relativeDays(h.lastPostAt)}` : null) : null,
-    h && h.joinedByLinkCount ? `${h.joinedByLinkCount} by link` : null,
-    h && h.serviceTimeCount ? `${h.serviceTimeCount} service time${h.serviceTimeCount === 1 ? '' : 's'}` : null,
-    location || null,
-  ];
-  return parts.filter(Boolean).join(' · ');
-}
+  const [query, setQuery] = useState('');
+  const [stage, setStage] = useState<Stage>('pilot');
+  const [addOpen, setAddOpen] = useState(false);
+  const [addPick, setAddPick] = useState<HmcChurchPick | null>(null);
+  const [approving, setApproving] = useState<AdminChurchApplication | null>(null);
+  const [declining, setDeclining] = useState<AdminChurchApplication | null>(null);
+  const [declineNote, setDeclineNote] = useState('');
+  const [decidedOpen, setDecidedOpen] = useState(false);
 
-function ChurchRow({ church }: { church: AdminChurch }) {
-  const [expanded, setExpanded] = useState(false);
-  const [syncSummary, setSyncSummary] = useState<string[] | null>(null);
-  const sync = useSyncChurchStaff(church.id);
-  const setActive = useSetChurchActive(church.id);
-  const setPilot = useSetChurchPilot(church.id);
-  const setManualBilling = useSetChurchManualBilling(church.id);
-  const onSetManualBilling = (paid: boolean) => {
-    const prompt = paid
-      ? `Mark ${church.name} as paid (invoice)? It stays sponsored until you clear this.`
-      : `Clear the manual plan for ${church.name}? Writes will stop unless a pilot is running.`;
-    if (!window.confirm(prompt)) return;
-    setManualBilling.mutate(paid, {
-      onSuccess: () => window.toast?.success(paid ? 'Marked as paid' : 'Manual plan cleared'),
-      onError: (err) => window.toast?.error(err.message),
-    });
-  };
-
-  const location = [church.city, church.state, church.country].filter(Boolean).join(', ');
-
-  const onSync = () => {
-    sync.mutate(undefined, {
-      onSuccess: (data) => {
-        const totals = data.spaces.reduce(
-          (acc, s) => ({ added: acc.added + s.added, promoted: acc.promoted + s.promoted, removed: acc.removed + s.removed }),
-          { added: 0, promoted: 0, removed: 0 },
-        );
-        window.toast?.success(
-          `Synced ${data.staffCount} staff — added ${totals.added}, promoted ${totals.promoted}, removed ${totals.removed}`,
-        );
-        setSyncSummary(data.warnings.length > 0 ? data.warnings : null);
-      },
-      onError: (err) => {
-        const message = err instanceof Error ? err.message : 'Sync failed';
-        window.toast?.error(message);
-        setSyncSummary([message]);
-      },
-    });
-  };
-
-  const onToggleActive = () => {
-    if (church.isActive && !window.confirm(`Deactivate ${church.name}?`)) return;
-    setActive.mutate(!church.isActive, {
-      onSuccess: () => window.toast?.success(church.isActive ? 'Church deactivated' : 'Church reactivated'),
-      onError: (err) => window.toast?.error(err.message),
-    });
-  };
-
-  // Mirrors churchSponsorship() on the server: paid wins, then a live pilot.
-  const pilotUntilDate = church.pilotUntil ? new Date(church.pilotUntil) : null;
-  const pilotActive = Boolean(
-    pilotUntilDate && !Number.isNaN(pilotUntilDate.getTime()) && pilotUntilDate.getTime() > Date.now(),
+  const churchList = useMemo(() => churches.data?.churches ?? [], [churches.data]);
+  const billingReady = churches.data?.billingReady ?? true;
+  const pending = applications.data?.applications ?? [];
+  const leads = useMemo(
+    () =>
+      (interest.data?.interest ?? [])
+        .filter((row) => !row.registeredChurchId)
+        .sort((a, b) => b.userCount - a.userCount),
+    [interest.data],
   );
-  const sponsorshipLabel = church.billingPlan
-    ? `Paid · ${church.billingStatus === 'manual' ? 'invoice' : church.billingPlan}`
-    : pilotActive
-      ? `Pilot until ${pilotUntilDate!.toLocaleDateString()}`
-      : 'Plan ended — staff can’t post, scheduled posts are on hold, follows are paused. Everything published stays readable.';
 
-  const onSetPilot = (days: number | null) => {
-    if (days === null && !window.confirm(`End the pilot for ${church.name} now?`)) return;
-    setPilot.mutate(days, {
-      onSuccess: () =>
-        window.toast?.success(days === null ? 'Pilot ended' : `Pilot set — ${days} days`),
-      onError: (err) => window.toast?.error(err.message),
-    });
+  const now = Date.now();
+  const byStage = useMemo(() => {
+    const at = Date.now();
+    const out: Record<ChurchStage, AdminChurch[]> = { pilot: [], paid: [], ended: [] };
+    for (const church of churchList) out[churchStage(church, at)].push(church);
+    out.pilot.sort((a, b) => (pilotDaysLeft(a, at) ?? 0) - (pilotDaysLeft(b, at) ?? 0));
+    return out;
+  }, [churchList]);
+
+  const counts: Record<Stage, number> = {
+    leads: leads.length,
+    requests: pending.length,
+    pilot: byStage.pilot.length,
+    paid: byStage.paid.length,
+    ended: byStage.ended.length,
   };
 
-  return (
-    <article className={`admin-publish__space-card admin-churches__row${church.isActive ? '' : ' admin-churches__row--inactive'}`}>
-      <button
-        type="button"
-        className="admin-publish__space-header admin-churches__row-head"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-      >
-        <span className="admin-churches__row-title">
-          <span className="admin-publish__space-title">{church.name}</span>
-          {!church.isActive ? <span className="admin-publish__badge">Inactive</span> : null}
+  const todo = needsYouItems({ applications: pending, churches: churchList, billingReady, now });
+  const searching = query.trim().length > 0;
+  const loading = churches.isLoading || applications.isLoading;
+
+  const openChurch = (churchId: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    onOpenChurch(churchId);
+  };
+
+  const registerLead = (row: AdminHmcInterestRow) => {
+    setAddPick({
+      id: row.hmcChurchId,
+      shortId: '',
+      name: row.churchName || row.hmcChurchId,
+      city: row.churchCity ?? '',
+      state: row.churchState ?? '',
+    });
+    setAddOpen(true);
+  };
+
+  const confirmApprove = () => {
+    const row = approving;
+    if (!row) return;
+    decide.mutate(
+      { id: row.id, decision: 'approve' },
+      {
+        onSuccess: (result) => {
+          setApproving(null);
+          window.toast?.success(
+            `${row.name} is on Harvous` +
+              (result.seededServiceTimes ? ` · ${result.seededServiceTimes} service times from the directory` : '') +
+              (result.alreadyPickedCount ? ` · ${result.alreadyPickedCount} already picked it` : ''),
+          );
+        },
+        onError: (err) => window.toast?.error(err.message),
+      },
+    );
+  };
+
+  const confirmDecline = () => {
+    const row = declining;
+    if (!row) return;
+    decide.mutate(
+      { id: row.id, decision: 'decline', note: declineNote.trim() || null },
+      {
+        onSuccess: () => {
+          setDeclining(null);
+          setDeclineNote('');
+          window.toast?.success(`Declined ${row.name}`);
+        },
+        onError: (err) => window.toast?.error(err.message),
+      },
+    );
+  };
+
+  const requestActions = (row: AdminChurchApplication) => (
+    <div className="admin-churches__actions">
+      <button type="button" className="admin-action-btn" disabled={decide.isPending} onClick={() => setDeclining(row)}>
+        Decline
+      </button>
+      {row.applicantUserId ? (
+        <button
+          type="button"
+          className="admin-action-btn admin-action-btn--primary"
+          disabled={decide.isPending}
+          onClick={() => setApproving(row)}
+        >
+          Approve
+        </button>
+      ) : row.contactEmail ? (
+        /* Approval makes the applicant the church's admin, so it waits for an account. This
+           request attaches itself when they sign in with this email. */
+        <a className="admin-action-btn admin-action-btn--primary" href={setupMailto(row, window.location.origin)}>
+          Email setup link
+        </a>
+      ) : null}
+    </div>
+  );
+
+  const requestWhy = (row: AdminChurchApplication) => {
+    const waited = Math.max(0, Math.floor((now - new Date(row.createdAt).getTime()) / DAY_MS));
+    return [
+      `Waiting ${waited} ${waited === 1 ? 'day' : 'days'}`,
+      [row.applicantName, row.applicantRole].filter(Boolean).join(', ') || null,
+      row.applicantUserId ? 'has an account' : 'no Harvous account yet',
+      row.hmcChurchId ? 'in Here’s My Church' : 'not in the directory',
+      row.interestCount ? `${row.interestCount} already picked it` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  const requestMore = (row: AdminChurchApplication) => {
+    const parts = [
+      row.contactEmail,
+      row.startWith ? `Starting with ${row.startWith}` : null,
+      row.startWhen,
+      row.sundaySize ? `${row.sundaySize} on a Sunday` : null,
+    ].filter(Boolean);
+    return (
+      <>
+        {parts.length ? <span className="admin-churches__meta">{parts.join(' · ')}</span> : null}
+        {row.notes ? <span className="admin-churches__note">{row.notes}</span> : null}
+      </>
+    );
+  };
+
+  const requestTitle = (row: AdminChurchApplication) => (
+    <span className="admin-churches__todo-title">
+      {row.name}
+      {churchLocation(row) ? <span className="admin-churches__muted"> · {churchLocation(row)}</span> : null}
+    </span>
+  );
+
+  const renderTodo = (item: NeedsYouItem) => {
+    if (item.kind === 'request') {
+      const row = item.application;
+      return (
+        <li key={item.key} className="admin-churches__todo">
+          <span className="admin-churches__kind">Request</span>
+          <div className="admin-churches__todo-main">
+            {requestTitle(row)}
+            <span className="admin-churches__meta">{requestWhy(row)}</span>
+            {requestMore(row)}
+          </div>
+          {requestActions(row)}
+        </li>
+      );
+    }
+    if (item.kind === 'church') {
+      const { church, reasons } = item;
+      const left = pilotDaysLeft(church, now);
+      const why = [
+        reasons.map((r) => ATTENTION_LABEL[r]).join(', '),
+        church.health?.lastPostAt ? `last post ${daysAgo(church.health.lastPostAt, now)}` : null,
+        church.health ? `${church.health.connectedCount} connected` : null,
+        left !== null ? `pilot ends ${formatDay(church.pilotUntil, { year: undefined })}, ${left} days left` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const planReason = reasons.includes('lapsed') || reasons.includes('pilot_ending');
+      return (
+        <li key={item.key} className="admin-churches__todo">
+          <span className="admin-churches__kind">{planReason ? 'Plan' : 'Check in'}</span>
+          <div className="admin-churches__todo-main">
+            <span className="admin-churches__todo-title">{church.name}</span>
+            <span className="admin-churches__meta">{why}</span>
+          </div>
+          <div className="admin-churches__actions">
+            <a
+              className="admin-action-btn admin-action-btn--primary"
+              href={churchHref(church.id)}
+              onClick={openChurch(church.id)}
+            >
+              Open church
+            </a>
+          </div>
+        </li>
+      );
+    }
+    return (
+      <li key={item.key} className="admin-churches__todo">
+        <span className="admin-churches__kind">Billing</span>
+        <div className="admin-churches__todo-main">
+          <span className="admin-churches__todo-title">Church plan checkout</span>
+          <span className="admin-churches__meta">
+            Polar has no church products yet, so{' '}
+            {item.pilotCount === 1 ? 'the church in a pilot' : `the ${item.pilotCount} churches in a pilot`} can’t pay
+            when the pilot ends. Until then, record invoices on the church’s page.
+          </span>
+        </div>
+        <div className="admin-churches__actions">
+          <a
+            className="admin-action-btn admin-action-btn--primary"
+            href="https://polar.sh/dashboard"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Set up in Polar
+          </a>
+        </div>
+      </li>
+    );
+  };
+
+  const churchRow = (church: AdminChurch) => (
+    <li key={church.id}>
+      <a className="admin-churches__row-link" href={churchHref(church.id)} onClick={openChurch(church.id)}>
+        <span className="admin-churches__todo-main">
+          <span className="admin-churches__todo-title">{church.name}</span>
+          <span className="admin-churches__meta">{healthLine(church, now)}</span>
+        </span>
+        <span className="admin-churches__chips">
+          <span className="admin-publish__badge">{planLabel(church, now)}</span>
           {(church.attention ?? []).map((reason) => (
             <span key={reason} className="admin-publish__badge">
               {ATTENTION_LABEL[reason]}
             </span>
           ))}
         </span>
-        <span className="admin-publish__space-meta">{healthLine(church, location)}</span>
-      </button>
-      {expanded ? (
-        <div className="admin-publish__space-body admin-churches__stack">
-          <div className="admin-churches__inline">
-            <button type="button" className="admin-action-btn" onClick={() => copyToClipboard(church.orgId)}>
-              Copy Clerk org id
-            </button>
-            <button type="button" className="admin-action-btn" onClick={onSync} disabled={sync.isPending}>
-              {sync.isPending ? 'Syncing…' : 'Sync staff'}
-            </button>
-            <button type="button" className="admin-action-btn" onClick={onToggleActive} disabled={setActive.isPending}>
-              {church.isActive ? 'Deactivate' : 'Reactivate'}
-            </button>
-          </div>
+        <span className="admin-churches__chevron" aria-hidden>
+          ›
+        </span>
+      </a>
+    </li>
+  );
 
-          {/* Plan — while paid or in a pilot, staff can publish; otherwise posts hold. */}
-          <p className="admin-publish__space-meta admin-churches__plan">{sponsorshipLabel}</p>
-          <div className="admin-churches__inline">
-            {church.billingPlan ? null : (
-              <>
-                <button
-                  type="button"
-                  className="admin-action-btn"
-                  onClick={() => onSetPilot(30)}
-                  disabled={setPilot.isPending}
-                >
-                  {pilotActive ? 'Add 30 days' : 'Start 30-day pilot'}
-                </button>
-                <button
-                  type="button"
-                  className="admin-action-btn"
-                  onClick={() => onSetPilot(90)}
-                  disabled={setPilot.isPending}
-                >
-                  90 days
-                </button>
-                {pilotActive ? (
-                  <button
-                    type="button"
-                    className="admin-action-btn"
-                    onClick={() => onSetPilot(null)}
-                    disabled={setPilot.isPending}
-                  >
-                    End pilot
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="admin-action-btn"
-                  onClick={() => onSetManualBilling(true)}
-                  disabled={setManualBilling.isPending}
-                >
-                  Mark paid (invoice)
-                </button>
-              </>
-            )}
-            {church.billingPlan && church.billingStatus === 'manual' ? (
-              <button
-                type="button"
-                className="admin-action-btn"
-                onClick={() => onSetManualBilling(false)}
-                disabled={setManualBilling.isPending}
-              >
-                Clear manual plan
-              </button>
-            ) : null}
-          </div>
-          {church.health?.inReviewCount ? (
-            <p className="admin-publish__space-meta">
-              {church.health.inReviewCount === 1
-                ? '1 post waiting for a pastor’s approval'
-                : `${church.health.inReviewCount} posts waiting for a pastor’s approval`}
-            </p>
-          ) : null}
-          {syncSummary ? (
-            <ul className="admin-churches__warnings">
-              {syncSummary.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          ) : null}
-          <EditChurchDetailsForm church={church} />
+  const requestRow = (row: AdminChurchApplication) => (
+    <li key={row.id} className="admin-churches__todo">
+      <div className="admin-churches__todo-main">
+        {requestTitle(row)}
+        <span className="admin-churches__meta">{requestWhy(row)}</span>
+        {requestMore(row)}
+      </div>
+      {requestActions(row)}
+    </li>
+  );
+
+  const leadRow = (row: AdminHmcInterestRow) => {
+    const place = [row.churchCity, row.churchState].filter(Boolean).join(', ');
+    return (
+      <li key={row.hmcChurchId} className="admin-churches__todo">
+        <div className="admin-churches__todo-main">
+          <span className="admin-churches__todo-title">{row.churchName || row.hmcChurchId}</span>
+          <span className="admin-churches__meta">
+            {row.userCount === 1 ? '1 person picked it' : `${row.userCount} people picked it`}
+            {place ? ` · ${place}` : ''}
+          </span>
         </div>
-      ) : null}
-    </article>
-  );
-}
-
-function interestLocation(row: AdminHmcInterestRow): string {
-  return [row.churchCity, row.churchState].filter(Boolean).join(', ');
-}
-
-/**
- * Churches asking to join. Approve creates the Clerk org (applicant as admin), registers the
- * church with a 30-day pilot, seeds service times from Here's My Church, and connects the
- * applicant — the four hand steps this list replaces.
- */
-/** A note to someone who asked from harvous.com: sign in with this email and the request is theirs. */
-function setupMailto(row: { name: string; contactEmail: string | null; applicantName?: string | null }): string {
-  const first = (row.applicantName ?? '').trim().split(/\s+/)[0];
-  const body = [
-    first ? `Hi ${first},` : 'Hi,',
-    '',
-    `Thanks for asking about bringing ${row.name} to Harvous. The next step is to sign in, or create a free account, with this email address:`,
-    '',
-    `${window.location.origin}/churches/start`,
-    '',
-    'Your request will already be there, and I will set your church up with you from there.',
-    '',
-    'Derek',
-  ].join('\n');
-  return `mailto:${encodeURIComponent(row.contactEmail ?? '')}?subject=${encodeURIComponent(
-    `Setting up ${row.name} on Harvous`,
-  )}&body=${encodeURIComponent(body)}`;
-}
-
-function ChurchApplicationsSection() {
-  const applications = useAdminChurchApplications();
-  const decide = useDecideChurchApplication();
-  const rows = applications.data?.applications ?? [];
-
-  const approve = (row: { id: string; name: string }) => {
-    if (!window.confirm(`Approve ${row.name}? This creates its Clerk organization and starts a 30-day pilot.`)) return;
-    decide.mutate(
-      { id: row.id, decision: 'approve' },
-      {
-        onSuccess: (result) =>
-          window.toast?.success(
-            `${row.name} is on Harvous` +
-              (result.seededServiceTimes ? ` · ${result.seededServiceTimes} service times from the directory` : '') +
-              (result.alreadyPickedCount ? ` · ${result.alreadyPickedCount} already picked it` : ''),
-          ),
-        onError: (err) => window.toast?.error(err.message),
-      },
-    );
-  };
-  const decline = (row: { id: string; name: string }) => {
-    const note = window.prompt(`Decline ${row.name}? Optional note the applicant will see:`, '');
-    if (note === null) return;
-    decide.mutate(
-      { id: row.id, decision: 'decline', note: note.trim() || null },
-      { onError: (err) => window.toast?.error(err.message) },
+        <div className="admin-churches__actions">
+          <button type="button" className="admin-action-btn" onClick={() => registerLead(row)}>
+            Register
+          </button>
+        </div>
+      </li>
     );
   };
 
-  return (
-    <section>
-      <h3>Requests</h3>
-      {applications.isLoading ? <p>Loading…</p> : null}
-      {applications.isError ? (
-        <p className="admin-publish__message admin-publish__message--error">Failed to load requests.</p>
-      ) : null}
-      {!applications.isLoading && !applications.isError && rows.length === 0 ? (
+  const stageList = () => {
+    if (stage === 'leads') {
+      return leads.length ? (
+        <>
+          <p className="admin-churches__intro">
+            Churches people picked in Settings › My Church that aren’t on Harvous yet, most picked first. Everyone who
+            picked one is connected the moment it’s registered.
+          </p>
+          <ul className="admin-churches__list">{leads.map(leadRow)}</ul>
+        </>
+      ) : (
+        <p className="admin-publish__empty">No leads yet.</p>
+      );
+    }
+    if (stage === 'requests') {
+      return pending.length ? (
+        <ul className="admin-churches__list">{pending.map(requestRow)}</ul>
+      ) : (
         <p className="admin-publish__empty">No requests waiting.</p>
-      ) : null}
-      <div className="admin-publish__space-list">
-        {rows.map((row) => (
-          <article key={row.id} className="admin-publish__space-card">
-            <div className="admin-publish__space-header admin-churches__row-head admin-churches__row-head--static">
-              <span className="admin-churches__row-title">
-                <span className="admin-publish__space-title">{row.name}</span>
-                {row.source === 'site' ? <span className="admin-publish__badge">From harvous.com</span> : null}
-                {!row.applicantUserId ? <span className="admin-publish__badge">No account yet</span> : null}
-              </span>
-              <span className="admin-publish__space-meta">
-                {[row.city, row.state].filter(Boolean).join(', ') || 'No location'}
-                {row.hmcChurchId ? ' · HMC' : ' · not in directory'}
-                {row.interestCount ? ` · ${row.interestCount} already picked it` : ''}
-              </span>
-            </div>
-            <div className="admin-publish__space-body admin-churches__stack">
-              <span className="admin-publish__space-meta">
-                {row.applicantName ? `${row.applicantName} · ` : ''}
-                {row.applicantRole ?? 'Role not given'}
-                {row.contactEmail ? ` · ${row.contactEmail}` : ''}
-                {row.timezone ? ` · ${row.timezone}` : ''}
-                {` · ${new Date(row.createdAt).toLocaleDateString()}`}
-              </span>
-              {row.startWith || row.startWhen || row.sundaySize ? (
-                <span className="admin-publish__space-meta">
-                  {[
-                    row.startWith ? `Starting with ${row.startWith}` : null,
-                    row.startWhen,
-                    row.sundaySize ? `${row.sundaySize} on a Sunday` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              ) : null}
-              {row.notes ? <p className="admin-churches__note">{row.notes}</p> : null}
-              <div className="admin-churches__inline">
-                {row.applicantUserId ? (
-                  <button
-                    type="button"
-                    className="admin-action-btn admin-action-btn--emphasis"
-                    disabled={decide.isPending}
-                    onClick={() => approve(row)}
-                  >
-                    Approve
-                  </button>
-                ) : row.contactEmail ? (
-                  /* Approval makes the applicant the church's admin, so it waits for an account.
-                     This request attaches itself when they sign in with this email. */
-                  <a
-                    className="admin-action-btn admin-action-btn--emphasis"
-                    href={setupMailto(row)}
-                  >
-                    Email setup link
-                  </a>
-                ) : null}
-                <button type="button" className="admin-action-btn" disabled={decide.isPending} onClick={() => decline(row)}>
-                  Decline
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function HmcInterestSection({ onRegister }: { onRegister: (pick: HmcChurchPick) => void }) {
-  const interest = useAdminHmcInterest();
-  // Leads first: unregistered, most picked. Registered churches are context, at the end.
-  const rows = [...(interest.data?.interest ?? [])].sort(
-    (a, b) =>
-      Number(Boolean(a.registeredChurchId)) - Number(Boolean(b.registeredChurchId)) || b.userCount - a.userCount,
-  );
-
-  return (
-    <section>
-      <h3>Leads</h3>
-      <p className="admin-churches__intro">
-        Churches people picked in Settings › My Church that aren’t on Harvous yet, most picked first.
-        Counts only. Everyone who picked one is connected the moment it’s registered.
+      );
+    }
+    const list = byStage[stage];
+    if (list.length) return <ul className="admin-churches__list">{list.map(churchRow)}</ul>;
+    return (
+      <p className="admin-publish__empty">
+        {stage === 'pilot' ? 'No church is in a pilot.' : stage === 'paid' ? 'No church has paid yet.' : 'No church has ended.'}
       </p>
-      {interest.isLoading ? <p>Loading…</p> : null}
-      {interest.isError ? (
-        <p className="admin-publish__message admin-publish__message--error">Failed to load selections.</p>
-      ) : null}
-      {!interest.isLoading && !interest.isError && rows.length === 0 ? (
-        <p className="admin-publish__empty">No My Church HMC selections yet.</p>
-      ) : null}
-      <div className="admin-publish__space-list">
-        {rows.map((row) => {
-          const location = interestLocation(row);
-          const registered = Boolean(row.registeredChurchId);
-          return (
-            <article key={row.hmcChurchId} className="admin-publish__space-card">
-              <div className="admin-publish__space-header admin-churches__row-head admin-churches__row-head--static">
-                <span className="admin-churches__row-title">
-                  <span className="admin-publish__space-title">{row.churchName || row.hmcChurchId}</span>
-                  {registered ? <span className="admin-publish__badge">On Harvous</span> : null}
-                </span>
-                <span className="admin-publish__space-meta">
-                  {row.userCount === 1 ? '1 person picked it' : `${row.userCount} people picked it`}
-                  {location ? ` · ${location}` : ''}
-                </span>
-                {!registered ? (
-                  <button
-                    type="button"
-                    className="admin-action-btn admin-churches__row-action"
-                    onClick={() =>
-                      onRegister({
-                        id: row.hmcChurchId,
-                        shortId: '',
-                        name: row.churchName || row.hmcChurchId,
-                        city: row.churchCity ?? '',
-                        state: row.churchState ?? '',
-                      })
-                    }
-                  >
-                    Register
-                  </button>
-                ) : null}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-type PlanFields = { isActive: boolean; billingPlan: string | null; pilotUntil?: string | null };
-
-/** Whole days left in a pilot (rounded up), or null when there is no live pilot. Mirrors churchSponsorship(). */
-function pilotDaysLeft(church: PlanFields, now = Date.now()): number | null {
-  if (church.billingPlan || !church.pilotUntil) return null;
-  const end = new Date(church.pilotUntil).getTime();
-  if (Number.isNaN(end) || end <= now) return null;
-  return Math.ceil((end - now) / DAY_MS);
-}
-
-/** Lapsed first, then pilots by days left, then everything else in the server's order. */
-function byPlanUrgency(a: PlanFields, b: PlanFields): number {
-  const rank = (church: PlanFields) => {
-    if (!church.isActive || church.billingPlan) return Number.POSITIVE_INFINITY;
-    return pilotDaysLeft(church) ?? -1;
+    );
   };
-  const ra = rank(a);
-  const rb = rank(b);
-  return ra === rb ? 0 : ra < rb ? -1 : 1;
-}
 
-export default function AdminChurchesPanel() {
-  const churches = useAdminChurches();
-  const applications = useAdminChurchApplications();
-  const [registerPick, setRegisterPick] = useState<HmcChurchPick | null>(null);
-  const [registerOpen, setRegisterOpen] = useState(false);
-  const registerRef = useRef<HTMLDetailsElement | null>(null);
-
-  const list = [...(churches.data?.churches ?? [])].sort(byPlanUrgency);
-  const active = list.filter((church) => church.isActive);
-  const inPilot = active.filter((church) => !church.billingPlan && pilotDaysLeft(church) !== null).length;
-  const paid = active.filter((church) => church.billingPlan).length;
-  const needsLook = active.filter((church) => (church.attention ?? []).length > 0).length;
-  const connected = active.reduce((sum, church) => sum + (church.health?.connectedCount ?? 0), 0);
-  const waiting = applications.data?.applications.length ?? 0;
-
-  const registerLead = (pick: HmcChurchPick) => {
-    setRegisterPick(pick);
-    setRegisterOpen(true);
-    requestAnimationFrame(() => registerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const searchResults = () => {
+    const q = query.trim();
+    const foundChurches = churchList.filter((c) => churchMatches(q, c));
+    const foundRequests = pending.filter((r) => applicationMatches(q, r));
+    const foundLeads = leads.filter((r) => leadMatches(q, r));
+    if (!foundChurches.length && !foundRequests.length && !foundLeads.length) {
+      return <p className="admin-publish__empty">Nothing matches “{q}”.</p>;
+    }
+    return (
+      <div className="admin-churches__stack">
+        {foundChurches.length ? (
+          <>
+            <h3 className="admin-churches__h3">Churches</h3>
+            <ul className="admin-churches__list">{foundChurches.map(churchRow)}</ul>
+          </>
+        ) : null}
+        {foundRequests.length ? (
+          <>
+            <h3 className="admin-churches__h3">Requests</h3>
+            <ul className="admin-churches__list">{foundRequests.map(requestRow)}</ul>
+          </>
+        ) : null}
+        {foundLeads.length ? (
+          <>
+            <h3 className="admin-churches__h3">Leads</h3>
+            <ul className="admin-churches__list">{foundLeads.map(leadRow)}</ul>
+          </>
+        ) : null}
+      </div>
+    );
   };
 
   return (
     <div className="admin-churches">
-      <div className="admin-publish__hero" aria-label="Churches summary">
-        <Stat value={waiting} label={waiting === 1 ? 'request waiting' : 'requests waiting'} />
-        <Stat value={inPilot} label="in a pilot" />
-        <Stat value={paid} label="paid" />
-        <Stat value={needsLook} label="need a look" />
-        <Stat value={connected} label="people connected" />
+      <div className="admin-churches__toolbar">
+        <label className="admin-churches__search">
+          <span className="sr-only">Search churches</span>
+          <input
+            type="search"
+            className="admin-publish__input"
+            placeholder="Search church, city, or email"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="admin-action-btn"
+          onClick={() => {
+            setAddPick(null);
+            setAddOpen(true);
+          }}
+        >
+          Add a church
+        </button>
       </div>
 
-      <ChurchApplicationsSection />
+      {searching ? (
+        <section aria-label="Search results">{searchResults()}</section>
+      ) : (
+        <>
+          <section className="admin-churches__panel" aria-labelledby="admin-churches-needs-you">
+            <header className="admin-churches__panel-head">
+              <h2 id="admin-churches-needs-you" className="admin-churches__h2">
+                Needs you
+              </h2>
+              <span className="admin-churches__muted">
+                {loading
+                  ? 'Loading…'
+                  : todo.length === 0
+                    ? 'All clear'
+                    : `${todo.length} ${todo.length === 1 ? 'thing' : 'things'}, oldest first`}
+              </span>
+            </header>
+            {churches.isError || applications.isError ? (
+              <p className="admin-publish__message admin-publish__message--error admin-churches__pad">
+                Some of this didn’t load. Try again in a moment.
+              </p>
+            ) : null}
+            {!loading && todo.length === 0 ? (
+              <p className="admin-churches__pad admin-churches__muted">
+                Nothing is waiting on you. A note on a church’s page clears its check-in for two weeks.
+              </p>
+            ) : (
+              <ul className="admin-churches__list admin-churches__list--ruled">{todo.map(renderTodo)}</ul>
+            )}
+          </section>
 
-      <section>
-        <h3>Churches</h3>
-        <p className="admin-churches__intro">Churches that need a look come first.</p>
-        {churches.isLoading ? <p>Loading…</p> : null}
-        {churches.isError ? <p className="admin-publish__message admin-publish__message--error">Failed to load churches.</p> : null}
-        {churches.data?.churches.length === 0 ? <p className="admin-publish__empty">No churches registered yet.</p> : null}
-        <div className="admin-publish__space-list">
-          {[...active.sort(byAttention), ...list.filter((church) => !church.isActive)].map((church) => (
-            <ChurchRow key={church.id} church={church} />
-          ))}
-        </div>
-      </section>
+          <section className="admin-churches__stack" aria-labelledby="admin-churches-every">
+            <h2 id="admin-churches-every" className="admin-churches__h2">
+              Every church, by where it is
+            </h2>
+            <div className="admin-churches__stages" role="tablist" aria-label="Stage">
+              {STAGES.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={stage === s.key}
+                  className="admin-churches__stage"
+                  data-active={stage === s.key ? 'true' : 'false'}
+                  onClick={() => setStage(s.key)}
+                >
+                  <span className="admin-churches__stage-count">{counts[s.key]}</span>
+                  <span className="admin-churches__stage-label">{s.label}</span>
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel">{stageList()}</div>
+          </section>
 
-      <HmcInterestSection onRegister={registerLead} />
+          <details
+            className="admin-churches__register"
+            open={decidedOpen}
+            onToggle={(e) => setDecidedOpen((e.target as HTMLDetailsElement).open)}
+          >
+            <summary>
+              <span className="admin-publish__space-title">Decided requests</span>
+              <span className="admin-publish__space-meta">Approved and declined, newest first.</span>
+            </summary>
+            {decidedOpen ? <DecidedRequests /> : null}
+          </details>
+        </>
+      )}
 
-      <details
-        ref={registerRef}
-        className="admin-churches__register"
-        open={registerOpen}
-        onToggle={(e) => setRegisterOpen((e.target as HTMLDetailsElement).open)}
+      <AdminDialog
+        open={addOpen}
+        title={addPick ? `Register ${addPick.name}` : 'Add a church'}
+        description="For a church that didn’t send a request. Create its Clerk organization first (staff only, 20 at most; congregants never join it), then link its Here’s My Church listing."
+        onClose={() => setAddOpen(false)}
       >
-        <summary>
-          <span className="admin-publish__space-title">Register a church by hand</span>
-          <span className="admin-publish__space-meta">
-            For a church that didn’t send a request. Create its Clerk organization first (staff only, 20 at most;
-            congregants never join it), then link its Here’s My Church listing.
-          </span>
-        </summary>
         <RegisterChurchForm
-          key={registerPick?.id ?? 'blank'}
-          initialPick={registerPick}
-          onRegistered={() => {
-            setRegisterPick(null);
-            setRegisterOpen(false);
+          key={addPick?.id ?? 'blank'}
+          initialPick={addPick}
+          onRegistered={(churchId) => {
+            setAddOpen(false);
+            setAddPick(null);
             void churches.refetch();
+            onOpenChurch(churchId);
           }}
         />
-      </details>
+      </AdminDialog>
+
+      <AdminDialog
+        open={Boolean(approving)}
+        title={approving ? `Approve ${approving.name}?` : 'Approve'}
+        description="This creates its Clerk organization with the applicant as admin, starts a 30-day pilot, adds service times from the directory, and connects everyone who already picked it."
+        confirmLabel="Approve"
+        busy={decide.isPending}
+        onConfirm={confirmApprove}
+        onClose={() => setApproving(null)}
+      />
+
+      <AdminDialog
+        open={Boolean(declining)}
+        title={declining ? `Decline ${declining.name}?` : 'Decline'}
+        description="The applicant sees that it was declined, with your note if you write one."
+        confirmLabel="Decline"
+        destructive
+        busy={decide.isPending}
+        onConfirm={confirmDecline}
+        onClose={() => {
+          setDeclining(null);
+          setDeclineNote('');
+        }}
+      >
+        <label className="admin-publish__field">
+          <span className="admin-publish__label">Note for the applicant (optional)</span>
+          <textarea
+            className="admin-publish__input admin-churches__textarea"
+            rows={3}
+            value={declineNote}
+            maxLength={500}
+            onChange={(e) => setDeclineNote(e.target.value)}
+          />
+        </label>
+      </AdminDialog>
     </div>
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function DecidedRequests() {
+  const approved = useAdminChurchApplications('approved');
+  const declined = useAdminChurchApplications('declined');
+  const rows = [
+    ...(approved.data?.applications ?? []).map((r) => ({ ...r, word: 'Approved' })),
+    ...(declined.data?.applications ?? []).map((r) => ({ ...r, word: 'Declined' })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  if (approved.isLoading || declined.isLoading) return <p className="admin-churches__muted">Loading…</p>;
+  if (rows.length === 0) return <p className="admin-churches__muted">Nothing decided yet.</p>;
   return (
-    <div className="admin-publish__hero-stat">
-      <div className="admin-publish__hero-value">{value}</div>
-      <div className="admin-publish__hero-label">{label}</div>
-    </div>
+    <ul className="admin-churches__list admin-churches__list--ruled">
+      {rows.map((row) => (
+        <li key={row.id} className="admin-churches__todo">
+          <span className="admin-churches__kind">{row.word}</span>
+          <div className="admin-churches__todo-main">
+            <span className="admin-churches__todo-title">{row.name}</span>
+            <span className="admin-churches__meta">
+              {[
+                churchLocation(row),
+                [row.applicantName, row.applicantRole].filter(Boolean).join(', '),
+                `asked ${formatDay(row.createdAt)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-/** Most reasons to look first; then the plan order `byPlanUrgency` already gave. Stable. */
-function byAttention(a: AdminChurch, b: AdminChurch): number {
-  return (b.attention?.length ?? 0) - (a.attention?.length ?? 0);
 }
