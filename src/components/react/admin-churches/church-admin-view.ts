@@ -129,6 +129,20 @@ export function needsYouItems(input: {
   return items;
 }
 
+/** Why a church's request is waiting, in one line: how long, who, and whether they can be approved. */
+export function requestWhyLine(row: AdminChurchApplication, now = Date.now()): string {
+  const waited = Math.max(0, Math.floor((now - new Date(row.createdAt).getTime()) / DAY_MS));
+  return [
+    `Waiting ${waited} ${waited === 1 ? 'day' : 'days'}`,
+    [row.applicantName, row.applicantRole].filter(Boolean).join(', ') || null,
+    row.applicantUserId ? 'has an account' : 'no Harvous account yet',
+    row.hmcChurchId ? 'in Here’s My Church' : 'not in the directory',
+    row.interestCount ? `${row.interestCount} already picked it` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 // ─── Search ──────────────────────────────────────────────────────────────────
 
 const norm = (value: string | null | undefined) => (value ?? '').toLowerCase();

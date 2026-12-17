@@ -1395,3 +1395,14 @@ button.admin-usage__window-chip--active:active {
   margin: 0 0 6px;
   color: var(--pds-text-primary);
 }
+
+/* The admin rail is icons only on desktop (canvas "The whole admin", B); the phone drawer keeps labels. */
+@media (min-width: 900px) {
+  .proto-shell.proto-shell--admin {
+    --proto-sidebar-w-clamped: 68px;
+  }
+
+  .proto-shell--admin .proto-shell__sidebar-resize-handle {
+    display: none !important;
+  }
+}

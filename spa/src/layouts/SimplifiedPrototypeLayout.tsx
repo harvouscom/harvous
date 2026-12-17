@@ -37,6 +37,8 @@ import { api } from '../lib/api';
 import NativeToolbar from '../pages/prototype/NativeToolbar';
 import PrototypeSidebarToolbar from '../pages/prototype/PrototypeSidebarToolbar';
 import { playSound } from '@/utils/sounds';
+/* Admins only, so its inbox counts and Go to stay out of everyone's first download. */
+const PrototypeAdminSidebar = lazy(() => import('../pages/prototype/PrototypeAdminSidebar'));
 /*
  * The Library panel and everything it browses — off the critical path.
  *
@@ -55,7 +57,6 @@ const PrototypeLibraryPanelHost = lazy(
   () => import('../pages/prototype/library-panel/PrototypeLibraryPanelHost'),
 );
 import { prefetchLibraryPanelChunk } from '../pages/prototype/library-panel/prefetch-library-panel-chunk';
-import PrototypeAdminSidebar from '../pages/prototype/PrototypeAdminSidebar';
 import PrototypeExpandedSidebarHost from '../pages/prototype/PrototypeExpandedSidebarHost';
 
 import { cycleLibraryTab } from '../pages/prototype/library-panel/library-panel-view';
@@ -1218,7 +1219,9 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
               canvas is a second answer to a question already answered. Admin keeps its own,
               which was never part of this migration.
             */}
-            <PrototypeAdminSidebar />
+            <Suspense fallback={null}>
+              <PrototypeAdminSidebar />
+            </Suspense>
           </aside>
         ) : null}
         {!hideSidebar &&

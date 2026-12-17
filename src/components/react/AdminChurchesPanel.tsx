@@ -11,7 +11,6 @@ import {
   useAdminChurches,
   useAdminHmcInterest,
   useAdminChurchApplications,
-  useDecideChurchApplication,
   type AdminChurch,
   type AdminChurchApplication,
   type AdminHmcInterestRow,
@@ -19,9 +18,9 @@ import {
 import type { HmcChurchPick } from './HmcChurchPicker';
 import AdminDialog from './AdminDialog';
 import { RegisterChurchForm } from './admin-churches/forms';
+import { useRequestDecisions } from './admin-churches/request-decisions';
 import {
   ATTENTION_LABEL,
-  DAY_MS,
   applicationMatches,
   churchLocation,
   churchMatches,
@@ -33,7 +32,7 @@ import {
   needsYouItems,
   pilotDaysLeft,
   planLabel,
-  setupMailto,
+  requestWhyLine,
   type ChurchStage,
   type NeedsYouItem,
 } from './admin-churches/church-admin-view';
@@ -62,15 +61,11 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
   const churches = useAdminChurches();
   const applications = useAdminChurchApplications();
   const interest = useAdminHmcInterest();
-  const decide = useDecideChurchApplication();
 
   const [query, setQuery] = useState('');
   const [stage, setStage] = useState<Stage>('pilot');
   const [addOpen, setAddOpen] = useState(false);
   const [addPick, setAddPick] = useState<HmcChurchPick | null>(null);
-  const [approving, setApproving] = useState<AdminChurchApplication | null>(null);
-  const [declining, setDeclining] = useState<AdminChurchApplication | null>(null);
-  const [declineNote, setDeclineNote] = useState('');
   const [decidedOpen, setDecidedOpen] = useState(false);
 
   const churchList = useMemo(() => churches.data?.churches ?? [], [churches.data]);
@@ -122,77 +117,9 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
     setAddOpen(true);
   };
 
-  const confirmApprove = () => {
-    const row = approving;
-    if (!row) return;
-    decide.mutate(
-      { id: row.id, decision: 'approve' },
-      {
-        onSuccess: (result) => {
-          setApproving(null);
-          window.toast?.success(
-            `${row.name} is on Harvous` +
-              (result.seededServiceTimes ? ` · ${result.seededServiceTimes} service times from the directory` : '') +
-              (result.alreadyPickedCount ? ` · ${result.alreadyPickedCount} already picked it` : ''),
-          );
-        },
-        onError: (err) => window.toast?.error(err.message),
-      },
-    );
-  };
+  const { actions: requestActions, dialogs: requestDialogs } = useRequestDecisions();
 
-  const confirmDecline = () => {
-    const row = declining;
-    if (!row) return;
-    decide.mutate(
-      { id: row.id, decision: 'decline', note: declineNote.trim() || null },
-      {
-        onSuccess: () => {
-          setDeclining(null);
-          setDeclineNote('');
-          window.toast?.success(`Declined ${row.name}`);
-        },
-        onError: (err) => window.toast?.error(err.message),
-      },
-    );
-  };
-
-  const requestActions = (row: AdminChurchApplication) => (
-    <div className="admin-churches__actions">
-      <button type="button" className="admin-action-btn" disabled={decide.isPending} onClick={() => setDeclining(row)}>
-        Decline
-      </button>
-      {row.applicantUserId ? (
-        <button
-          type="button"
-          className="admin-action-btn admin-action-btn--primary"
-          disabled={decide.isPending}
-          onClick={() => setApproving(row)}
-        >
-          Approve
-        </button>
-      ) : row.contactEmail ? (
-        /* Approval makes the applicant the church's admin, so it waits for an account. This
-           request attaches itself when they sign in with this email. */
-        <a className="admin-action-btn admin-action-btn--primary" href={setupMailto(row, window.location.origin)}>
-          Email setup link
-        </a>
-      ) : null}
-    </div>
-  );
-
-  const requestWhy = (row: AdminChurchApplication) => {
-    const waited = Math.max(0, Math.floor((now - new Date(row.createdAt).getTime()) / DAY_MS));
-    return [
-      `Waiting ${waited} ${waited === 1 ? 'day' : 'days'}`,
-      [row.applicantName, row.applicantRole].filter(Boolean).join(', ') || null,
-      row.applicantUserId ? 'has an account' : 'no Harvous account yet',
-      row.hmcChurchId ? 'in Here’s My Church' : 'not in the directory',
-      row.interestCount ? `${row.interestCount} already picked it` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  };
+  const requestWhy = (row: AdminChurchApplication) => requestWhyLine(row, now);
 
   const requestMore = (row: AdminChurchApplication) => {
     const parts = [
@@ -513,40 +440,7 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
         />
       </AdminDialog>
 
-      <AdminDialog
-        open={Boolean(approving)}
-        title={approving ? `Approve ${approving.name}?` : 'Approve'}
-        description="This creates its Clerk organization with the applicant as admin, starts a 30-day pilot, adds service times from the directory, and connects everyone who already picked it."
-        confirmLabel="Approve"
-        busy={decide.isPending}
-        onConfirm={confirmApprove}
-        onClose={() => setApproving(null)}
-      />
-
-      <AdminDialog
-        open={Boolean(declining)}
-        title={declining ? `Decline ${declining.name}?` : 'Decline'}
-        description="The applicant sees that it was declined, with your note if you write one."
-        confirmLabel="Decline"
-        destructive
-        busy={decide.isPending}
-        onConfirm={confirmDecline}
-        onClose={() => {
-          setDeclining(null);
-          setDeclineNote('');
-        }}
-      >
-        <label className="admin-publish__field">
-          <span className="admin-publish__label">Note for the applicant (optional)</span>
-          <textarea
-            className="admin-publish__input admin-churches__textarea"
-            rows={3}
-            value={declineNote}
-            maxLength={500}
-            onChange={(e) => setDeclineNote(e.target.value)}
-          />
-        </label>
-      </AdminDialog>
+      {requestDialogs}
     </div>
   );
 }

@@ -1,0 +1,40 @@
+/* The admin's icon rail and Go to button (PrototypeAdminSidebar). */
+
+.proto-admin-rail__rule {
+  display: block;
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+}
+
+.proto-admin-rail__goto {
+  font: inherit;
+}
+
+@media (min-width: 900px) {
+  .proto-admin-rail {
+    align-items: center;
+    padding: 10px 0 16px;
+  }
+
+  .proto-admin-rail .proto-settings__nav-item {
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* Labels stay for screen readers (aria-label) and show as tooltips (title). */
+  .proto-admin-rail .proto-settings__nav-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .proto-admin-rail__rule {
+    width: 28px;
+  }
+}
