@@ -31,3 +31,51 @@ export function clearChurchBringRequested(): void {
     /* ignore */
   }
 }
+
+/**
+ * The church picked on /churches/start before sign-up, so My Church opens on it afterwards.
+ *
+ * localStorage with a day's life, not sessionStorage: sign-up can finish in another tab (an
+ * email link), and the pick should still be waiting. Read once and cleared by My Church.
+ */
+export const CHURCH_START_PICK_KEY = 'harvous-church-start-pick';
+const PICK_TTL_MS = 24 * 60 * 60 * 1000;
+
+export type ChurchStartPick = {
+  id: string;
+  shortId: string;
+  name: string;
+  city: string;
+  state: string;
+  address?: string | null;
+  country?: string | null;
+};
+
+export function saveChurchStartPick(pick: ChurchStartPick, now = Date.now()): void {
+  try {
+    localStorage.setItem(CHURCH_START_PICK_KEY, JSON.stringify({ pick, at: now }));
+  } catch {
+    /* private mode — they pick it again in My Church */
+  }
+}
+
+/** The saved pick, if it is less than a day old. Pure read. */
+export function readChurchStartPick(now = Date.now()): ChurchStartPick | null {
+  try {
+    const raw = localStorage.getItem(CHURCH_START_PICK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { pick?: ChurchStartPick; at?: number };
+    if (!parsed.pick?.id || typeof parsed.at !== 'number' || now - parsed.at > PICK_TTL_MS) return null;
+    return parsed.pick;
+  } catch {
+    return null;
+  }
+}
+
+export function clearChurchStartPick(): void {
+  try {
+    localStorage.removeItem(CHURCH_START_PICK_KEY);
+  } catch {
+    /* ignore */
+  }
+}

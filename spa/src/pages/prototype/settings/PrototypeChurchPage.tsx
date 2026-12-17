@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useProfile } from '../../../hooks/queries/useProfile';
 import { useNavigation } from '../../../hooks/queries/useNavigation';
 import { useUpdateChurch } from '../../../hooks/mutations/useUpdateChurch';
@@ -13,7 +13,12 @@ import { api } from '../../../lib/api';
 import { useChurchServiceChoice, useSetChurchServiceChoice } from '../../../hooks/queries/useChurchServiceChoice';
 import { formatServiceTime, weekdayLabel } from '../../../lib/church-services';
 import PrototypeChurchApplication from './PrototypeChurchApplication';
-import { clearChurchBringRequested, readChurchBringRequested } from '../../../lib/church-bring-flag';
+import {
+  clearChurchBringRequested,
+  clearChurchStartPick,
+  readChurchBringRequested,
+  readChurchStartPick,
+} from '../../../lib/church-bring-flag';
 import {
   HMC_COUNTRIES,
   getHmcCountry,
@@ -210,6 +215,20 @@ export default function PrototypeChurchPage() {
       },
     );
   };
+
+  /* Picked on /churches/start before signing up: take it as their church, once, unless the
+     profile already names one (never swap a church they chose for one typed on a public page). */
+  const startPickApplied = useRef(false);
+  useEffect(() => {
+    if (!hydrated || !profile || startPickApplied.current) return;
+    const pick = readChurchStartPick();
+    if (!pick) return;
+    startPickApplied.current = true;
+    clearChurchStartPick();
+    if (profile.hmcChurchId || profile.churchName) return;
+    handlePick(pick);
+    // Deps leave out handlePick on purpose: it is recreated each render, and this runs once.
+  }, [hydrated, profile]);
 
   const handleClear = () => {
     updateChurch.mutate(

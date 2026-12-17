@@ -59,6 +59,9 @@ export const ADDITIVE_CHURCH_PILOT_DDL = [
     "contactEmail" text,
     "timezone" text,
     "notes" text,
+    "startWith" text,
+    "startWhen" text,
+    "sundaySize" text,
     "status" text NOT NULL,
     "decidedByUserId" text,
     "decidedAt" timestamptz,
@@ -77,6 +80,10 @@ export const ADDITIVE_CHURCH_PILOT_DDL = [
   `ALTER TABLE "ChurchApplications" ALTER COLUMN "applicantUserId" DROP NOT NULL`,
   `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "source" text NOT NULL DEFAULT 'app'`,
   `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "applicantName" text`,
+  // The request form's tap answers (Dec 2026): what they'd start with, when, and Sunday size.
+  `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "startWith" text`,
+  `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "startWhen" text`,
+  `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "sundaySize" text`,
   `CREATE INDEX IF NOT EXISTS "ChurchApplications_contactEmailIndex" ON "ChurchApplications" (lower("contactEmail")) WHERE "applicantUserId" IS NULL`,
 ] as const;
 

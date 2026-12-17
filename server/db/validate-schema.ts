@@ -216,7 +216,7 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   ChurchServiceTimeSpaces: ['id', 'churchId', 'serviceTimeId', 'spaceId', 'createdByUserId', 'createdAt'],
   ChurchApplications: [
     'id', 'hmcChurchId', 'name', 'city', 'state', 'country', 'applicantUserId', 'source', 'applicantName', 'applicantRole',
-    'contactEmail', 'timezone', 'notes', 'status', 'decidedByUserId', 'decidedAt', 'decisionNote',
+    'contactEmail', 'timezone', 'notes', 'startWith', 'startWhen', 'sundaySize', 'status', 'decidedByUserId', 'decidedAt', 'decisionNote',
     'churchId', 'createdAt', 'updatedAt',
   ],
   ChurchSeries: [

@@ -12,6 +12,11 @@ export type ChurchApplication = {
   state: string | null;
   churchId: string | null;
   decisionNote: string | null;
+  applicantRole?: string | null;
+  contactEmail?: string | null;
+  startWith?: string | null;
+  startWhen?: string | null;
+  sundaySize?: string | null;
   createdAt: string;
 };
 
@@ -30,6 +35,10 @@ export type ChurchApplicationInput = {
   contactEmail?: string | null;
   timezone?: string | null;
   notes?: string | null;
+  /** Ministries, joined or as a list; the server keeps only known labels. */
+  startWith?: string[] | null;
+  startWhen?: string | null;
+  sundaySize?: string | null;
 };
 
 export function myChurchApplicationQueryKey(userId: string | null | undefined) {

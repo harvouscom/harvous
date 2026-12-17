@@ -1,0 +1,125 @@
+/*
+ * "Bring {church} to Harvous" — Settings › My Church (PrototypeChurchApplication).
+ * Design: canvas "How a church starts on Harvous", form A (Derek, Dec 17 2026).
+ * Tap answers instead of typed fields; a what-happens-next timeline once sent.
+ */
+
+.pds-capp { display: flex; flex-direction: column; gap: var(--pds-space-5); margin: var(--pds-space-2) 0 var(--pds-space-4); }
+.pds-capp__head { display: flex; flex-direction: column; gap: var(--pds-space-1); }
+.pds-capp__title { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; color: var(--pds-text-primary); }
+.pds-capp__lede { margin: 0; font-size: 13px; line-height: 1.45; color: var(--pds-text-secondary); }
+.pds-capp__q { margin: 0; padding: 0; border: 0; min-width: 0; }
+.pds-capp__q legend { padding: 0; font-size: 12px; font-weight: 600; color: var(--pds-text-secondary); }
+
+.pds-capp__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--pds-space-2); }
+.pds-capp__chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--pds-border-control-strong);
+  background: var(--pds-bg-main);
+  font: 500 13px/1.2 var(--pds-font-body);
+  color: var(--pds-text-primary);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.pds-capp__chip:hover:not(:disabled) { background: var(--pds-bg-row-hover); }
+.pds-capp__chip[aria-pressed='true'] {
+  background: var(--pds-accent-active-bg);
+  border-color: oklch(var(--pds-lch-accent) / 0.45);
+  color: var(--pds-accent-pressed);
+}
+.pds-capp__chip:focus-visible,
+.pds-capp__seg button:focus-visible,
+.pds-capp__link:focus-visible {
+  outline: 2px solid var(--pds-accent-focus-ring);
+  outline-offset: 2px;
+}
+
+.pds-capp__seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: var(--pds-space-2);
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--pds-bg-control);
+}
+.pds-capp__seg button {
+  appearance: none;
+  min-height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: 500 13px var(--pds-font-body);
+  color: var(--pds-text-primary);
+  cursor: pointer;
+}
+.pds-capp__seg button[aria-pressed='true'] {
+  background: var(--pds-bg-main);
+  font-weight: 600;
+  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.1);
+}
+
+.pds-capp__panel {
+  border-radius: 14px;
+  background: var(--pds-bg-main);
+  box-shadow: var(--pds-paper-shadow-subtle), var(--pds-glass-rim);
+  overflow: hidden;
+}
+.pds-capp__row { display: flex; align-items: center; gap: var(--pds-space-3); padding: 11px 13px; }
+.pds-capp__row + .pds-capp__row { border-top: 1px solid var(--pds-border); }
+.pds-capp__row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pds-capp__row-label { font-size: 12px; color: var(--pds-text-secondary); }
+.pds-capp__row-value { font-size: 15px; font-weight: 500; color: var(--pds-text-primary); overflow-wrap: anywhere; }
+.pds-capp__row .proto-settings-field { margin: 0; flex: 1; }
+.pds-capp__link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  font: 600 13px var(--pds-font-body);
+  color: var(--pds-accent) !important;
+  cursor: pointer;
+}
+.pds-capp__quiet {
+  appearance: none;
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  font: 500 13px var(--pds-font-body);
+  color: var(--pds-text-secondary) !important;
+  cursor: pointer;
+}
+.pds-capp__quiet:hover:not(:disabled) { color: var(--pds-text-primary) !important; }
+
+/* After sending: the four steps, the first one done. */
+.pds-capp__badge {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pds-accent-pressed);
+  background: var(--pds-accent-active-bg);
+}
+.pds-capp__steps { list-style: none; margin: 0; padding: 6px 0; }
+.pds-capp__step { display: grid; grid-template-columns: 26px 1fr; gap: var(--pds-space-3); padding: 10px 14px; }
+.pds-capp__num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pds-text-primary);
+  background: var(--pds-bg-control);
+}
+.pds-capp__num--done { color: var(--pds-on-accent); background: var(--pds-bg-accent-button); }
+.pds-capp__step-title { display: block; font-size: 15px; font-weight: 500; color: var(--pds-text-primary); }
+.pds-capp__step-meta { display: block; font-size: 13px; line-height: 1.45; color: var(--pds-text-secondary); }
