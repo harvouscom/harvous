@@ -35,8 +35,32 @@ import {
 import { HmcPartnerError, hmcSearchChurches } from '../utils/hmc-partner';
 import { timingSafeEqual } from 'node:crypto';
 import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '../utils/church-applications';
+import { isChurchRequestNotifyConfigured, notifyChurchRequest } from '../utils/church-application-notify';
+import { createClerkClient } from '@clerk/backend';
 
 const app = new Hono();
+
+/** The applicant's name and email from Clerk, for the team's ping. Nulls when Clerk can't say. */
+async function clerkContact(userId: string): Promise<{ name: string | null; email: string | null }> {
+  const secretKey = process.env.CLERK_SECRET_KEY;
+  if (!secretKey) return { name: null, email: null };
+  try {
+    const user = await createClerkClient({ secretKey }).users.getUser(userId);
+    const name = [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || null;
+    return { name, email: user.primaryEmailAddress?.emailAddress ?? null };
+  } catch {
+    return { name: null, email: null };
+  }
+}
+
+/** Fire and forget: the request is saved; telling the team must never hold up or fail the response. */
+function pingTeam(job: () => Promise<unknown>) {
+  if (!isChurchRequestNotifyConfigured()) {
+    console.warn('[church-request-notify] no email or Slack settings; the team was not told.');
+    return;
+  }
+  void job().catch((error) => console.error('[church-request-notify]', error));
+}
 
 /** What an applicant sees of their own request. Never the admin's identity. */
 function forApplicant(row: ChurchApplicationRow) {
@@ -93,7 +117,23 @@ app.post('/api/church-applications', requireAuth, rateLimit('write'), async (c) 
     if (!result.ok) {
       return c.json({ error: result.error, code: result.code, church: result.church ?? null }, result.status);
     }
-    return c.json({ application: forApplicant(result.application) });
+    const row = result.application;
+    pingTeam(async () => {
+      const contact = await clerkContact(auth.userId);
+      await notifyChurchRequest({
+        source: 'app',
+        churchName: row.name,
+        city: row.city,
+        state: row.state,
+        country: row.country,
+        applicantName: contact.name,
+        applicantRole: row.applicantRole,
+        contactEmail: row.contactEmail ?? contact.email,
+        hmcChurchId: row.hmcChurchId,
+        notes: row.notes,
+      });
+    });
+    return c.json({ application: forApplicant(row) });
   } catch (error) {
     if (error instanceof HmcPartnerError) return c.json({ error: error.message, code: error.code }, 502);
     const e = handleAPIError(error, { endpoint: '/api/church-applications', action: 'church_application_submit' });
@@ -143,6 +183,26 @@ app.post('/api/church-applications/intake', rateLimit('write'), async (c) => {
     if (!input.ok) return c.json({ error: input.error, code: 'BAD_REQUEST' }, 400);
     const result = await submitSiteApplication(input.value);
     if (!result.ok) return c.json({ error: result.error, code: result.code }, result.status);
+    // The same email asking again while their request waits is not news. A second person from a
+    // church that is already waiting (duplicate with no id of their own) is.
+    if (!result.duplicate || !result.id) {
+      const v = input.value;
+      pingTeam(() =>
+        notifyChurchRequest({
+          source: 'site',
+          churchName: v.churchName,
+          city: v.churchCity,
+          state: v.churchState,
+          country: v.churchCountry,
+          applicantName: v.applicantName,
+          applicantRole: v.applicantRole,
+          contactEmail: v.contactEmail,
+          hmcChurchId: v.hmcChurchId,
+          notes: v.notes,
+          sameChurchWaiting: result.duplicate,
+        }),
+      );
+    }
     return c.json({ ok: true, id: result.id || null, duplicate: result.duplicate });
   } catch (error) {
     const e = handleAPIError(error, { endpoint: '/api/church-applications/intake', action: 'church_application_intake' });
