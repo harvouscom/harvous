@@ -133,6 +133,8 @@ import {
 } from '@/utils/last-read-position';
 import { hashPinNew, validatePinFormat, verifyPin } from '@/utils/lock-pin-server';
 import { generateUserExport, generateUserBackupZip, type ExportFormat } from '../utils/export-user-data';
+import { generateUserLeafExport } from '../utils/export-user-leaf';
+import { LEAF_SUMMARY_HEADER } from '../../src/utils/leaf-summary';
 import {
   parseImportFiles,
   parseImportEntry,
@@ -417,6 +419,21 @@ app.get('/api/user/export', requireAuth, async (c) => {
       return new Response(content, {
         status: 200,
         headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${filename}"` },
+      });
+    }
+
+    if (formatParam === 'leaf') {
+      const { content, date, summary } = await generateUserLeafExport(auth.userId);
+      return new Response(content, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': `attachment; filename="harvous-notes-${date}.leaf"`,
+          // Counts only. The file can't hold every note, and the page has to be able to say so.
+          [LEAF_SUMMARY_HEADER]: JSON.stringify(summary),
+          'Access-Control-Expose-Headers': `Content-Disposition, ${LEAF_SUMMARY_HEADER}`,
+          'Cache-Control': 'no-store',
+        },
       });
     }
 
