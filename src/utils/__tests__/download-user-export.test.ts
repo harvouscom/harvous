@@ -100,7 +100,7 @@ describe('downloadUserLeaf', () => {
   });
 
   it('returns the filename and what the file left out', async () => {
-    const summary = { notes: 2, highlights: 1, leftOut: { noVerse: 1, locked: 0, verseOnly: 0, highlights: 0 } };
+    const summary = { notes: 2, highlights: 1, leftOut: { noVerse: 1, locked: 0, verseOnly: 0, highlights: 0, duplicates: 0, tags: 0 } };
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('title "x"', {
         status: 200,
