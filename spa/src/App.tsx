@@ -941,6 +941,8 @@ function useInAppLinkInterceptor() {
         const url = new URL(anchor.href);
         if (url.origin !== window.location.origin) return;
         if (anchor.target === '_blank' || anchor.rel?.includes('external')) return;
+        // A `blob:` URL has this page's origin, so a file being saved looks like a link to a page.
+        if (anchor.hasAttribute('download')) return;
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
 
         const onAuthPage =
