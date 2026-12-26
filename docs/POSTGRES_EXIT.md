@@ -1,7 +1,8 @@
 # Phase D: Supabase Postgres → PlanetScale Postgres (recommended)
 
 **Status: PLANNED — decision doc + playbook.** Drafted 2026-08-27, host options redone 2026-12-26.
-Derek picked PlanetScale that day: one server, the $5 size, billed through Cloudflare. Part of
+Derek picked PlanetScale that day: one server, the $5 size, billed through Cloudflare. The empty
+database exists (`harvous`, us-east-1, Postgres 18, disk capped at the included 10 GB). Part of
 [INFRA_ENDGAME.md](INFRA_ENDGAME.md). Prerequisites: [Phase B](REALTIME_DURABLE_OBJECTS.md)
 and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase is *only* Postgres
 by the time this runs — no SDK imports, no Realtime RLS, no storage buckets.
@@ -96,6 +97,12 @@ Workers, while the API runs on Fly. That is a rewrite of the save and sync paths
 
 ## Playbook (precedent: `scripts/migrate-turso-to-supabase.ts` — read it first)
 
+0. **Practice with Bible text only.** The "Database move to PlanetScale" workflow runs
+   `scripts/database-move/move.sh` on a temporary Fly machine: `check` connects to both databases,
+   `practice` copies every table's structure and the rows of the nine Bible tables, then compares
+   structure, counts and a fingerprint of every row. It refuses to run once the new database holds
+   anything else. No notes or accounts move until the privacy policy and the children's notice name
+   PlanetScale.
 1. **Rehearse on a copy.** `pg_dump` production → restore to the new host →
    `npm run db:check` (schema validator) passes → point a local dev server at
    it → smoke the app, exercise search (FTS + GIN indexes present —

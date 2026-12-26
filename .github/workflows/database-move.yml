@@ -1,0 +1,60 @@
+# Practice the database move from Supabase to PlanetScale (docs/POSTGRES_EXIT.md).
+# Run by hand. Delete this file and scripts/database-move once Supabase is closed.
+#
+# The copy runs on a temporary Fly machine, which gets both connection strings from the app's own
+# secrets. It has no public address and is destroyed at the end, whatever happened.
+name: Database move to PlanetScale
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: check the connections, or practice the move with Bible text only
+        type: choice
+        options: [check, practice]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-move
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_APP: harvous
+      STEP: ${{ inputs.step }}
+      MACHINE: database-move-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Run the step on a temporary machine
+        run: |
+          set -euo pipefail
+          flyctl machine run postgres:18 bash /move.sh "$STEP" \
+            --name "$MACHINE" --region iad --restart no --detach \
+            --vm-size shared-cpu-2x --vm-memory 1024 \
+            --file-local /move.sh=scripts/database-move/move.sh > /dev/null
+
+          machine() { flyctl machine list --json | jq -r --arg name "$MACHINE" ".[] | select(.name == \$name) | $1"; }
+          id="$(machine .id)"
+          for _ in $(seq 1 240); do
+            [ "$(machine .state)" = stopped ] && break
+            sleep 10
+          done
+          sleep 5 # the last log lines trail the exit
+
+          # The machine's full log stays in Fly; this one is public.
+          flyctl logs --machine "$id" --no-tail | grep -o 'REPORT .*' | sed 's/^REPORT //' | tee report.txt
+          grep -qx 'result: ok' report.txt
+
+      - name: Destroy the machine
+        if: always()
+        run: |
+          id="$(flyctl machine list --json | jq -r --arg name "$MACHINE" '.[] | select(.name == $name) | .id')"
+          [ -z "$id" ] || flyctl machine destroy "$id" --force

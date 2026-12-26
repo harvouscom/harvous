@@ -1,8 +1,5 @@
 /**
  * Who may open a live-updates topic (docs/REALTIME_DURABLE_OBJECTS.md).
- *
- * The TypeScript form of `harvous_realtime_topic_allowed` in supabase/realtime-authorization.sql.
- * Until the apps are off Supabase Realtime, a change to one belongs in both.
  */
 import { and, db, eq, first, isNull, Notes, SpaceMemberships, SpaceNotes } from '../db';
 

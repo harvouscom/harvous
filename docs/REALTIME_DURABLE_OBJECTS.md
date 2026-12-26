@@ -1,6 +1,8 @@
 # Phase B: Supabase Realtime → Cloudflare Durable Objects
 
-**Status: steps 1 to 3 built (2026-12-26): the web app is on it. The native app is still on Supabase.** Drafted 2026-08-27. Part of
+**Status: built, and the web app is on it (2026-12-26).** The native app is unreleased and has no
+live updates yet, see step 4. Left: the two dashboard and database leftovers in
+step 5. Drafted 2026-08-27. Part of
 [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — the DOs live on the
 Worker that already serves app.harvous.com.
@@ -83,20 +85,18 @@ Topics keep their Supabase names, and the invalidation payload is unchanged.
 
 1. Build the room + the connect/broadcast routes on the Worker;
    deploy dark (no client uses them).
-2. **Dual-publish window:** `server/utils/realtime.ts` publishes to both
+2. (Done, and over since 2026-12-26.) **Dual-publish window:** `server/utils/realtime.ts` publishes to both
    Supabase and the Worker. It's fire-and-forget already; the dual write is two
    lines.
 3. Move the web hooks: `useRealtimeSync`, `useSpacePresence`, `useNoteEditLease`. All
    at once, on one build setting, `VITE_REALTIME_ORIGIN`. Emptying it in
    `cloudflare-deploy.yml` turns live updates off and shared lists back to polling.
-4. Native: rewrite `HarvousRealtimeSync.swift` from the Supabase protocol to a
-   plain `URLSessionWebSocketTask` against `/realtime/connect` — simpler than
-   what it replaces (no Supabase phoenix-channel framing, no 45s token timer;
-   reconnect with a fresh Clerk token instead). Native tolerates realtime being
-   absent (HTTP sync authoritative), so this can lag the web cutover safely.
-5. Delete: the Supabase half of `server/utils/realtime.ts`, `supabase/realtime-authorization.sql`, the
-   `harvous_realtime_topic_allowed` function (SQL `DROP FUNCTION`), and the
-   Clerk↔Supabase JWT integration in the Clerk dashboard.
+4. Native, whenever that app is picked up again: rewrite `HarvousRealtimeSync.swift` as a plain
+   `URLSessionWebSocketTask` with the web's handshake, and drop the `supabase-swift` package. No build
+   ever listened to Supabase, because `HARVOUS_SUPABASE_URL` was never filled in.
+5. Left over in Supabase and Clerk, unused: `DROP FUNCTION harvous_realtime_topic_allowed` with its
+   policy on `realtime.messages` (do not copy them to the new database), and the Clerk↔Supabase
+   integration in the Clerk dashboard.
 
 ## Verification
 
