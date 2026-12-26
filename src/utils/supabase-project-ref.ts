@@ -1,5 +1,5 @@
 /**
- * Which Supabase project a connection string points at, and whether that is the live one.
+ * Which database a connection string points at, and whether that is the live one.
  *
  * This exists because environment selection in this repo is implicit: fourteen scripts read
  * `SUPABASE_DIRECT_URL` and act on whatever it names, and the only thing distinguishing dev
@@ -17,14 +17,24 @@
  * opens nothing on its own.
  */
 
-/** The live database. Everything else is, by definition, not it. */
+/** The live database on Supabase. */
 export const PRODUCTION_SUPABASE_PROJECT_REF = 'mhriprqpyvhjgdssjlfl';
+
+/**
+ * The live database's branch on PlanetScale, where it is moving (docs/POSTGRES_EXIT.md). Both
+ * count as production while both exist: each one is, was, or is about to be people's real study.
+ */
+export const PRODUCTION_PLANETSCALE_BRANCH_ID = '9lymnuxjbiv0';
+
+const PRODUCTION_REFS: readonly string[] = [PRODUCTION_SUPABASE_PROJECT_REF, PRODUCTION_PLANETSCALE_BRANCH_ID];
 
 /**
  * Supabase hands out two connection-string shapes and the ref sits in a different place in
  * each. Direct puts it in the host (`db.<ref>.supabase.co`); the pooler puts it in the
  * username (`postgres.<ref>@aws-1-....pooler.supabase.com`), because one pooler host serves
  * every project in a region.
+ *
+ * PlanetScale works like the pooler: `<role>.<branch id>@<shared host>.psdb.cloud`.
  */
 export function supabaseProjectRefFromUrl(connectionString: string | undefined | null): string | null {
   if (!connectionString) return null;
@@ -34,6 +44,9 @@ export function supabaseProjectRefFromUrl(connectionString: string | undefined |
 
   const pooler = /:\/\/[^:/@]*\.([a-z0-9]{16,})(?::[^@]*)?@[^/]*pooler\.supabase\./i.exec(connectionString);
   if (pooler) return pooler[1].toLowerCase();
+
+  const planetscale = /:\/\/[^:/@]*\.([a-z0-9]{12,})(?::[^@]*)?@[^/:]*\.psdb\.cloud(?=[:/?]|$)/i.exec(connectionString);
+  if (planetscale) return planetscale[1].toLowerCase();
 
   return null;
 }
@@ -57,7 +70,7 @@ export type DbTargetVerdict =
 export function classifyDbTarget(connectionString: string | undefined | null): DbTargetVerdict {
   const projectRef = supabaseProjectRefFromUrl(connectionString);
   if (!projectRef) return { kind: 'unknown', projectRef: null };
-  if (projectRef === PRODUCTION_SUPABASE_PROJECT_REF) return { kind: 'production', projectRef };
+  if (PRODUCTION_REFS.includes(projectRef)) return { kind: 'production', projectRef };
   return { kind: 'other', projectRef };
 }
 

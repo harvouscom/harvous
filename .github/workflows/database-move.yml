@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: check the connections, or practice the move with Bible text only
+        description: check the connections, practice the move with Bible text only, or add what the live database is missing
         type: choice
-        options: [check, practice]
+        options: [check, practice, catch-up]
         required: true
 
 permissions:
