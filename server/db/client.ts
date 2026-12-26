@@ -25,6 +25,7 @@ import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import * as schema from './schema';
+import { databaseUrl } from './url';
 
 /**
  * One connection for a test worker or a one-shot script.
@@ -77,7 +78,8 @@ function isTransactionPooler(url: string): boolean {
 function createDb() {
   // Prefer the pooler URL (port 6543) for runtime queries.
   // SUPABASE_DIRECT_URL (port 5432) is for drizzle-kit migrations only.
-  const url = process.env.SUPABASE_DATABASE_URL ?? process.env.SUPABASE_DIRECT_URL;
+  // databaseUrl() picks PlanetScale instead once HARVOUS_DATABASE says so.
+  const url = databaseUrl();
   if (!url) throw new Error('Missing SUPABASE_DIRECT_URL or SUPABASE_DATABASE_URL environment variable');
 
   /*
@@ -133,6 +135,16 @@ export const db = new Proxy({} as ReturnType<typeof createDb>, {
     return (getDb() as any)[prop];
   },
 });
+
+/** Whether the database answers right now. `warmPostgresConnection` below swallows a failure. */
+export async function databaseAnswers(): Promise<boolean> {
+  try {
+    await getDb().execute(sql`select 1`);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** First real query pays TCP+TLS to Supabase; dedupe parallel warmups within one invocation. */
 let warmPostgresPromise: Promise<void> | null = null;

@@ -103,29 +103,29 @@ Workers, while the API runs on Fly. That is a rewrite of the save and sync paths
    structure, counts and a fingerprint of every row. It refuses to run once the new database holds
    anything else. No notes or accounts move until the privacy policy and the children's notice name
    PlanetScale.
-1. **Rehearse on a copy.** `pg_dump` production → restore to the new host →
-   `npm run db:check` (schema validator) passes → point a local dev server at
-   it → smoke the app, exercise search (FTS + GIN indexes present —
-   `scripts/add-fts-indices.sql` re-applied), run the Playwright suite against
-   it (the disposable-DB suite that deliberately never runs in CI).
-2. **Row-count + checksum parity script** across every table; save output.
-3. **Cutover** (the app has an offline queue — a short write freeze is safe for
-   clients, they queue and drain):
-   - announce a maintenance window; stop the Fly machine (clients go offline
-     gracefully — this is the designed degradation);
-   - final dump/restore (or logical replication catch-up if rehearsal showed
-     the dump window too long);
-   - parity script again;
-   - update Fly secrets to the new URLs; start the machine;
-   - authenticated smoke test + a sync round-trip from web and native.
+1. **Check the way the API connects.** The workflow's `check` step also runs `driver.mjs`, which uses
+   postgres.js with the options from `server/db/url.ts`. PlanetScale's own connection URI does not
+   work in postgres.js as given: `sslrootcert` is passed to the server, which refuses the connection.
+2. **Before the move:** the privacy policy, the children's notice and the security program name
+   PlanetScale and are live; PlanetScale keeps daily backups for 7 days, and one restore was tried.
+3. **Move**, with Derek's go-ahead: the workflow's `move` step, with `move everyone` typed in.
+   - Supabase goes read-only, so the app still opens and reads; saves fail with a 500, which the app
+     retries. The practice copied most of the data in 73 seconds, so expect a few minutes.
+   - Everything is copied, then the structure and every row of every table are compared.
+   - `HARVOUS_DATABASE=planetscale` is set in Fly, and `/api/health?warm=db` has to say that
+     PlanetScale answered. Both connection strings are already in Fly, so nobody handles a password.
+   - Any failure up to that point puts the API back on Supabase and lets it save again. If even that
+     fails, run the `resume` step.
+   - After it, Supabase stays read-only. **There is no automatic way back**: new notes exist only on
+     PlanetScale, and going back would lose them.
+   - Then an authenticated smoke test and a sync round trip.
 4. **Watch the sync watermarks.** `updatedAt` values migrate byte-identical
    with dump/restore, so `/api/sync/changes?since=` cursors held by clients
    remain valid — verify with a device that was offline across the cutover:
    its delta pull must return exactly the writes it missed, and
    `SyncDeletedEntities` tombstones must be intact (count parity).
-5. Supabase Pro stays alive, untouched, for **30 days** as rollback, then
-   export a final archival dump to R2 (`user-exports` bucket pattern) and close
-   the project.
+5. Supabase stays read-only as a fallback copy until just before its next bill (12 January 2027), then
+   is closed. Settings that still name it, such as `SUPABASE_*` in Fly and in each `.env`, go then.
 
 ## Verification
 
