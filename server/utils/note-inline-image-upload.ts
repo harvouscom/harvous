@@ -1,9 +1,11 @@
 /**
- * Inline note body images — resize with sharp, upload to Supabase Storage `note-attachments`.
+ * Inline note body images — resize with sharp, upload to the `note-attachments` bucket.
  */
 
 import { randomUUID } from 'crypto';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { NOTE_ATTACHMENTS_PATH } from '@/utils/note-attachment-url';
+import { isObjectStorageConfigured, putObject } from './object-storage';
+import { isR2Configured } from './r2-client';
 
 async function loadSharp() {
   const { default: sharp } = await import('sharp');
@@ -31,26 +33,15 @@ const ALLOWED_MIME = new Set([
   'image/heif',
 ]);
 
-let adminClient: SupabaseClient | null = null;
-
-export function isNoteInlineImageStorageConfigured(): boolean {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  return Boolean(url && key);
-}
-
-function getAdminClient(): SupabaseClient | null {
-  if (adminClient) return adminClient;
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
-  adminClient = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return adminClient;
-}
-
+/**
+ * The address saved into the note's HTML, permanently. On R2 it is on the app's own origin, so
+ * the next storage move will not have to edit anyone's notes.
+ */
 export function publicNoteAttachmentUrl(storagePath: string): string {
+  if (isR2Configured()) {
+    const origin = process.env.PUBLIC_APP_ORIGIN?.trim().replace(/\/+$/, '') || 'https://app.harvous.com';
+    return `${origin}${NOTE_ATTACHMENTS_PATH}${storagePath}`;
+  }
   const base = process.env.SUPABASE_URL?.trim().replace(/\/$/, '') ?? '';
   return `${base}/storage/v1/object/public/${NOTE_ATTACHMENTS_BUCKET}/${storagePath}`;
 }
@@ -97,7 +88,7 @@ export async function uploadInlineNoteImage(params: {
 }): Promise<UploadInlineNoteImageResult> {
   const { userId, noteId, bytes, mimeType } = params;
 
-  if (!isNoteInlineImageStorageConfigured()) {
+  if (!isObjectStorageConfigured()) {
     return { ok: false, status: 503, error: 'Image storage is not configured' };
   }
 
@@ -117,19 +108,11 @@ export async function uploadInlineNoteImage(params: {
     return { ok: false, status: 400, error: 'Could not process image' };
   }
 
-  const client = getAdminClient();
-  if (!client) {
-    return { ok: false, status: 503, error: 'Image storage is not configured' };
-  }
-
   const objectName = `${userId}/${noteId}/${randomUUID()}.jpg`;
-  const { error } = await client.storage.from(NOTE_ATTACHMENTS_BUCKET).upload(objectName, jpeg, {
-    contentType: 'image/jpeg',
-    upsert: false,
-  });
-
-  if (error) {
-    console.error('[note-inline-image-upload] storage upload failed:', error.message);
+  try {
+    await putObject(NOTE_ATTACHMENTS_BUCKET, objectName, jpeg, { contentType: 'image/jpeg', overwrite: false });
+  } catch (error) {
+    console.error('[note-inline-image-upload] storage upload failed:', error instanceof Error ? error.message : error);
     return { ok: false, status: 503, error: 'Failed to upload image' };
   }
 

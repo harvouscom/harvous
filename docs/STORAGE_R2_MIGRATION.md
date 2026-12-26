@@ -1,6 +1,7 @@
 # Phase C: Supabase Storage → Cloudflare R2
 
-**Status: PLANNED.** Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
+**Status: in the code, switched off (2026-12-26).** With no `R2_*` settings everything still uses
+Supabase. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — public attachment
 URLs move behind `app.harvous.com`, which requires the Worker.
 
@@ -23,76 +24,56 @@ Bucket/policy SQL lives in `supabase/storage-note-attachments.sql` and
 bucket + server-only credentials", which is what the private buckets already
 assume in practice (the helpers use the service client).
 
-## Target design
+## How it works
 
-- One R2 bucket per current bucket, same names. All server access through the
-  S3-compatible API — the three helpers swap their `client.storage.from(...)`
-  calls for an S3 client (`@aws-sdk/client-s3` pointed at the R2 endpoint, or
-  Cloudflare's binding if the access moves to the Worker; **recommend the S3
-  client from Fly** so the helpers keep their call sites and the Worker stays
-  thin).
-- **Public serving path for attachments:** `app.harvous.com/attachments/<key>` —
-  a Worker route reading the R2 binding directly (zero egress, cached at edge).
-  New uploads return this URL shape. Benefits beyond the migration: attachment
-  URLs become origin-relative to the app domain, so this problem can never
-  recur with a future storage move.
-- Signed URLs for `library-files`: S3 presigned GETs from Fly, same TTL
-  semantics as today's Supabase `createSignedUrl` calls.
-- Cost: R2 has zero egress fees; storage ~$0.015/GB-mo. At current scale this
-  rounds to ~$0.
+| Piece | Where |
+|---|---|
+| Which store to use, and the rules while there are two | `server/utils/object-storage.ts` |
+| R2 requests (S3 API, signed with `aws4fetch`) | `server/utils/r2-client.ts` |
+| Public images at `app.harvous.com/attachments/<key>` | `serveAttachment` in `cloudflare/worker.ts` |
+| Old image address to new | `src/utils/note-attachment-url.ts` |
+| Copy, and rewrite of saved addresses | `server/utils/storage-migration.ts`, run from the "Storage migration to R2" GitHub workflow |
 
-## The baked-URL problem, in three parts
+Setting `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on Fly is the switch. While the
+Supabase settings are still there too, a file not copied yet is found in Supabase, and deletes go to
+both stores. There is no window in which a file is unreachable, so nothing needs a quiet period.
 
-1. **Stop the bleeding first:** switch `note-inline-image-upload.ts` to write to
-   R2 and return `app.harvous.com/attachments/...` URLs. From this commit on,
-   no new Supabase URLs enter note content.
-2. **Compatibility shim, immediately after:** old URLs point at
-   `https://<project>.supabase.co/storage/...` — a domain we don't control, so a
-   Worker redirect can't intercept them. The shim is therefore *not deleting the
-   Supabase bucket* until step 3 completes and soaks. (If Supabase is ever to be
-   fully exited before the rewrite finishes, the objects must be copied and the
-   rewrite finished first — order is load-bearing.)
-3. **One-time corpus rewrite:** a maintenance script (home:
-   `server/scripts/`, run against production deliberately) that:
-   - copies every object `note-attachments/*` to R2 (rclone or S3-to-S3; verify
-     object count + a sampled checksum before proceeding);
-   - scans `Notes` content for the `{SUPABASE_URL}/storage/v1/object/public/note-attachments/`
-     prefix and rewrites it to the new origin-relative path;
-   - **respects the versioning/sync invariants** — this is the dangerous part:
-     - go through the same update path semantics as `/api/notes/update`
-       (bump `currentVersion`/`NoteVersions` correctly) so native/web clients
-       don't 409 or, worse, silently diverge;
-     - this **will bump `updatedAt`**, which is both sort key and sync
-       watermark (`docs/` + memory: the "phantom update" bug family). That is
-       acceptable-but-noisy: every rewritten note resyncs to all devices and
-       jumps in recency sorts. Decide explicitly at execution: either accept
-       one visible "everything updated" event (announce it), or write
-       `updatedAt` back to its prior value in the same transaction and bump
-       only the sync tombstone/delta mechanism. **Read the data-agent context
-       and `server/routes/sync.ts` comments (~lines 1297, 1327) before
-       choosing.** Do not improvise this on migration day.
-   - is idempotent (prefix match means a second run is a no-op) and logs every
-     rewritten note id.
-4. Soak with both stores live (old Supabase URLs still resolve), then delete the
-   Supabase buckets last — they are the rollback.
+Buckets are `harvous-note-attachments`, `harvous-library-files` and `harvous-user-exports`: the
+Cloudflare account is shared with other projects. All three are private. Images are public only
+through the Worker.
 
-## Verification
+### Decisions
 
-- New note with pasted image → URL is `app.harvous.com/attachments/...`, renders
-  on web, native (macOS + iOS), and in a **shared/public note** (crawler OG
-  image path included).
-- Rewritten legacy note: renders everywhere, `NoteVersions` history intact, no
-  409 on next edit from a device that had the pre-rewrite copy cached offline —
-  test this exact case: device offline during rewrite, edits the note, comes
-  back online.
-- `library-files`: upload + signed download round-trip; expiry still enforced.
-- Nightly backup writes to R2 (`backup-user-exports.yml` green) and a restore
-  read works.
-- Object count parity old vs new store before any deletion.
+- **`updatedAt` is not bumped by the rewrite.** It is the sort key of everyone's notes and the sync
+  watermark, and nobody edited anything. The cost is that a device keeps an old address in its offline
+  copy until it next loads the note, which matters only once Supabase is closed.
+- **Version numbers do not change**, and the current version's content is rewritten with the note's,
+  so a device holding the old copy saves without a 409. If it saves an old address back, running the
+  rewrite again fixes it.
+- **Every text and JSON column is searched**, not a list of the ones known to hold note HTML.
+- **Locked notes** are ciphertext, so the server cannot rewrite them. The browser does it on decrypt.
+  That mapping has to outlive the migration.
 
-## How to execute
+## Runbook
 
-Three sessions: (1) helper swaps + Worker serving route + shim, (2) the corpus
-rewrite script with the versioning decision made and reviewed first, (3) copy,
-rewrite, soak, delete. Session 2 must read the data-agent context file — note
-versioning and sync watermarks are its invariants.
+1. Create the three buckets (location hint: Eastern North America) and an R2 API token with Object
+   Read & Write on those three only.
+2. On `harvous-library-files`, set a CORS rule: origins `https://app.harvous.com` and
+   `https://new.harvous.com`, methods GET and HEAD, header `range`, exposing `content-range`,
+   `content-length` and `accept-ranges`. The PDF and text previews fetch the signed URL from the page.
+3. Bind the image bucket to the Worker, at the top level **and** in `env.staging` (environments do
+   not inherit bindings), and deploy. Not before step 1: a deploy naming a missing bucket fails.
+   `"r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "harvous-note-attachments" }]`
+4. Set the three secrets on Fly. New uploads now go to R2. Check: paste an image into a note, open it
+   signed out through a shared link, upload and open a PDF in Resources.
+5. Run the workflow: `copy` without apply, then with it, until `remaining` is 0 for all three.
+6. Run it again with `rewrite`, without apply, read the table and row counts, then with it.
+7. Leave both stores for two weeks. Then run `copy` and `rewrite` once more. `rewrite` should find
+   nothing; if it does, a device saved an old address back.
+8. After Phase D, when Supabase closes: remove `LEGACY_ATTACHMENTS_ORIGIN`, the Supabase half of
+   `object-storage.ts`, the workflow, its endpoint and `storage-migration.ts`. Keep
+   `note-attachment-url.ts` for locked notes.
+
+Rollback, up to step 8: before step 6, unset the three secrets, and files uploaded to R2 since the
+switch stay readable only as images. After step 6, keep the Worker binding in place as well, since
+saved notes now point at it.

@@ -2,8 +2,11 @@
 
 **Status: Phase A (Cloudflare front + Fly API) cut over — see CLOUDFLARE_MIGRATION.md for its
 cleanup, all done as of 2026-11-22: Netlify site deleted, Netlify files out of the repo, CSRF
-enforcing. Phases B–D not started.** Drafted
-2026-08-27.
+enforcing. Phase C (storage) is in the code, off until its settings exist. Phases B and D not
+started.** Drafted 2026-08-27, prices and the Phase D options checked again 2026-12-26.
+
+**Goal, set by Derek 2026-12-26: stop paying for Supabase.** All three remaining phases are needed
+for that, so Phase D is no longer optional.
 
 This is the strategy doc for retiring Netlify and Supabase without rewriting the
 application. It exists because two separate investigations converged on the same
@@ -22,7 +25,7 @@ what the end state looks like.
 | A | [CLOUDFLARE_MIGRATION.md](CLOUDFLARE_MIGRATION.md) | Static SPA, `/api/*` proxy, headers, crawler OG rewrite, DNS | nothing |
 | B | [REALTIME_DURABLE_OBJECTS.md](REALTIME_DURABLE_OBJECTS.md) | Supabase Realtime → Durable Objects | A |
 | C | [STORAGE_R2_MIGRATION.md](STORAGE_R2_MIGRATION.md) | Supabase Storage buckets → R2 | A |
-| D | [POSTGRES_EXIT.md](POSTGRES_EXIT.md) | Supabase Postgres → Fly Managed Postgres or Neon | B and C |
+| D | [POSTGRES_EXIT.md](POSTGRES_EXIT.md) | Supabase Postgres → another Postgres host (PlanetScale through Cloudflare recommended) | B and C |
 
 Each phase is independently shippable, independently reversible, and worth doing
 even if the later ones never happen.
@@ -110,9 +113,9 @@ hosting; only their DNS records ride along when the zone moves in Phase A.
 | Cloudflare Workers Paid | — | $5 | $5 |
 | Fly API (1 GB) | ~$6 | ~$6 | ~$6 |
 | Supabase Pro | $25 | $25 | — |
-| Fly MPG / Neon Postgres | — | — | ~$10–15 |
+| Postgres (PlanetScale, one server) | — | — | ~$5–10 |
 | R2 / DO storage | — | — | ~$0–1 |
-| **Total** | **~$50/mo** | **~$36/mo** | **~$21–27/mo** |
+| **Total** | **~$50/mo** | **~$36/mo** | **~$16–22/mo** |
 
 Cost is the smaller half of the argument. The larger half: two infra vendors
 instead of four, no bandwidth metering, CSRF re-enabled, no proxy timeout, and
@@ -134,7 +137,8 @@ every stateful Supabase dependency replaced by something either portable
   layer; that is Phase A.
 - **Cloudflare D1 for the database.** D1 is SQLite — Harvous already left SQLite
   (Turso) partly for Postgres full-text search — and it's only reachable from
-  Workers while the API lives on Fly. Not considered further.
+  Workers while the API lives on Fly. Looked at again 2026-12-26 and still no: see
+  [POSTGRES_EXIT.md](POSTGRES_EXIT.md).
 - **api.harvous.com direct-to-Fly split.** Deferred in FLY_MIGRATION ("not doing
   yet": CORS + Clerk cross-origin + native base-URL change). Phase A makes it
   cheap later (a DNS record on a zone we control), but the Worker proxy makes it

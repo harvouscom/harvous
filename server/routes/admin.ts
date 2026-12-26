@@ -5,6 +5,7 @@
  *   POST /api/admin/aggregate-analytics
  *   GET  /api/admin/aggregate-analytics
  *   POST /api/admin/backup-exports
+ *   POST /api/admin/storage-migration
  *   GET  /api/admin/cleanup-duplicate-note-threads
  *   GET  /api/admin/cleanup-duplicate-scripture-refs
  *   GET  /api/admin/check-link-integrity
@@ -36,6 +37,8 @@ import {
   listUserExportKeys,
   putUserExport,
 } from '../utils/user-export-backup-store';
+import { copyStorageToR2, rewriteStoredAttachmentUrls } from '../utils/storage-migration';
+import { isR2Configured } from '../utils/r2-client';
 import { getAuth, getAuthenticatedAuth, requireAuth } from '../middleware/auth';
 import {
   db,
@@ -473,6 +476,33 @@ app.post('/api/admin/backup-exports', async (c) => {
   } catch (error: any) {
     console.error('Backup exports error:', error);
     return c.json({ error: error.message || 'Backup failed', success: false }, 500);
+  }
+});
+
+// ─── POST /api/admin/storage-migration ─────────────────────────────────
+// One-time: copy Supabase Storage into R2, then point saved notes at the new image address
+// (docs/STORAGE_R2_MIGRATION.md). Run from .github/workflows/storage-r2-migration.yml.
+// Reports unless `apply` is true. The workflow's log is public, so the answer is counts only.
+// Env: BACKUP_CRON_SECRET, the same maintenance secret the nightly backup uses.
+
+app.post('/api/admin/storage-migration', async (c) => {
+  const secret = process.env.BACKUP_CRON_SECRET;
+  const authHeader = c.req.header('authorization')?.split(',')[0]?.trim();
+  if (!secret || authHeader !== `Bearer ${secret}`) return c.json({ error: 'Unauthorized' }, 401);
+
+  const body = (await c.req.json().catch(() => ({}))) as { step?: unknown; apply?: unknown };
+  const apply = body.apply === true;
+  if (!isR2Configured()) return c.json({ error: 'R2 storage is not configured' }, 503);
+
+  try {
+    if (body.step === 'copy') return c.json({ step: 'copy', apply, buckets: await copyStorageToR2({ apply }) });
+    if (body.step === 'rewrite') {
+      return c.json({ step: 'rewrite', apply, columns: await rewriteStoredAttachmentUrls({ apply }) });
+    }
+    return c.json({ error: "step must be 'copy' or 'rewrite'" }, 400);
+  } catch (error) {
+    console.error('[storage-migration] failed:', error);
+    return c.json({ error: 'Storage migration failed; see the server log' }, 500);
   }
 });
 

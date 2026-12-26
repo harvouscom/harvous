@@ -36,6 +36,8 @@
     // rather than needing removal.
     "run_worker_first": [
       "/api/*",
+      // Inline note images, from R2 (docs/STORAGE_R2_MIGRATION.md).
+      "/attachments/*",
       "/shared/note/*",
       "/shared/thread/*",
       // Discover: the public listing page (/discover/<slug>) and the signed-in
@@ -50,7 +52,11 @@
     ]
   },
 
-  "vars": { "API_ORIGIN": "https://harvous.fly.dev" },
+  "vars": {
+    "API_ORIGIN": "https://harvous.fly.dev",
+    // Serves any image R2 does not have yet. Delete with the Supabase project.
+    "LEGACY_ATTACHMENTS_ORIGIN": "https://mhriprqpyvhjgdssjlfl.supabase.co/storage/v1/object/public/note-attachments"
+  },
 
   // A *.workers.dev URL for every deploy. This is what stages 1-2 test against, with
   // app.harvous.com still served entirely by Netlify and completely unaffected.
@@ -83,7 +89,10 @@
     "staging": {
       "name": "harvous-app-staging",
       "observability": { "enabled": true },
-      "vars": { "API_ORIGIN": "https://harvous.fly.dev" },
+      "vars": {
+        "API_ORIGIN": "https://harvous.fly.dev",
+        "LEGACY_ATTACHMENTS_ORIGIN": "https://mhriprqpyvhjgdssjlfl.supabase.co/storage/v1/object/public/note-attachments"
+      },
       "workers_dev": true,
       // ATTACHED 2026-09-02 (stage 4, staging half). new.harvous.com now serves this Worker
       // instead of Netlify's branch deploy. Rollback is re-pointing the DNS record.
