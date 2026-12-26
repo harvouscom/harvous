@@ -82,7 +82,7 @@ Do not ship Fix A silently.
 
 **Fix B — implement the pen lease.** Subscribe to the per-note Supabase Realtime
 presence channel and mirror web's arbiter-free winner selection. Reference:
-`src/hooks/useNoteEditLease.ts` — channel name from `src/lib/supabase-client.ts`
+`src/hooks/useNoteEditLease.ts` — channel name from `src/lib/realtime-client.ts`
 (`noteChannelName` → `note-{id}`), `resolvePenHolder` at `:87` (earliest
 `claimedAt`, ties broken by lowest `userId`), and the grace constants
 `LEASE_BLUR_GRACE_MS = 5_000`, `LEASE_IDLE_RELEASE_MS = 45_000`,

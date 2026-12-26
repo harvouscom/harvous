@@ -2,8 +2,8 @@
 
 **Status: Phase A (Cloudflare front + Fly API) cut over — see CLOUDFLARE_MIGRATION.md for its
 cleanup, all done as of 2026-11-22: Netlify site deleted, Netlify files out of the repo, CSRF
-enforcing. Phase C (storage) is live on R2 since 2026-12-26. Phase B (live updates) has its server
-half built, with no client on it yet. Phase D not started.** Drafted 2026-08-27, prices and the Phase D options checked again 2026-12-26.
+enforcing. Phase C (storage) is live on R2 since 2026-12-26. Phase B (live updates) has the web
+app on Cloudflare; the native app is next. Phase D not started.** Drafted 2026-08-27, prices and the Phase D options checked again 2026-12-26.
 
 **Goal, set by Derek 2026-12-26: stop paying for Supabase.** All three remaining phases are needed
 for that, so Phase D is no longer optional.

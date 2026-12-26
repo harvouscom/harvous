@@ -1,6 +1,6 @@
 # Phase B: Supabase Realtime → Cloudflare Durable Objects
 
-**Status: step 1 and 2 built (2026-12-26); no client uses it yet.** Drafted 2026-08-27. Part of
+**Status: steps 1 to 3 built (2026-12-26): the web app is on it. The native app is still on Supabase.** Drafted 2026-08-27. Part of
 [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — the DOs live on the
 Worker that already serves app.harvous.com.
@@ -12,11 +12,11 @@ deliberately low-risk to move because the system already treats realtime as a
 best-effort side channel: `server/utils/realtime.ts` documents "Broadcast is a
 best-effort side channel; HTTP sync is authoritative", and every consumer
 degrades to polling/manual sync when realtime is unconfigured
-(`isSupabaseRealtimeConfigured()` guards).
+(`isRealtimeConfigured()` guards).
 
 ---
 
-## Current state (verified 2026-08-27)
+## The Supabase version this replaces (as of 2026-08-27)
 
 ### Channel families
 
@@ -52,6 +52,7 @@ directly.
 | The room (one Durable Object per topic) | `cloudflare/realtime-room.ts` |
 | `GET /realtime/connect?topic=…`, `POST /realtime/broadcast` | `serveRealtime` in `cloudflare/worker.ts` |
 | Who may open a topic | `server/utils/realtime-topic.ts`, asked through `GET /api/realtime/authorize` |
+| The browser's side of it | `src/lib/realtime-client.ts` |
 | Publishing from the API | `server/utils/realtime-publish.ts`, called from `server/utils/realtime.ts` |
 
 Topics keep their Supabase names, and the invalidation payload is unchanged.
@@ -85,21 +86,17 @@ Topics keep their Supabase names, and the invalidation payload is unchanged.
 2. **Dual-publish window:** `server/utils/realtime.ts` publishes to both
    Supabase and the Worker. It's fire-and-forget already; the dual write is two
    lines.
-3. Move web hooks one at a time behind a flag (mirror the existing
-   `isSupabaseRealtimeConfigured()` gating): `useRealtimeSync` first (lowest
-   stakes — worst case is falling back to polling, which is the designed
-   behavior), then `useSpacePresence`, then `useNoteEditLease`.
+3. Move the web hooks: `useRealtimeSync`, `useSpacePresence`, `useNoteEditLease`. All
+   at once, on one build setting, `VITE_REALTIME_ORIGIN`. Emptying it in
+   `cloudflare-deploy.yml` turns live updates off and shared lists back to polling.
 4. Native: rewrite `HarvousRealtimeSync.swift` from the Supabase protocol to a
    plain `URLSessionWebSocketTask` against `/realtime/connect` — simpler than
    what it replaces (no Supabase phoenix-channel framing, no 45s token timer;
    reconnect with a fresh Clerk token instead). Native tolerates realtime being
    absent (HTTP sync authoritative), so this can lag the web cutover safely.
-5. Delete: `src/lib/supabase-client.ts`'s realtime client, the 45s `setAuth`
-   timer, `supabase/realtime-authorization.sql`, the
-   `harvous_realtime_topic_allowed` function (SQL `DROP FUNCTION`), the
-   Clerk↔Supabase JWT integration in the Clerk dashboard, and the
-   `@supabase/supabase-js` import from the client bundle (bundle-size win —
-   measure with `npm run perf:check` and pocket the ratchet).
+5. Delete: the Supabase half of `server/utils/realtime.ts`, `supabase/realtime-authorization.sql`, the
+   `harvous_realtime_topic_allowed` function (SQL `DROP FUNCTION`), and the
+   Clerk↔Supabase JWT integration in the Clerk dashboard.
 
 ## Verification
 
