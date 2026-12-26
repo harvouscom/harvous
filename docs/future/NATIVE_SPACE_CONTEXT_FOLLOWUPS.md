@@ -87,7 +87,7 @@ presence channel and mirror web's arbiter-free winner selection. Reference:
 `claimedAt`, ties broken by lowest `userId`), and the grace constants
 `LEASE_BLUR_GRACE_MS = 5_000`, `LEASE_IDLE_RELEASE_MS = 45_000`,
 `LEASE_DISCONNECT_GRACE_MS = 2_500`. Authorization policy is already in
-`supabase/realtime-authorization.sql` and needs no change.
+`server/utils/realtime-topic.ts` and needs no change.
 
 **Then port the presentation rule.** Web shows a quiet `Shared with Romans Group`
 line in Home and escalates to the full pen banner only when someone else actually
@@ -228,7 +228,7 @@ a read does, mirroring `resolveNoteReadContext`.
 
 - `docs/SHARED_SPACES_DEV_NOTES.md` — canonical note + `SpaceNotes` model, and why
   copy-in was retired
-- `docs/SUPABASE_REALTIME_SETUP.md` — channel + auth setup for the lease
+- `docs/REALTIME_DURABLE_OBJECTS.md` — channel + auth setup for the lease
 - `spa/src/lib/note-audience.ts` + `spa/src/lib/__tests__/note-audience.test.ts` —
   the pure rules and their test matrix; the closest thing to a spec
 - `e2e/shared-spaces-collaboration.spec.ts` — `per-space co-edit does not leak

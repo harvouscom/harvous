@@ -16,7 +16,6 @@
     "db:sync": "tsx server/scripts/db-push-guarded.ts && npm run db:rls",
     "db:push": "tsx server/scripts/db-push-guarded.ts && npm run db:rls",
     "db:rls": "tsx scripts/run-enable-rls.ts",
-    "db:realtime-auth": "tsx scripts/run-realtime-authorization.ts",
     "db:check": "node scripts/db-sync.js",
     "predeploy": "npm run db:push",
     "deploy": "npm run build",

@@ -7,7 +7,7 @@ Web inline images in note bodies are stored in Supabase Storage and referenced a
 
 ## Environment variables
 
-Same server keys as Realtime ([SUPABASE_REALTIME_SETUP.md](./SUPABASE_REALTIME_SETUP.md)):
+Server keys:
 
 | Variable | Where | Purpose |
 |----------|--------|---------|
