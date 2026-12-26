@@ -1,7 +1,11 @@
 /**
- * Supabase Realtime Broadcast — cross-device cache invalidation.
+ * Live updates — cross-device cache invalidation.
  * Fire-and-forget; never fails the caller's HTTP response.
  *
+ * Published twice while clients move from Supabase Realtime to the Cloudflare Worker
+ * (docs/REALTIME_DURABLE_OBJECTS.md). A client listens to one or the other, never both.
+ *
+ * Supabase half:
  * Channels are private (`config.private: true`). Access is enforced by RLS on
  * `realtime.messages` (supabase/realtime-authorization.sql). The service role
  * key bypasses RLS for sends; clients must still join with a Clerk JWT whose
@@ -10,6 +14,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { RealtimeInvalidationPayload } from '@/lib/realtime-invalidation';
+import { publishToTopics } from './realtime-publish';
 
 export type { RealtimeInvalidationPayload, RealtimeInvalidationType } from '@/lib/realtime-invalidation';
 
@@ -51,6 +56,11 @@ export function syncChannelName(userId: string): string {
  * Broadcast an invalidation event to all clients subscribed to the user's sync channel.
  */
 export function broadcastInvalidation(userId: string, payload: RealtimeInvalidationPayload): void {
+  void publishToTopics([syncChannelName(userId)], payload);
+  broadcastThroughSupabase(userId, payload);
+}
+
+function broadcastThroughSupabase(userId: string, payload: RealtimeInvalidationPayload): void {
   const client = getAdminClient();
   if (!client) return;
 
@@ -81,11 +91,10 @@ export async function broadcastInvalidationToSpaceMembers(
   excludeUserId?: string,
 ): Promise<void> {
   const { getSpaceMemberUserIds } = await import('./shared-space-visit');
-  const memberIds = await getSpaceMemberUserIds(spaceId);
-  for (const userId of memberIds) {
-    if (excludeUserId && userId === excludeUserId) continue;
-    broadcastInvalidation(userId, payload);
-  }
+  const recipients = (await getSpaceMemberUserIds(spaceId)).filter((userId) => userId !== excludeUserId);
+  if (recipients.length === 0) return;
+  void publishToTopics(recipients.map(syncChannelName), payload);
+  for (const userId of recipients) broadcastThroughSupabase(userId, payload);
 }
 
 type SyncMutation = {
