@@ -10,6 +10,7 @@ import { navigatePersistentNavStep } from './keyboard-navigation-helpers';
 import { detectEntityTypeFromPath, extractIdFromPath, idToUrl } from './url-helpers';
 import { decodeNoteSlug } from './ids';
 import {
+  isPrototypeAdminPath,
   isPrototypeNotePath,
   isPrototypeShellPath,
   matchPrototypeNoteId,
@@ -530,7 +531,10 @@ function handleKeyboardShortcut(event: KeyboardEvent): void {
       if (active?.closest?.('.ProseMirror') && selection && !selection.isCollapsed) return;
       if (shouldPassThroughToBrowser(event, 'mod-k')) return;
       event.preventDefault();
-      window.dispatchEvent(new CustomEvent('prototypeShortcutOpenCommandPalette'));
+      // In the admin, ⌘K is Go to: pages, churches, tickets and families rather than notes.
+      window.dispatchEvent(
+        new CustomEvent(isPrototypeAdminPath(path) ? 'harvousAdminOpenGoTo' : 'prototypeShortcutOpenCommandPalette'),
+      );
       return;
     }
     if (shouldPassThroughToBrowser(event, 'mod-k')) return;

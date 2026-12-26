@@ -1314,6 +1314,47 @@ export const ChurchApplications = pgTable('ChurchApplications', {
     .where(sql`${table.status} = 'pending' AND ${table.hmcChurchId} IS NOT NULL`),
 ]);
 
+// ─── ChurchAdminNotes / ChurchInvoices (Harvous's own concierge records) ─────
+
+/**
+ * A Harvous admin's note about a church: "Called Pastor Lee about Christmas Eve". Written and
+ * read only from /admin/churches (requireHarvousAdmin); the church never sees these. A note also
+ * clears a church's soft to-dos (quiet, never posted, …) from "Needs you" for two weeks, so a
+ * check-in is how a concierge says "I've looked at this".
+ */
+export const ChurchAdminNotes = pgTable('ChurchAdminNotes', {
+  id: text('id').primaryKey(),
+  churchId: text('churchId').notNull(),
+  body: text('body').notNull(),
+  createdByUserId: text('createdByUserId').notNull(),
+  createdAt: ts('createdAt').notNull(),
+}, (table) => [
+  index('ChurchAdminNotes_churchIdIndex').on(table.churchId),
+]);
+
+/**
+ * An invoice sent to a church that pays by invoice rather than through Polar. A record only:
+ * nothing is sent or charged from here, and whether the church can post still follows
+ * Churches.billingPlan (marked paid by hand) or a pilot.
+ */
+export const ChurchInvoices = pgTable('ChurchInvoices', {
+  id: text('id').primaryKey(),
+  churchId: text('churchId').notNull(),
+  /** Whole cents, USD. */
+  amountCents: integer('amountCents').notNull(),
+  /** Invoice number or a word on what it is for. */
+  reference: text('reference'),
+  sentAt: ts('sentAt').notNull(),
+  paidAt: ts('paidAt'),
+  /** The last day this payment covers. */
+  coversUntil: ts('coversUntil'),
+  createdByUserId: text('createdByUserId').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  index('ChurchInvoices_churchIdIndex').on(table.churchId),
+]);
+
 // ─── ChurchSeries (the study a run of sermons belongs to) ────────────────────
 
 /**

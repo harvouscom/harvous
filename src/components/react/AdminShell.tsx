@@ -7,7 +7,8 @@ export default function AdminShell({
   subtitle,
   children,
 }: {
-  title: string;
+  /** Omit when the page draws its own heading (a church's page under Churches). */
+  title?: string;
   subtitle?: string;
   children: ReactNode;
 }) {
@@ -15,10 +16,12 @@ export default function AdminShell({
     <div className="admin-page">
       <div className="admin-page__content-wrap">
         <article className="admin-page__paper">
-          <header className="admin-page__header">
-            <h1 className="pds-title-xl admin-page__title">{title}</h1>
-            {subtitle ? <SettingsIntro>{subtitle}</SettingsIntro> : null}
-          </header>
+          {title ? (
+            <header className="admin-page__header">
+              <h1 className="pds-title-xl admin-page__title">{title}</h1>
+              {subtitle ? <SettingsIntro>{subtitle}</SettingsIntro> : null}
+            </header>
+          ) : null}
           {children}
         </article>
       </div>

@@ -219,6 +219,10 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
     'contactEmail', 'timezone', 'notes', 'startWith', 'startWhen', 'sundaySize', 'status', 'decidedByUserId', 'decidedAt', 'decisionNote',
     'churchId', 'createdAt', 'updatedAt',
   ],
+  ChurchAdminNotes: ['id', 'churchId', 'body', 'createdByUserId', 'createdAt'],
+  ChurchInvoices: [
+    'id', 'churchId', 'amountCents', 'reference', 'sentAt', 'paidAt', 'coversUntil', 'createdByUserId', 'createdAt', 'updatedAt',
+  ],
   ChurchSeries: [
     'id',
     'churchId',
