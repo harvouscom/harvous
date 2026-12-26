@@ -50,6 +50,7 @@ describe('database pool sizing', () => {
     expect(client).toContain('isTransactionPooler');
     expect(client).toContain('prepare: false');
     expect(client).toContain("parsed.port === '6543'");
+    expect(client).toContain("parsed.port === '6432'"); // PlanetScale's
     expect(client).toContain("parsed.searchParams.get('pgbouncer')");
   });
 

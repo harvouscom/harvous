@@ -59,7 +59,7 @@ function isOneShotScript(): boolean {
 }
 
 /**
- * Supabase's transaction pooler, which is port 6543 (session mode is 5432).
+ * A transaction pooler: port 6543 on Supabase (session mode is 5432), 6432 on PlanetScale.
  *
  * Worth knowing which you are on: session mode caps the whole project at 15 clients, while
  * transaction mode carries far more, and the two differ on prepared statements. See the
@@ -68,7 +68,7 @@ function isOneShotScript(): boolean {
 function isTransactionPooler(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.port === '6543' || parsed.searchParams.get('pgbouncer') === 'true';
+    return parsed.port === '6543' || parsed.port === '6432' || parsed.searchParams.get('pgbouncer') === 'true';
   } catch {
     return false;
   }
