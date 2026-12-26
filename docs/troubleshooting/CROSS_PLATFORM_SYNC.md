@@ -21,16 +21,14 @@ Native shows an orange footnote under Settings → My Data → Sync when connect
 1. Mac: **Harvous_macOS (Debug-Prod)** (or Release).
 2. iPhone: **Harvous_iOS (Debug-Prod)** (or Release). Plain Debug cannot run full "Refresh from server" against production.
 3. Web: `https://app.harvous.com/prototype` (same Clerk user).
-4. Create a note on Mac — upload within ~2s; web sidebar should update within ~1–3s on other devices when **Supabase Realtime** is configured (see [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md)). Without Realtime env vars, expect ~10s native pull or tab-focus refetch on web.
+4. Create a note on Mac — upload within ~2s; web sidebar should update within ~1–3s on other devices through live updates. If those are down, expect ~10s native pull or tab-focus refetch on web.
 5. Delete on web — Mac/iOS lists should update after Realtime pull (~0.5s debounce) or background sync / tab focus.
 
 ## Live updates
 
-The API announces every write twice: to Cloudflare, which the web app listens to
-([REALTIME_DURABLE_OBJECTS.md](../REALTIME_DURABLE_OBJECTS.md)), and to Supabase, which the native app
-still listens to. The rest of this section is the Supabase half.
-
-When `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (API) and `HARVOUS_SUPABASE_*` (native) are set, the API broadcasts `invalidate` on channel `sync-{userId}` after writes. Native runs `HarvousRealtimeSync` → `scheduleRealtimePull()` (~500ms). Requires Clerk’s native Supabase integration so the default session JWT has `role: authenticated`. Setup: [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md).
+After every write the API publishes `invalidate` to the person's `sync-{userId}` topic on the Cloudflare
+Worker, and web listens in `useRealtimeSync`. Native has no live updates yet and pulls on its own
+schedule. Design and checks: [REALTIME_DURABLE_OBJECTS.md](../REALTIME_DURABLE_OBJECTS.md).
 
 ## Structural behavior (native)
 
@@ -75,5 +73,5 @@ Pending native tombstones (not yet flushed to server) live in UserDefaults key `
 ## Related
 
 - [native/Harvous/CLERK_SETUP.md](../../native/Harvous/CLERK_SETUP.md) — schemes and sync
-- [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md) — Realtime env + Clerk JWT template
+- [REALTIME_DURABLE_OBJECTS.md](../REALTIME_DURABLE_OBJECTS.md) — how live updates work
 - [PROTOTYPE_AW_SNAP_ERROR_5.md](./PROTOTYPE_AW_SNAP_ERROR_5.md) — prototype tab crashes (separate from sync correctness)
