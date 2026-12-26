@@ -45,7 +45,7 @@ soon. Epic approved KWS Production on 13 November.
 
 **Privacy and COPPA**
 - The children's privacy policy is live at https://harvous.com/privacy/children/.
-- The policy matches the in-app notice, version `2026-12-26.1`.
+- The policy matches the in-app notice, version `2026-12-28.1`.
 - Three independent review passes stood in for counsel. Every confirmed gap was fixed
   ([`privacy/COPPA_REVIEW_2026-11.md`](privacy/COPPA_REVIEW_2026-11.md)).
 - The security program was adopted 12 Nov 2026

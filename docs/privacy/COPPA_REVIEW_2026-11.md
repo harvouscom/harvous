@@ -260,7 +260,7 @@ Each finding below was verified in the code before it was acted on.
   `HARVOUS_CHILD_SECURITY_PROGRAM_ADOPTED=true` (§312.8(b)).
 - **Policy link inside the notice.** The notice now links the policy itself, so the renewal screen has the
   link (§312.4(c)(1)(v)). My Bible has the policy footnote by its highlights and stickers (§312.4(d)).
-- **Notice wording** (version `2026-11-12.3`; `2026-12-26.1` later named PlanetScale):
+- **Notice wording** (version `2026-11-12.3`; `2026-12-28.1` later named PlanetScale):
   - the consent checkbox no longer says "disclosure";
   - the disclosure exceptions match the policy;
   - it names the country and language sent to KWS;
