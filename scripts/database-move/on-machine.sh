@@ -22,7 +22,8 @@ trap destroy EXIT
 
 options=(--name "$NAME" --region iad --restart no --detach --vm-size shared-cpu-2x --vm-memory 1024)
 if [ "$STEP" = driver ]; then
-  flyctl machine run node:22-slim sh -c 'cd /move && npm install --silent --no-save postgres@3.4.8 && node driver.mjs' "${options[@]}" \
+  flyctl machine run node:22-slim bash /move/driver.sh "${options[@]}" \
+    --file-local /move/driver.sh="$HERE/driver.sh" \
     --file-local /move/driver.mjs="$HERE/driver.mjs" \
     --file-local /move/url.ts="$HERE/../../server/db/url.ts" > /dev/null
 else
