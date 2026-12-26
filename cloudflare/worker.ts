@@ -17,6 +17,10 @@ interface Env {
   ASSETS: Fetcher;
   /** https://harvous.fly.dev — set in wrangler.jsonc, per-env. */
   API_ORIGIN: string;
+  /** Inline note images. Unbound until the R2 bucket exists (docs/STORAGE_R2_MIGRATION.md). */
+  ATTACHMENTS?: R2Bucket;
+  /** Where an image not in R2 yet is still served from. Removed when Supabase is. */
+  LEGACY_ATTACHMENTS_ORIGIN?: string;
 }
 
 /**
@@ -137,6 +141,65 @@ function legacyRedirect(url: URL): Response | null {
   return null;
 }
 
+const ATTACHMENTS_PREFIX = '/attachments/';
+
+/**
+ * Inline note images: /attachments/<userId>/<noteId>/<uuid>.jpg
+ *
+ * Public by design, as the Supabase bucket was — the address is in the note's HTML, and shared
+ * notes are read signed out. A key is a random UUID and is never written twice, so a hit can be
+ * cached forever; a miss must not be, because the object may be about to be copied in.
+ */
+async function serveAttachment(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+
+  const path = url.pathname.slice(ATTACHMENTS_PREFIX.length);
+  let key: string;
+  try {
+    key = decodeURIComponent(path);
+  } catch {
+    return attachmentNotFound();
+  }
+  if (!key || key.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return attachmentNotFound();
+  }
+
+  const object = await env.ATTACHMENTS?.get(key, { onlyIf: request.headers });
+  if (object) {
+    const headers = attachmentHeaders(object.httpMetadata?.contentType);
+    headers.set('ETag', object.httpEtag);
+    // No body means the browser's cached copy is still good.
+    if (!('body' in object)) return new Response(null, { status: 304, headers });
+    headers.set('Content-Length', String(object.size));
+    return new Response(request.method === 'HEAD' ? null : object.body, { headers });
+  }
+
+  if (env.LEGACY_ATTACHMENTS_ORIGIN) {
+    const legacy = await fetch(`${env.LEGACY_ATTACHMENTS_ORIGIN}/${path}`, { method: request.method });
+    if (legacy.ok) {
+      return new Response(legacy.body, { headers: attachmentHeaders(legacy.headers.get('content-type')) });
+    }
+  }
+  return attachmentNotFound();
+}
+
+/** Bytes someone uploaded, on the app's own origin: never let a browser run them as a page. */
+function attachmentHeaders(contentType: string | null | undefined): Headers {
+  return new Headers({
+    'Content-Type': contentType?.startsWith('image/') ? contentType : 'application/octet-stream',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Access-Control-Allow-Origin': '*',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'X-Content-Type-Options': 'nosniff',
+  });
+}
+
+function attachmentNotFound(): Response {
+  return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** How long the Worker waits on Fly before answering for it. See the /api/* branch below. */
 const API_UPSTREAM_TIMEOUT_MS = 20_000;
 const OG_UPSTREAM_TIMEOUT_MS = 45_000;
@@ -184,6 +247,8 @@ export default {
         );
       }
     }
+
+    if (url.pathname.startsWith(ATTACHMENTS_PREFIX)) return serveAttachment(request, env, url);
 
     // ── Crawlers on share URLs get server-rendered OG meta HTML from Fly so unfurls
     // carry og:title/og:description/og:image. Humans fall through to the SPA shell.

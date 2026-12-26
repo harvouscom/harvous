@@ -1,0 +1,46 @@
+# One-time move of Supabase Storage into Cloudflare R2 (docs/STORAGE_R2_MIGRATION.md).
+# Run by hand. Delete this file, and the endpoint it calls, once Supabase is closed.
+name: Storage migration to R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: copy the files, or rewrite image addresses saved in notes
+        type: choice
+        options: [copy, rewrite]
+        required: true
+      apply:
+        description: Make the change. Leave off to only report what it would do.
+        type: boolean
+        default: false
+
+concurrency:
+  group: storage-r2-migration
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Run the step
+        env:
+          # Fly directly: a copy outlasts the Worker's 20s proxy limit (see backup-user-exports.yml).
+          API: https://harvous.fly.dev/api/admin/storage-migration
+          BACKUP_CRON_SECRET: ${{ secrets.BACKUP_CRON_SECRET }}
+          BODY: '{"step":"${{ inputs.step }}","apply":${{ inputs.apply }}}'
+        run: |
+          set -euo pipefail
+          for pass in $(seq 1 40); do
+            code=$(curl -sS -o response.json -w '%{http_code}' -X POST "$API" \
+              -H "Authorization: Bearer $BACKUP_CRON_SECRET" -H 'Content-Type: application/json' -d "$BODY")
+            cat response.json; echo
+            [ "$code" = 200 ] || { echo "HTTP $code"; exit 1; }
+            [ "${{ inputs.step }}" = copy ] && [ "${{ inputs.apply }}" = true ] || exit 0
+            if [ "$(jq '[.buckets[].remaining] | add' response.json)" = 0 ]; then exit 0; fi
+            # Nothing moved this pass, so another would only repeat the same failures.
+            if [ "$(jq '[.buckets[].copied] | add' response.json)" = 0 ]; then
+              echo "Files are left but none could be copied; see the Fly log."; exit 1
+            fi
+          done
+          echo "Still unfinished after 40 passes; run it again."; exit 1

@@ -8,8 +8,13 @@
  * - Server only sees ciphertext (opaque blob)
  * - No recovery if PIN forgotten
  *
+ * Decrypting also updates the address of any inline image saved before the storage move, since
+ * the server's rewrite cannot see inside ciphertext (note-attachment-url.ts).
+ *
  * Blob format: base64(salt[16] || iv[12] || ciphertext[variable])
  */
+
+import { rewriteLegacyNoteAttachmentUrls } from './note-attachment-url';
 
 // PBKDF2 iterations per OWASP 2025 recommendation
 const PBKDF2_ITERATIONS = 310000;
@@ -173,7 +178,7 @@ export async function decryptWithKey(encryptedBlob: string, key: CryptoKey): Pro
       key,
       ciphertext as BufferSource
     );
-    return new TextDecoder().decode(plaintextBuffer);
+    return rewriteLegacyNoteAttachmentUrls(new TextDecoder().decode(plaintextBuffer));
   } catch {
     throw new Error('Decryption failed');
   }
@@ -224,7 +229,7 @@ export async function decryptContent(encryptedBlob: string, pin: string): Promis
     );
 
     const decoder = new TextDecoder();
-    return decoder.decode(plaintextBuffer);
+    return rewriteLegacyNoteAttachmentUrls(decoder.decode(plaintextBuffer));
   } catch {
     // AES-GCM authentication failed - wrong PIN or tampered data
     throw new Error('Decryption failed: incorrect PIN or corrupted data');
