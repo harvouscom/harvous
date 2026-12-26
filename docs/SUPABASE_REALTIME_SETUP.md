@@ -1,5 +1,8 @@
 # Supabase Realtime setup (cross-device sync + co-editing)
 
+> **Only the native app still uses this.** The web app moved to Cloudflare on 2026-12-26, see
+> [REALTIME_DURABLE_OBJECTS.md](REALTIME_DURABLE_OBJECTS.md). What this page says about the browser is history.
+
 Harvous uses **Supabase Realtime Broadcast** to nudge web and native clients to refetch after writes, and **Presence** for shared-space presence and the co-editing pen lease. HTTP sync (`/api/sync/*`) remains the source of truth for persistence.
 
 ## Environment variables
@@ -8,8 +11,6 @@ Harvous uses **Supabase Realtime Broadcast** to nudge web and native clients to 
 |----------|--------|---------|
 | `SUPABASE_URL` | Netlify + local API (`.env`) | Project URL (`https://xxx.supabase.co`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Broadcast after mutations (never expose to clients) |
-| `VITE_SUPABASE_URL` | `.env` (Vite loads from repo root) | Browser Realtime subscribe |
-| `VITE_SUPABASE_ANON_KEY` | `.env` | Browser Realtime subscribe |
 | `HARVOUS_SUPABASE_URL` | Native xcconfig → Info.plist | Same URL for Mac/iOS |
 | `HARVOUS_SUPABASE_ANON_KEY` | Native xcconfig | Anon key only |
 

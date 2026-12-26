@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
-import { isSupabaseRealtimeConfigured } from '@/lib/supabase-client';
+import { isRealtimeConfigured } from '@/lib/realtime-client';
 import { getSharedSpaceUnseenSince } from '../useSharedSpaceVisit';
 import { useAuthReady } from '../useAuthReady';
 import { api, APIError } from '../../lib/api';
@@ -268,7 +268,7 @@ export function useSpaceNotes(
   const id = trimmed.startsWith('space_') ? trimmed : trimmed ? `space_${trimmed}` : '';
   const unseenSince = options?.unseenSince ?? (id ? getSharedSpaceUnseenSince(id) : null);
   const usePollFallback =
-    Boolean(options?.pollWhileActive) && !isSupabaseRealtimeConfigured();
+    Boolean(options?.pollWhileActive) && !isRealtimeConfigured();
   const cachedFirstPage = id ? getCachedSpaceNotesFirstPage(id) : undefined;
   // Hydrate instantly from the cached first page; `initialDataUpdatedAt: 0` marks it
   // stale so React Query revalidates in the background on mount (instant + fresh).

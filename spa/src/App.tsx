@@ -50,7 +50,6 @@ import {
   showPrototypeFeedbackToast,
   type PrototypeFeedbackToastVariant,
 } from '@/utils/prototype-feedback-toast';
-import { setSupabaseRealtimeAccessTokenGetter } from '@/lib/supabase-client';
 import { stripToastPunctuation } from '@/utils/toast-copy';
 
 const PWA_INSTALL_INSTRUCTIONS_EVENT = 'showPwaInstallInstructions';
@@ -329,24 +328,6 @@ function QueryCachePersistenceBridge() {
     reconcilePersistedQueryCacheUser(queryClient, userId ?? null);
   }, [isLoaded, isSignedIn, userId, queryClient]);
 
-  return null;
-}
-
-/**
- * Keep Supabase Realtime authorized with a fresh Clerk session JWT.
- * Private channels fail "after a while" when the short-lived token expires
- * and setAuth is never refreshed.
- */
-function SupabaseRealtimeAuthBridge() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn) {
-      setSupabaseRealtimeAccessTokenGetter(null);
-      return;
-    }
-    setSupabaseRealtimeAccessTokenGetter(() => getToken());
-    return () => setSupabaseRealtimeAccessTokenGetter(null);
-  }, [isLoaded, isSignedIn, getToken]);
   return null;
 }
 
@@ -999,7 +980,6 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <AuthSignedOutCacheCleanup />
         <QueryCachePersistenceBridge />
-        <SupabaseRealtimeAuthBridge />
         <PublicRouteClassBridge />
         <PendingAuthRedirectBridge />
         <PendingDiscoverToastBridge />

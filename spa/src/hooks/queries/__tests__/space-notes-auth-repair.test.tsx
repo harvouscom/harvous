@@ -62,7 +62,7 @@ vi.mock('../../useAuthReady', async () => {
   };
 });
 vi.mock('../../useSharedSpaceVisit', () => ({ getSharedSpaceUnseenSince: () => null }));
-vi.mock('@/lib/supabase-client', () => ({ isSupabaseRealtimeConfigured: () => true }));
+vi.mock('@/lib/realtime-client', () => ({ isRealtimeConfigured: () => true }));
 vi.mock('../useProfile', () => ({ hasClerkSessionCookieHint: () => true }));
 vi.mock('../../../lib/api', () => ({
   api: { get: vi.fn() },

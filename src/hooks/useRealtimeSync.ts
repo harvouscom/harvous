@@ -1,16 +1,11 @@
 /**
- * Supabase Realtime Broadcast listener — debounced React Query + IndexedDB refresh.
+ * Live-updates listener — debounced React Query + IndexedDB refresh.
  */
 
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import {
-  getSupabaseBrowserClient,
-  isSupabaseRealtimeConfigured,
-  REALTIME_PRIVATE_CHANNEL_CONFIG,
-  syncChannelName,
-} from '@/lib/supabase-client';
+import { isRealtimeConfigured, openRealtimeTopic, syncChannelName } from '@/lib/realtime-client';
 import { isRealtimeInvalidationPayload, type RealtimeInvalidationPayload } from '@/lib/realtime-invalidation';
 import {
   createKeyedDebouncer,
@@ -242,68 +237,30 @@ export function useRealtimeSync(userId: string | undefined, options?: UseRealtim
   const activeSpaceIdRef = useRef(options?.activeSpaceId);
   activeSpaceIdRef.current = options?.activeSpaceId;
 
-  const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseBrowserClient>>['channel']> | null>(null);
+  // Clerk recreates getToken often; the socket must not be torn down for that.
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
 
   useEffect(() => {
-    if (!userId || !isSignedIn || !isSupabaseRealtimeConfigured()) return;
+    if (!userId || !isSignedIn || !isRealtimeConfigured()) return;
 
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
     const debouncer = debouncerRef.current;
-
-    const setup = async () => {
-      try {
-        // Native Clerk↔Supabase integration: default session JWT includes role=authenticated
-        const token = await getToken();
-        if (token && !cancelled) {
-          await supabase.realtime.setAuth(token);
-        }
-      } catch (err) {
-        console.warn('[useRealtimeSync] Clerk session JWT unavailable; Realtime may not connect:', err);
-      }
-
-      if (cancelled) return;
-
-      const channel = supabase.channel(syncChannelName(userId), REALTIME_PRIVATE_CHANNEL_CONFIG);
-      channelRef.current = channel;
-
-      channel.on('broadcast', { event: 'invalidate' }, ({ payload }) => {
-        if (!isRealtimeInvalidationPayload(payload)) return;
-
-        debouncer.schedule(
-          invalidationDebounceKey(payload),
-          invalidationDebounceMs(payload),
-          () => {
-            void applyInvalidation(
-              queryClient,
-              payload,
-              userId,
-              homeSpaceId,
-              activeSpaceIdRef.current,
-            );
-          },
-        );
-      });
-
-      channel.subscribe((status) => {
-        if (status === 'CHANNEL_ERROR') {
-          console.warn('[useRealtimeSync] channel error for', syncChannelName(userId));
-        }
+    const apply = (payload: RealtimeInvalidationPayload) => {
+      debouncer.schedule(invalidationDebounceKey(payload), invalidationDebounceMs(payload), () => {
+        void applyInvalidation(queryClient, payload, userId, homeSpaceId, activeSpaceIdRef.current);
       });
     };
 
-    void setup();
+    const topic = openRealtimeTopic(syncChannelName(userId), () => getTokenRef.current(), {
+      onInvalidate: (payload) => {
+        if (isRealtimeInvalidationPayload(payload)) apply(payload);
+      },
+      onReconnect: () => apply({ type: 'sync:batch' }),
+    });
 
     return () => {
-      cancelled = true;
       debouncer.clearAll();
-      const ch = channelRef.current;
-      channelRef.current = null;
-      if (ch) {
-        void supabase.removeChannel(ch);
-      }
+      topic.close();
     };
-  }, [userId, isSignedIn, getToken, queryClient, homeSpaceId]);
+  }, [userId, isSignedIn, queryClient, homeSpaceId]);
 }

@@ -24,9 +24,13 @@ Native shows an orange footnote under Settings → My Data → Sync when connect
 4. Create a note on Mac — upload within ~2s; web sidebar should update within ~1–3s on other devices when **Supabase Realtime** is configured (see [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md)). Without Realtime env vars, expect ~10s native pull or tab-focus refetch on web.
 5. Delete on web — Mac/iOS lists should update after Realtime pull (~0.5s debounce) or background sync / tab focus.
 
-## Supabase Realtime (Phase 1)
+## Live updates
 
-When `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (API) and `VITE_SUPABASE_*` / `HARVOUS_SUPABASE_*` (clients) are set, the API broadcasts `invalidate` on channel `sync-{userId}` after writes. Web runs `useRealtimeSync` (React Query + optional IndexedDB `syncNow`); native runs `HarvousRealtimeSync` → `scheduleRealtimePull()` (~500ms). Requires Clerk’s native Supabase integration so the default session JWT has `role: authenticated`. Setup: [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md).
+The API announces every write twice: to Cloudflare, which the web app listens to
+([REALTIME_DURABLE_OBJECTS.md](../REALTIME_DURABLE_OBJECTS.md)), and to Supabase, which the native app
+still listens to. The rest of this section is the Supabase half.
+
+When `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (API) and `HARVOUS_SUPABASE_*` (native) are set, the API broadcasts `invalidate` on channel `sync-{userId}` after writes. Native runs `HarvousRealtimeSync` → `scheduleRealtimePull()` (~500ms). Requires Clerk’s native Supabase integration so the default session JWT has `role: authenticated`. Setup: [SUPABASE_REALTIME_SETUP.md](../SUPABASE_REALTIME_SETUP.md).
 
 ## Structural behavior (native)
 
