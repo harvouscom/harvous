@@ -256,6 +256,7 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^25.0.1",
     "lighthouse": "^11.7.1",
+    "postal-mime": "^4.3.0",
     "tsx": "^4.21.0",
     "vitest": "^4.0.18",
     "wrangler": "^4.127.1"
