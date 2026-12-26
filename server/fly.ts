@@ -11,13 +11,14 @@
  */
 
 import { classifyDbTarget } from '@/utils/supabase-project-ref';
+import { databaseUrl } from './db/url';
 
 const port = Number(process.env.API_PORT ?? 8080);
 
 async function main() {
   const childStaging = process.env.HARVOUS_CHILD_ENVIRONMENT === 'staging';
   if (childStaging) {
-    const database = classifyDbTarget(process.env.SUPABASE_DATABASE_URL ?? process.env.SUPABASE_DIRECT_URL);
+    const database = classifyDbTarget(databaseUrl());
     if (process.env.FLY_APP_NAME === 'harvous' || database.kind !== 'other' ||
         !process.env.CLERK_SECRET_KEY?.startsWith('sk_test_')) {
       throw new Error('Child staging requires a separate Fly app, a non-production database, and Clerk test credentials.');

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Practice the database move from Supabase to PlanetScale (docs/POSTGRES_EXIT.md).
+# Move the database from Supabase to PlanetScale (docs/POSTGRES_EXIT.md).
 #
 # Runs on a temporary Fly machine started by .github/workflows/database-move.yml, because Fly
 # already holds both connection strings and nothing else needs to see them.
@@ -8,15 +8,19 @@
 #   check     connect to both databases and describe them; changes nothing
 #   practice  copy every table's structure, and the rows of the Bible tables only
 #   catch-up  add what the live Supabase database is missing; see catch_up below
+#   move      pause saving, copy everything, compare every row; the workflow then switches the API
+#   resume    let the old database save again, if the API could not start on the new one
 #
-# No step here copies anyone's notes or accounts, and only catch-up writes to Supabase.
+# move is the only step that copies anyone's notes or accounts. It leaves Supabase read-only when it
+# succeeds, so nothing can be saved to the copy that is being left behind, and undoes that when it
+# fails.
 #
 # Only lines starting with REPORT reach the workflow's log, which is public. Keep them to table
 # names, counts and timings.
 
 set -Eeuo pipefail
 
-STEP="${1:?usage: move.sh check|practice|catch-up}"
+STEP="${1:?usage: move.sh check|practice|catch-up|move|resume}"
 
 # Scripture and reference data. None of these has a column that names a person.
 BIBLE_TABLES=(
@@ -29,10 +33,13 @@ STAGE='starting'
 
 report() { echo "REPORT $*"; }
 stage() { STAGE="$1"; report "- $1"; }
+PAUSED=''
 finish() {
-  local code=$?
+  local code=$? stopped_at="$STAGE"
+  # A failed move must not leave the app unable to save.
+  if [ "$code" != 0 ] && [ -n "$PAUSED" ]; then resume || report 'the old database is STILL PAUSED: run the resume step'; fi
   rm -rf "$WORK"
-  if [ "$code" = 0 ]; then report "result: ok"; else report "result: FAILED while: $STAGE"; fi
+  if [ "$code" = 0 ]; then report "result: ok"; else report "result: FAILED while: $stopped_at"; fi
 }
 trap finish EXIT
 
@@ -59,6 +66,10 @@ to_new() { PGSSLMODE="${NEW_SSLMODE:-verify-full}" PGSSLROOTCERT="${NEW_SSLROOTC
 
 ask_old() { from_old psql "$OLD" -XAtq -v ON_ERROR_STOP=1 "$@"; }
 ask_new() { to_new psql "$NEW" -XAtq -v ON_ERROR_STOP=1 "$@"; }
+
+# Once the API is on the new database, that is where people's study is. Nothing here may touch it.
+STAGE='checking that Harvous still uses the old database'
+[ "${HARVOUS_DATABASE:-supabase}" != planetscale ]
 
 # ── queries ───────────────────────────────────────────────────────────────────
 
@@ -127,25 +138,65 @@ assert_nothing_personal() {
   done <<< "$tables"
 }
 
-practice() {
-  local table existing before after tables=()
-
-  stage 'checking that the new database holds nothing but Bible text'
-  assert_nothing_personal
-
-  stage 'clearing the last practice run'
+clear_new() {
+  local table existing
+  stage 'clearing the last copy from the new database'
   existing="$(ask_new -c "$ALL_TABLES")"
   while read -r table; do
     if [ -n "$table" ]; then ask_new -c "SET client_min_messages = warning; DROP TABLE public.\"$table\" CASCADE"; fi
   done <<< "$existing"
+}
+
+# Supabase's live updates used this function; Cloudflare replaced it. The new database already has a
+# public schema.
+list_what_to_restore() {
+  pg_restore -l "$1" \
+    | grep -vE ' FUNCTION public harvous_realtime_topic_allowed|SCHEMA - public|COMMENT - SCHEMA public' > "$WORK/list"
+}
+
+compare_structure() {
+  stage 'comparing the structure'
+  ask_old -c "$STRUCTURE" | LC_ALL=C sort > "$WORK/structure.old"
+  ask_new -c "$STRUCTURE" | LC_ALL=C sort > "$WORK/structure.new"
+  if ! diff "$WORK/structure.old" "$WORK/structure.new" > "$WORK/structure.diff"; then
+    while read -r line; do report "  $line"; done < <(grep '^[<>]' "$WORK/structure.diff" | head -40)
+    return 1
+  fi
+  report "$(grep -c '^column' "$WORK/structure.new") columns, $(grep -c '^index' "$WORK/structure.new") indexes and $(grep -c '^constraint' "$WORK/structure.new") constraints match"
+}
+
+# Leaves the row count in ROWS.
+compare_rows() {
+  local before after
+  before="$(ask_old -c "$(fingerprint "$1")")"
+  after="$(ask_new -c "$(fingerprint "$1")")"
+  if [ "$before" != "$after" ]; then
+    report "  $1 differs"
+    return 1
+  fi
+  ROWS="${after%% *}"
+}
+
+search_the_bible() {
+  stage 'searching the Bible on the new database'
+  ask_new -c "EXPLAIN ANALYZE SELECT id FROM public.\"BibleVerses\"
+              WHERE to_tsvector('english', text) @@ plainto_tsquery('english', 'shepherd') LIMIT 50" > "$WORK/search"
+  grep -q 'idx_bibleverses_fts' "$WORK/search"
+  report "  uses the search index, $(grep 'Execution Time' "$WORK/search")"
+}
+
+practice() {
+  local table tables=()
+
+  stage 'checking that the new database holds nothing but Bible text'
+  assert_nothing_personal
+
+  clear_new
 
   stage 'copying the structure of every table'
   SECONDS=0
   from_old pg_dump -d "$OLD" -Fc --schema-only --schema=public --no-owner --no-privileges -f "$WORK/structure"
-  # Supabase's live updates used this function; Cloudflare replaced it. The new database already
-  # has a public schema.
-  pg_restore -l "$WORK/structure" \
-    | grep -vE ' FUNCTION public harvous_realtime_topic_allowed|SCHEMA - public|COMMENT - SCHEMA public' > "$WORK/list"
+  list_what_to_restore "$WORK/structure"
   to_new pg_restore -d "$NEW" --exit-on-error --no-owner --no-privileges -L "$WORK/list" --section=pre-data "$WORK/structure"
 
   stage 'copying Bible text'
@@ -158,31 +209,15 @@ practice() {
   ask_new -c 'ANALYZE'
   report "copied in ${SECONDS}s"
 
-  stage 'comparing the structure'
-  ask_old -c "$STRUCTURE" | LC_ALL=C sort > "$WORK/structure.old"
-  ask_new -c "$STRUCTURE" | LC_ALL=C sort > "$WORK/structure.new"
-  if ! diff "$WORK/structure.old" "$WORK/structure.new" > "$WORK/structure.diff"; then
-    while read -r line; do report "  $line"; done < <(grep '^[<>]' "$WORK/structure.diff" | head -40)
-    return 1
-  fi
-  report "$(grep -c '^column' "$WORK/structure.new") columns, $(grep -c '^index' "$WORK/structure.new") indexes and $(grep -c '^constraint' "$WORK/structure.new") constraints match"
+  compare_structure
 
   stage 'comparing every row of Bible text'
   for table in "${BIBLE_TABLES[@]}"; do
-    before="$(ask_old -c "$(fingerprint "$table")")"
-    after="$(ask_new -c "$(fingerprint "$table")")"
-    if [ "$before" != "$after" ]; then
-      report "  $table differs: ${before%% *} rows before, ${after%% *} after"
-      return 1
-    fi
-    report "  $table: ${after%% *} rows match"
+    compare_rows "$table"
+    report "  $table: $ROWS rows match"
   done
 
-  stage 'searching the Bible on the new database'
-  ask_new -c "EXPLAIN ANALYZE SELECT id FROM public.\"BibleVerses\"
-              WHERE to_tsvector('english', text) @@ plainto_tsquery('english', 'shepherd') LIMIT 50" > "$WORK/search"
-  grep -q 'idx_bibleverses_fts' "$WORK/search"
-  report "  uses the search index, $(grep 'Execution Time' "$WORK/search")"
+  search_the_bible
 
   stage 'checking that nothing personal was copied'
   assert_nothing_personal
@@ -230,6 +265,69 @@ SQL
   report '2 tables and 2 columns are in place'
 }
 
+# Closes the app's own connections, because a session keeps the setting it started with. The API and
+# the pooler reconnect by themselves.
+reconnect_old() {
+  ask_old -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
+              WHERE datname = current_database() AND usename = current_user
+                AND backend_type = 'client backend' AND pid <> pg_backend_pid()" > /dev/null
+}
+
+saving_is() { [ "$(ask_old -c 'SHOW transaction_read_only')" = "$1" ]; }
+
+# People can still open and read everything while this is on; saves fail and the app retries them.
+pause() {
+  stage 'pausing saving on the old database'
+  PAUSED=yes
+  ask_old -c "DO \$\$ BEGIN EXECUTE format('ALTER DATABASE %I SET default_transaction_read_only = on', current_database()); END \$\$"
+  reconnect_old
+  saving_is on
+}
+
+resume() {
+  stage 'letting the old database save again'
+  # This session starts out read-only too, so it has to lift that for itself first.
+  ask_old -c 'SET default_transaction_read_only = off' \
+    -c "DO \$\$ BEGIN EXECUTE format('ALTER DATABASE %I RESET default_transaction_read_only', current_database()); END \$\$" || return 1
+  reconnect_old || return 1
+  saving_is off || return 1
+  PAUSED=''
+  report 'saving works on the old database'
+}
+
+move() {
+  local table tables count=0 rows=0
+
+  clear_new
+
+  SECONDS=0
+  pause
+
+  stage 'copying everything'
+  from_old pg_dump -d "$OLD" -Fc --schema=public --no-owner --no-privileges -f "$WORK/everything"
+  list_what_to_restore "$WORK/everything"
+  to_new pg_restore -d "$NEW" --exit-on-error --no-owner --no-privileges -L "$WORK/list" "$WORK/everything"
+  ask_new -c 'ANALYZE'
+  report "copied in ${SECONDS}s"
+
+  compare_structure
+
+  stage 'comparing every row of every table'
+  tables="$(ask_old -c "$ALL_TABLES")"
+  while read -r table; do
+    compare_rows "$table"
+    count=$((count + 1)) rows=$((rows + ROWS))
+  done <<< "$tables"
+  # The total only: this log is public.
+  report "all $rows rows in $count tables match"
+
+  search_the_bible
+  describe
+  stage 'checking that saving is still paused'
+  saving_is on
+  report "ready to switch, saving paused for ${SECONDS}s so far"
+}
+
 if [ ! -e /etc/ssl/certs/ca-certificates.crt ]; then
   STAGE='installing certificates'
   apt-get update -qq > /dev/null && apt-get install -y -qq --no-install-recommends ca-certificates > /dev/null
@@ -244,5 +342,7 @@ case "$STEP" in
     ;;
   practice) practice ;;
   catch-up) catch_up ;;
+  move) move ;;
+  resume) resume ;;
   *) STAGE="unknown step $STEP"; exit 1 ;;
 esac

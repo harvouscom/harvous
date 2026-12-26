@@ -19,6 +19,7 @@ import {
   writeNeedsConfirmation,
   type DbTargetVerdict,
 } from '@/utils/supabase-project-ref';
+import { databaseUrl } from '../db/url';
 
 /** The flag that says "yes, I mean the live database". */
 export const PRODUCTION_ACK_FLAG = '--production';
@@ -28,7 +29,7 @@ export const PRODUCTION_ACK_FLAG = '--production';
  * script will actually open rather than one it might have opened.
  */
 export function effectiveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env.SUPABASE_DATABASE_URL ?? env.SUPABASE_DIRECT_URL;
+  return databaseUrl(env);
 }
 
 export interface DbTargetDecision {
