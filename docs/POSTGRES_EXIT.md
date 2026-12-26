@@ -1,7 +1,7 @@
 # Phase D: Supabase Postgres → PlanetScale Postgres (recommended)
 
-**Status: PLANNED — decision doc + playbook.** Drafted 2026-08-27, host options redone 2026-12-26;
-the host is Derek's pick and is not made yet. Part of
+**Status: PLANNED — decision doc + playbook.** Drafted 2026-08-27, host options redone 2026-12-26.
+Derek picked PlanetScale that day: one server, the $5 size, billed through Cloudflare. Part of
 [INFRA_ENDGAME.md](INFRA_ENDGAME.md). Prerequisites: [Phase B](REALTIME_DURABLE_OBJECTS.md)
 and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase is *only* Postgres
 by the time this runs — no SDK imports, no Realtime RLS, no storage buckets.

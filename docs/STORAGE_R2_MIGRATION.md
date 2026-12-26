@@ -1,7 +1,8 @@
 # Phase C: Supabase Storage → Cloudflare R2
 
 **Status: in the code, switched off (2026-12-26).** With no `R2_*` settings everything still uses
-Supabase. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
+Supabase. Runbook steps 1 (buckets; the token is not made yet) and 2 are done, and step 3 is in
+`wrangler.jsonc`. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — public attachment
 URLs move behind `app.harvous.com`, which requires the Worker.
 
