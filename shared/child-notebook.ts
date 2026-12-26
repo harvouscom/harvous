@@ -43,7 +43,7 @@ export function servedChildTranslations(list: readonly string[]): ChildBibleTran
   return served.length ? served : ['ERV'];
 }
 
-export const CHILD_NOTICE_VERSION = '2026-11-12.3';
+export const CHILD_NOTICE_VERSION = '2026-12-26.1';
 
 /**
  * How many child notebooks one parent can hold. Separate from Family's six people

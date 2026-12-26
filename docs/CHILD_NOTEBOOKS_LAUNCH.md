@@ -45,7 +45,7 @@ soon. Epic approved KWS Production on 13 November.
 
 **Privacy and COPPA**
 - The children's privacy policy is live at https://harvous.com/privacy/children/.
-- The policy matches the in-app notice, version `2026-11-12.3`.
+- The policy matches the in-app notice, version `2026-12-26.1`.
 - Three independent review passes stood in for counsel. Every confirmed gap was fixed
   ([`privacy/COPPA_REVIEW_2026-11.md`](privacy/COPPA_REVIEW_2026-11.md)).
 - The security program was adopted 12 Nov 2026
@@ -54,7 +54,7 @@ soon. Epic approved KWS Production on 13 November.
 - Private records live in iCloud Drive › Harvous Compliance: staff access log, incident log and
   provider agreements. They never go in the repo.
 - Provider DPAs:
-  - Supabase, Cloudflare, Clerk and KWS: incorporated in their terms.
+  - PlanetScale, Supabase, Cloudflare, Clerk and KWS: incorporated in their terms.
   - PostHog: signed.
   - Fly.io: signed by both sides (Derek confirmed 20 Nov 2026), copy in the records folder.
 - Cloudflare Web Analytics is in manual-snippet mode, so nothing is injected on the child or app

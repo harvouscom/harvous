@@ -27,8 +27,8 @@ export interface LegalDocumentVersion {
 
 export const LEGAL: Record<LegalDocument, LegalDocumentVersion> = {
   privacy: {
-    version: '2026-10-08',
-    label: 'October 8, 2026',
+    version: '2026-12-26',
+    label: 'December 26, 2026',
     url: 'https://harvous.com/privacy/',
     name: 'Privacy Policy',
   },
