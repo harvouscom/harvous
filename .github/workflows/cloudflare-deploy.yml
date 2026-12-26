@@ -212,8 +212,25 @@ jobs:
             exit 1
           fi
 
+      # The Worker accepts live updates only from the API. Both sides derive the same value from
+      # the maintenance secret they already share (server/utils/realtime-publish.ts), one-way, so
+      # the Worker never holds the original. After rotating BACKUP_CRON_SECRET, run this workflow.
+      - name: Derive the live-updates secret
+        env:
+          BACKUP_CRON_SECRET: ${{ secrets.BACKUP_CRON_SECRET }}
+        run: |
+          node -e '
+            const secret = (process.env.BACKUP_CRON_SECRET || "").trim();
+            if (!secret) { console.error("::error::BACKUP_CRON_SECRET is not set"); process.exit(1); }
+            const value = require("crypto").createHmac("sha256", secret).update("harvous-realtime").digest("hex");
+            console.log("::add-mask::" + value);
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "REALTIME_SECRET=" + value + "\n");
+          '
+
       - uses: cloudflare/wrangler-action@v3
         with:
+          environment: ${{ github.ref_name != 'main' && 'staging' || '' }}
+          secrets: REALTIME_SECRET
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # ONLY main reaches the production Worker; everything else — the staging branch and

@@ -13,6 +13,11 @@
  * tell the difference.
  */
 
+import { REALTIME_PROTOCOL, ROOM_PRESENCE_HEADER, ROOM_USER_HEADER } from './realtime-room';
+
+/** Durable Object classes have to be exported by the Worker's entry module. */
+export { RealtimeRoom } from './realtime-room';
+
 interface Env {
   ASSETS: Fetcher;
   /** https://harvous.fly.dev — set in wrangler.jsonc, per-env. */
@@ -21,6 +26,10 @@ interface Env {
   ATTACHMENTS?: R2Bucket;
   /** Where an image not in R2 yet is still served from. Removed when Supabase is. */
   LEGACY_ATTACHMENTS_ORIGIN?: string;
+  /** Live updates, one room per topic (docs/REALTIME_DURABLE_OBJECTS.md). */
+  REALTIME: DurableObjectNamespace;
+  /** Shared with the API. Set by cloudflare-deploy.yml; without it nothing can be published. */
+  REALTIME_SECRET?: string;
 }
 
 /**
@@ -200,6 +209,99 @@ function attachmentNotFound(): Response {
   return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 }
 
+const REALTIME_PREFIX = '/realtime/';
+const REALTIME_AUTHORIZE_TIMEOUT_MS = 10_000;
+/** A space's members, at most, in one publish. The API splits longer lists. */
+const REALTIME_MAX_TOPICS = 500;
+
+async function serveRealtime(request: Request, env: Env, url: URL): Promise<Response> {
+  if (url.pathname === '/realtime/connect') return connectRealtime(request, env, url);
+  if (url.pathname === '/realtime/broadcast') return broadcastRealtime(request, env);
+  return new Response('Not found', { status: 404 });
+}
+
+/**
+ * Open a socket on one topic.
+ *
+ * A browser cannot set headers on a WebSocket, so the Clerk session token travels as a second
+ * subprotocol. The session cookie is deliberately ignored: a cookie is sent whichever site opens
+ * the socket. The native app can set headers, and sends `Authorization` as it does everywhere.
+ */
+async function connectRealtime(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.headers.get('upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+  const topic = url.searchParams.get('topic') ?? '';
+  const [protocol, protocolToken] = (request.headers.get('sec-websocket-protocol') ?? '').split(',').map((s) => s.trim());
+  const authorization =
+    request.headers.get('authorization') ??
+    (protocol === REALTIME_PROTOCOL && protocolToken ? `Bearer ${protocolToken}` : null);
+  if (!topic || !authorization) return new Response('Unauthorized', { status: 401 });
+
+  let answer: { userId?: string; presence?: boolean };
+  try {
+    const authorize = new URL('/api/realtime/authorize', env.API_ORIGIN);
+    authorize.searchParams.set('topic', topic);
+    const res = await fetch(authorize, {
+      headers: { authorization },
+      signal: AbortSignal.timeout(REALTIME_AUTHORIZE_TIMEOUT_MS),
+    });
+    if (!res.ok) return new Response('Not allowed', { status: res.status === 401 || res.status === 403 ? res.status : 502 });
+    answer = await res.json();
+  } catch {
+    return new Response('Upstream unavailable', { status: 502 });
+  }
+  if (!answer.userId) return new Response('Not allowed', { status: 403 });
+
+  // A fresh header list: the room believes these, so nothing of the caller's may reach it.
+  return room(env, topic).fetch('https://room/', {
+    headers: {
+      upgrade: 'websocket',
+      [ROOM_USER_HEADER]: answer.userId,
+      [ROOM_PRESENCE_HEADER]: answer.presence ? '1' : '0',
+    },
+  });
+}
+
+/** The API's way in: pass one payload to every topic listed. */
+async function broadcastRealtime(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
+  if (!env.REALTIME_SECRET) return new Response('Not configured', { status: 503 });
+  if (!(await sameSecret(request.headers.get('authorization') ?? '', `Bearer ${env.REALTIME_SECRET}`))) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => null)) as { topics?: unknown; payload?: unknown } | null;
+  const topics = body?.topics;
+  if (
+    !Array.isArray(topics) ||
+    topics.length > REALTIME_MAX_TOPICS ||
+    !topics.every((topic): topic is string => typeof topic === 'string' && topic !== '') ||
+    !body?.payload
+  ) {
+    return new Response('Bad request', { status: 400 });
+  }
+
+  const message = JSON.stringify({ event: 'invalidate', payload: body.payload });
+  const results = await Promise.allSettled(
+    topics.map((topic) => room(env, topic).fetch('https://room/', { method: 'POST', body: message })),
+  );
+  const failed = results.filter((result) => result.status === 'rejected').length;
+  return Response.json({ failed }, { status: failed ? 502 : 200 });
+}
+
+function room(env: Env, topic: string): DurableObjectStub {
+  return env.REALTIME.get(env.REALTIME.idFromName(topic));
+}
+
+/** Compared as hashes, so the time taken says nothing about how much of a guess was right. */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [a, b] = await Promise.all([given, expected].map((s) => crypto.subtle.digest('SHA-256', encoder.encode(s))));
+  const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
+  let difference = 0;
+  for (let i = 0; i < x.length; i += 1) difference |= x[i] ^ y[i];
+  return difference === 0;
+}
+
 /** How long the Worker waits on Fly before answering for it. See the /api/* branch below. */
 const API_UPSTREAM_TIMEOUT_MS = 20_000;
 const OG_UPSTREAM_TIMEOUT_MS = 45_000;
@@ -249,6 +351,7 @@ export default {
     }
 
     if (url.pathname.startsWith(ATTACHMENTS_PREFIX)) return serveAttachment(request, env, url);
+    if (url.pathname.startsWith(REALTIME_PREFIX)) return serveRealtime(request, env, url);
 
     // ── Crawlers on share URLs get server-rendered OG meta HTML from Fly so unfurls
     // carry og:title/og:description/og:image. Humans fall through to the SPA shell.

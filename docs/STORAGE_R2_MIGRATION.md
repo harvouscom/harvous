@@ -1,8 +1,8 @@
 # Phase C: Supabase Storage → Cloudflare R2
 
-**Status: in the code, switched off (2026-12-26).** With no `R2_*` settings everything still uses
-Supabase. Runbook steps 1 (buckets; the token is not made yet) and 2 are done, and step 3 is in
-`wrangler.jsonc`. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
+**Status: live on R2 (2026-12-26); runbook steps 1 to 6 done.** All 5,004 files were copied. The
+`note-attachments` bucket turned out never to have been created in Supabase, so there were no images
+to copy and no saved addresses to rewrite. Steps 7 and 8 are left. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — public attachment
 URLs move behind `app.harvous.com`, which requires the Worker.
 
