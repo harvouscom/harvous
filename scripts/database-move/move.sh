@@ -7,15 +7,16 @@
 #
 #   check     connect to both databases and describe them; changes nothing
 #   practice  copy every table's structure, and the rows of the Bible tables only
+#   catch-up  add what the live Supabase database is missing; see catch_up below
 #
-# No step here copies anyone's notes or accounts, and no step writes to Supabase.
+# No step here copies anyone's notes or accounts, and only catch-up writes to Supabase.
 #
 # Only lines starting with REPORT reach the workflow's log, which is public. Keep them to table
 # names, counts and timings.
 
 set -Eeuo pipefail
 
-STEP="${1:?usage: move.sh check|practice}"
+STEP="${1:?usage: move.sh check|practice|catch-up}"
 
 # Scripture and reference data. None of these has a column that names a person.
 BIBLE_TABLES=(
@@ -188,6 +189,47 @@ practice() {
   describe
 }
 
+# The first practice run found the live database behind server/db/schema.ts. These are the statements
+# from add-church-content-schema.ts and add-connector-schema.ts that never ran on it. Each only adds,
+# and does nothing if it is already there.
+#
+# LegalAcknowledgments is missing too, on purpose left out: once it exists, every account is shown
+# the "we've updated" notice, so it goes in together with the policy change that names PlanetScale.
+catch_up() {
+  stage 'adding the missing pieces to the live database'
+  # All or nothing, and give up rather than make the app wait behind a lock.
+  ask_old -1 <<'SQL'
+SET LOCAL lock_timeout = '5s';
+SET LOCAL client_min_messages = warning;
+ALTER TABLE "ChurchContentSubmissions" ADD COLUMN IF NOT EXISTS "serviceId" text;
+ALTER TABLE "ConnectorUsageDays" ADD COLUMN IF NOT EXISTS "notesStarted" integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS "NoteChatOrigins" (
+  "noteId" text PRIMARY KEY,
+  "userId" text NOT NULL,
+  "appName" text NOT NULL,
+  "summary" text NOT NULL,
+  "passages" text NOT NULL DEFAULT '[]',
+  "question" text,
+  "createdAt" timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "NoteChatOrigins_userId" ON "NoteChatOrigins" ("userId");
+ALTER TABLE "NoteChatOrigins" ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS "ConnectorPreferences" (
+  "userId" text PRIMARY KEY,
+  "allowStartNotes" boolean NOT NULL DEFAULT false,
+  "updatedAt" timestamptz NOT NULL
+);
+ALTER TABLE "ConnectorPreferences" ENABLE ROW LEVEL SECURITY;
+SQL
+
+  stage 'checking that they are there'
+  [ "$(ask_old -c "SELECT count(*) FROM information_schema.columns
+        WHERE table_schema = 'public' AND (table_name, column_name) IN (
+          ('ChurchContentSubmissions', 'serviceId'), ('ConnectorUsageDays', 'notesStarted'),
+          ('NoteChatOrigins', 'noteId'), ('ConnectorPreferences', 'allowStartNotes'))")" = 4 ]
+  report '2 tables and 2 columns are in place'
+}
+
 if [ ! -e /etc/ssl/certs/ca-certificates.crt ]; then
   STAGE='installing certificates'
   apt-get update -qq > /dev/null && apt-get install -y -qq --no-install-recommends ca-certificates > /dev/null
@@ -201,5 +243,6 @@ case "$STEP" in
     assert_nothing_personal
     ;;
   practice) practice ;;
+  catch-up) catch_up ;;
   *) STAGE="unknown step $STEP"; exit 1 ;;
 esac
