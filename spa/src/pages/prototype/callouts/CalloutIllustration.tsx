@@ -190,7 +190,7 @@ function FamilyNotebooks() {
 }
 
 /**
- * My Bible: the Home card's shelf — a spine per book, Genesis to Revelation, filled by how much
+ * My Bible: the map's shelf — a spine per book, Genesis to Revelation, filled by how much
  * of each you have been in. Heights are fixed and made up; no one's real map.
  */
 const SHELF = [

@@ -166,8 +166,6 @@ export default function PrototypeExpandedBibleMap({ exiting, origin, onClose }: 
             <ProtoSpaceLoading label={spaceId ? 'Loading' : 'Loading your Bible'} />
           ) : (
             <>
-              {/* The Home card's shelf, grown: the same picture, so the map reads as that card
-                  opened rather than as a new screen. */}
               <header className="proto-bible-map__header">
                 <p className="proto-bible-map__headline">
                   {summary?.headline ?? EMPTY_MAP_LINE[voice]}

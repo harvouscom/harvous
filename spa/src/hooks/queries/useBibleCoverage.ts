@@ -1,9 +1,8 @@
 /**
  * "My Bible" — every chapter you have read, written on or highlighted.
  *
- * Mounted by Home (inside `useHomeSurfaceData`) so the map opens on data that is already here,
- * and by the reader, which reads the same cache. Refreshed through `invalidateStudyFeed`: the
- * writes that move Activity are the writes that move the map.
+ * Mounted by the map and by the reader's book picker, which share one cache. Refreshed through
+ * `invalidateStudyFeed`: the writes that move Activity are the writes that move the map.
  *
  * A guest has no account to have been anywhere with, so the request is not made.
  */

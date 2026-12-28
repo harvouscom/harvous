@@ -2,9 +2,8 @@
  * My Bible — the expanded map: section lines, book rows and chapter strips.
  *
  * Its own sheet, imported by the lazily loaded `PrototypeExpandedBibleMap`, so none of it rides
- * on the initial payload; only someone who opens the map pays for it. The shelf, the Home card
- * and the reader's picker link stay in prototype-components.css because they show without
- * opening anything.
+ * on the initial payload; only someone who opens the map pays for it. The shelf and the
+ * reader's picker link stay in prototype-components.css.
  *
  * Shading is ink mixed from the text colour, so it inverts with the theme: grey steps that say
  * "your study touches this", in the reader margin bars' register, never a blue tint.
