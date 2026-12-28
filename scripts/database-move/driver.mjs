@@ -9,13 +9,14 @@ const sql = postgres(url, { max: 3, prepare: false, connect_timeout: 15, onnotic
 try {
   const [{ version }] = await sql`select current_setting('server_version') as version`;
   // Several at once, and a transaction, because the pooler hands connections around between them.
-  const verses = await Promise.all(
-    ['John', 'Psalms', 'Genesis'].map((book) => sql`select count(*)::int as n from "BibleVerses" where book = ${book}`),
+  // Postgres's own tables, because an attempt that stopped halfway leaves none of Harvous's.
+  await Promise.all(
+    ['pg_class', 'pg_type', 'pg_index'].map((name) => sql`select count(*) from pg_class where relname = ${name}`),
   );
   await sql.begin(async (tx) => tx`select pg_advisory_xact_lock(${42})`);
   const started = performance.now();
   for (let i = 0; i < 20; i++) await sql`select 1`;
-  console.log(`REPORT the API's driver connects: Postgres ${version}, ${verses.reduce((sum, [row]) => sum + row.n, 0)} verses in three books`);
+  console.log(`REPORT the API's driver connects: Postgres ${version}`);
   console.log(`REPORT ${((performance.now() - started) / 20).toFixed(1)} ms for a round trip`);
   const [{ max }] = await sql`select current_setting('max_connections') as max`;
   console.log(`REPORT the server allows ${max} connections`);

@@ -1,13 +1,25 @@
 # Phase D: Supabase Postgres → PlanetScale Postgres (recommended)
 
-**Status: PLANNED — decision doc + playbook.** Drafted 2026-08-27, host options redone 2026-12-26.
-Derek picked PlanetScale that day: one server, the $5 size, billed through Cloudflare. The empty
-database exists (`harvous`, us-east-1, Postgres 18, disk capped at the included 10 GB). Part of
-[INFRA_ENDGAME.md](INFRA_ENDGAME.md). Prerequisites: [Phase B](REALTIME_DURABLE_OBJECTS.md)
-and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase is *only* Postgres
-by the time this runs — no SDK imports, no Realtime RLS, no storage buckets.
+**Status: LIVE on PlanetScale since 2026-12-28, 16:44 UTC. Supabase is a read-only copy until it is closed.**
+Drafted 2026-08-27, host options redone 2026-12-26. Derek picked PlanetScale that day: one server, the
+$5 size, billed through Cloudflare (`harvous`, us-east-1, Postgres 18, disk capped at the included
+10 GB, daily backups kept 7 days, one restore tested).
 
-Goal (Derek, 2026-12-26): no Supabase bill. **Do not start until B and C have soaked.**
+How the move went: 121 tables and 1,647,271 rows, every row compared and equal, copied in 78 seconds
+with saving paused for 103. The first try failed before copying anything and undid itself: Supabase's
+pooler hands back connections opened before the pause, and those could still save. `move.sh` now closes
+every older connection first.
+
+**Left to do:** close Supabase before 12 January 2027; then delete `scripts/database-move`, its
+workflow and every `SUPABASE_*` setting, and point the maintenance scripts at `server/db/url.ts`.
+Until then, change the live schema as AGENTS.md "Database" says.
+
+Part of
+[INFRA_ENDGAME.md](INFRA_ENDGAME.md). Prerequisites: [Phase B](REALTIME_DURABLE_OBJECTS.md)
+and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase was *only* Postgres
+by the time this ran — no SDK imports, no Realtime RLS, no storage buckets.
+
+Goal (Derek, 2026-12-26): no Supabase bill.
 
 ---
 
