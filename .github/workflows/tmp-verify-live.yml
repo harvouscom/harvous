@@ -1,0 +1,20 @@
+name: Temporary live check
+on:
+  push:
+    branches: [claude/project-thread-m2z6bl]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir d && echo 'assets/index-D7RqHfhO.js' > d/index.html
+          GITHUB_SHA=6bd87162b1a07e05b183f51e1035c1b026eb1c71 DIST=d scripts/verify-live-host.sh
+        env:
+          HOST: app.harvous.com
+          WORKER_HOST: harvous-app.harvous.workers.dev
+          EXPECT: pk_live_
+          FORBID: pk_test_
