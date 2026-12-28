@@ -43,6 +43,15 @@ export interface NoteDraft {
    * have come from an earlier page load anyway.
    */
   pageSessionId?: string;
+  /**
+   * The server version this text was typed on top of (see `note-body-base`).
+   *
+   * Drafts are shared by every tab and outlive the save they were backing up, so a draft can
+   * easily be older than the note. Without this a restore could not tell, and put the old text
+   * back over the new. Absent on drafts written before this field existed, and on notes that
+   * have no server version.
+   */
+  baseVersion?: number;
 }
 
 /**

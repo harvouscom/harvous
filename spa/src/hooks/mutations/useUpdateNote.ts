@@ -14,6 +14,12 @@ import { isOfflineError, runOfflineFirst } from './withOfflineQueue';
 import { updateNoteOffline } from '@/utils/offline-mutations';
 import { encryptContent } from '@/utils/note-encryption';
 import { isEncryptedNoteBlob } from '@/utils/note-lock-blob';
+import {
+  followOwnNoteVersionSteps,
+  recordOwnNoteVersionStep,
+  sameNoteBody,
+  UNKNOWN_STALE_NOTE_VERSION,
+} from '@/utils/note-body-base';
 import { getUnlockPin, touchUnlockSession } from '@/utils/note-unlock-state';
 
 export interface UpdateNoteInput {
@@ -47,6 +53,17 @@ export interface UpdateNoteInput {
    * instance suffix distinguishes two editor mounts from one mount double-firing.
    */
   saveOrigin?: string;
+  /**
+   * The server version `content` was typed on top of, from the editor that holds it. When
+   * present it decides `expectedVersion`; the cached version cannot, because a refetch moves
+   * it without the editor having taken the refetched body (see `note-body-base`).
+   */
+  baseVersion?: number;
+  /**
+   * The body `content` started from, for an editor that was seeded before any version was
+   * known. Checked against the server copy if the version has to be fetched for this save.
+   */
+  baseContent?: string;
   startedFromTemplateId?: string | null;
   startedFromTemplateName?: string | null;
 }
@@ -226,7 +243,7 @@ export async function rollbackFailedNoteUpdate(
   error: unknown,
   noteId: string,
   context?: UpdateNoteMutationContext,
-  attempted?: { title?: string | null; content?: string | null },
+  attempted?: { title?: string | null; content?: string | null; baseVersion?: number },
 ): Promise<void> {
   const isVersionConflict = error instanceof APIError && error.status === 409;
 
@@ -291,6 +308,7 @@ export async function rollbackFailedNoteUpdate(
         store.saveNoteDraft(noteId, {
           title: attempted.title ?? '',
           content: attempted.content,
+          ...(attempted.baseVersion !== undefined ? { baseVersion: attempted.baseVersion } : {}),
           ...seam,
         });
         draftedAttempt = true;
@@ -410,6 +428,7 @@ export function useUpdateNote() {
       if (content !== undefined && isCachedNoteLocked(queryClient, noteId)) {
         content = await encryptLockedNoteBody(noteId, content);
       }
+      let expectedVersion: number;
       // Adopt the server's version into every ['note', id] cache entry *inside* the
       // chained section, before the next queued save runs. Relying on onSuccess for this
       // is a race: react-query fires it after mutationFn resolves, with no ordering
@@ -418,6 +437,7 @@ export function useUpdateNote() {
         if (!res) return;
         const v = res.currentVersion;
         const vid = res.currentVersionId ?? res.note?.currentVersionId;
+        recordOwnNoteVersionStep(noteId, expectedVersion, v);
         if (typeof v !== 'number' && vid === undefined) return;
         queryClient.setQueriesData<NoteDetail>({ queryKey: ['note', noteId] }, (n) =>
           n
@@ -454,20 +474,38 @@ export function useUpdateNote() {
             // only source, and it may itself be a list preview — so fall back to it
             // only when this save carries no body of its own.
             content: content ?? cached?.content ?? '',
-            currentVersion: cached?.currentVersion,
+            currentVersion: input.baseVersion ?? cached?.currentVersion,
             title: title ?? cached?.title ?? null,
             spaceId: cached?.spaceId ?? null,
             threadId: cached?.threads?.[0]?.id,
             noteType: (cached?.noteType as 'default' | 'scripture' | 'resource' | undefined) ?? 'default',
           },
         ).then(() => undefined);
-      let expectedVersion: number;
       try {
-        expectedVersion = await requireExpectedNoteVersion(
-          queryClient,
-          noteId,
-          input.contextSpaceId,
-        );
+        if (input.baseVersion !== undefined) {
+          expectedVersion = followOwnNoteVersionSteps(noteId, input.baseVersion);
+        } else {
+          const versionWasCached = getCurrentCachedNoteVersion(queryClient, noteId) !== undefined;
+          expectedVersion = await requireExpectedNoteVersion(
+            queryClient,
+            noteId,
+            input.contextSpaceId,
+          );
+          // The version just fetched describes the server's body, not the one this text
+          // started from. If those differ, claiming that version would overwrite unseen work.
+          if (!versionWasCached && input.baseContent !== undefined) {
+            const fetched = queryClient.getQueryData<NoteDetail>(
+              getNoteQueryOptions(noteId, input.contextSpaceId).queryKey,
+            );
+            if (
+              fetched &&
+              fetched.contentEncrypted !== true &&
+              !sameNoteBody(fetched.content, input.baseContent)
+            ) {
+              expectedVersion = UNKNOWN_STALE_NOTE_VERSION;
+            }
+          }
+        }
       } catch (error) {
         if (error instanceof MissingExpectedNoteVersionError) throw error;
         if (!input.contextSpaceId?.trim() && isOfflineError(error)) {
@@ -546,6 +584,7 @@ export function useUpdateNote() {
       return rollbackFailedNoteUpdate(queryClient, error, variables.noteId, context, {
         title: variables.title,
         content: locked ? undefined : variables.content,
+        baseVersion: variables.baseVersion,
       });
     },
     onSuccess: (outcome, variables) => {

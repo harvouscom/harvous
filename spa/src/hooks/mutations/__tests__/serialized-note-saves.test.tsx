@@ -123,3 +123,60 @@ describe('per-note save serialization', () => {
     await p2;
   });
 });
+
+describe('saves sent on behalf of an editor that knows what its text was built on', () => {
+  async function save(qc: QueryClient, input: Record<string, unknown>) {
+    putBodies.length = 0;
+    resolvers = [];
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateNote(), { wrapper });
+    const done = result.current.mutateAsync({ noteId: 'note_1', title: 'T', ...input });
+    await waitFor(() => expect(putBodies).toHaveLength(1));
+    return { done };
+  }
+
+  it('sends the base version, not the newer one a refetch put in the cache', async () => {
+    const qc = seededClient();
+    qc.setQueryData(['note', 'note_1'], (n: any) => ({ ...n, currentVersion: 40 }));
+    const { done } = await save(qc, { content: '<p>old copy</p>', baseVersion: 30 });
+    expect(putBodies[0].expectedVersion).toBe(30);
+    resolvers[0]({ success: true, currentVersion: 31 });
+    await done;
+  });
+
+  it("follows this tab's own saves on from the base", async () => {
+    // Step 30 -> 31 was taken by the test above, in this same page.
+    const { done } = await save(seededClient(), { content: '<p>more</p>', baseVersion: 30 });
+    expect(putBodies[0].expectedVersion).toBe(31);
+    resolvers[0]({ success: true, currentVersion: 32 });
+    await done;
+  });
+
+  it('will not claim a version it had to fetch for text that started somewhere else', async () => {
+    const { api } = await import('../../../lib/api');
+    const respond = (content: string) =>
+      vi.mocked(api.get).mockResolvedValueOnce({
+        note: { id: 'note_1', title: 'T', content, coEditEnabled: true },
+        currentVersion: { version: 9 },
+      });
+    const unversioned = () => {
+      const qc = seededClient();
+      qc.setQueryData(['note', 'note_1'], (n: any) => ({ ...n, currentVersion: undefined }));
+      return qc;
+    };
+
+    respond('<p>newer elsewhere</p>');
+    const stale = await save(unversioned(), { content: '<p>old, edited</p>', baseContent: '<p>old</p>' });
+    expect(putBodies[0].expectedVersion).toBe(0);
+    resolvers[0]({ success: true });
+    await stale.done;
+
+    respond('<p>old</p>');
+    const current = await save(unversioned(), { content: '<p>old, edited</p>', baseContent: '<p>old</p>' });
+    expect(putBodies[0].expectedVersion).toBe(9);
+    resolvers[0]({ success: true });
+    await current.done;
+  });
+});
