@@ -491,7 +491,7 @@
   background-color: var(--notebook-cover);
 }
 
-/* My Bible: the Home card's shelf, a spine per book, filled from the bottom. */
+/* My Bible: the map's shelf, a spine per book, filled from the bottom. */
 .proto-callout-art__shelf {
   display: flex;
   align-items: stretch;
