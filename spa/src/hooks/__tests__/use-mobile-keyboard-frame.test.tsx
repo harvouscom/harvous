@@ -73,6 +73,14 @@ describe('useMobileKeyboardFrame', () => {
     expect(frame.style.height).toBe('384px');
   });
 
+  it('ends above the keyboard when a banner pushes the frame down', () => {
+    // The guest strip sits over the frame; ignoring it hid the format bar behind the keyboard.
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({ top: 60 } as DOMRect);
+    renderHook(() => useMobileKeyboardFrame(true));
+    openKeyboard();
+    expect(frame.style.height).toBe('332px');
+  });
+
   it('a settle pass queued by focusout cannot resurrect the frame after unmount', () => {
     const { rerender } = renderHook(({ active }) => useMobileKeyboardFrame(active), {
       initialProps: { active: true },

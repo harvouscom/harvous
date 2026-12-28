@@ -108,6 +108,7 @@ import { findAdjacentPillBoundaries } from '@/utils/scripture-pill-adjacent';
 import { rangeContainsScripturePillMark, scripturePillSkipLeftTarget } from '@/utils/scripture-pill-range';
 import { hasBlockGapAfter, hasLostBlockGaps } from '@/utils/scripture-pill-block-gaps';
 import { onProtoViewportSettle } from '@/utils/proto-viewport-settle';
+import { runWhenNotComposing } from '@/utils/run-when-not-composing';
 import { useCoarsePointer } from '../../../spa/src/lib/use-coarse-pointer';
 import { isGuestLocalNote } from '../../../spa/src/lib/guest-store';
 import { offerGuestAccount } from '../../../spa/src/lib/guest-gate';
@@ -4351,6 +4352,9 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
   // Debounce timer for mobile scripture detection (mobile runs detection in onUpdate,
   // not the desktop space keydown handler). Referenced in onUpdate's mobile branch.
   const mobileScriptureDetectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Cancels the edit waiting for the keyboard to finish its word — see runWhenNotComposing. */
+  const cancelDeferredCapitalizeRef = useRef<(() => void) | null>(null);
+  const cancelDeferredDetectionRef = useRef<(() => void) | null>(null);
   const desktopScriptureDetectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Debounce timer for the desktop orphan-suffix absorb (e.g. an "Exodus 4:18" pill
   // followed by a typed "-20"). Debounced so multi-digit suffixes (":16", "-200") merge
@@ -4564,22 +4568,21 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
         const { from: cursorPos } = editor.state.selection;
         // Only check when cursor is within the first 3 positions (typing at start)
         if (!isIOS() && cursorPos <= 3) {
-          const doc = editor.state.doc;
-          const firstChild = doc.firstChild;
-          if (firstChild && firstChild.isTextblock && firstChild.textContent.length >= 1) {
-            const firstChar = firstChild.textContent[0];
-            if (/^[a-z]$/.test(firstChar)) {
-              const from = 1;
-              const to = 2;
-              editor.commands.command(({ tr, dispatch }) => {
-                if (dispatch) {
-                  tr.replaceWith(from, to, editor.state.schema.text(firstChar.toUpperCase()));
-                  dispatch(tr);
-                }
-                return true;
-              });
-            }
-          }
+          const capitalizeFirstLetter = () => {
+            const firstChild = editor.state.doc.firstChild;
+            if (!firstChild?.isTextblock) return;
+            const firstChar = firstChild.textContent[0] ?? '';
+            if (!/^[a-z]$/.test(firstChar)) return;
+            editor.commands.command(({ tr, dispatch }) => {
+              if (dispatch) {
+                tr.replaceWith(1, 2, editor.state.schema.text(firstChar.toUpperCase()));
+                dispatch(tr);
+              }
+              return true;
+            });
+          };
+          cancelDeferredCapitalizeRef.current?.();
+          cancelDeferredCapitalizeRef.current = runWhenNotComposing(editor.view, capitalizeFirstLetter);
         }
       } catch (e) {
         // Silently ignore errors (e.g., empty document, destroyed editor)
@@ -4621,18 +4624,21 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
               clearTimeout(mobileScriptureDetectionTimer.current);
             }
             mobileScriptureDetectionTimer.current = setTimeout(() => {
-              if (!editor || editor.isDestroyed) return;
-              if (draftMode) {
-                runScriptureDraftDetectionAtCursor(editor);
-                // Debounced grow: the per-keystroke grow plugin is disabled on mobile (mutating the
-                // draft mark mid-type desyncs iOS contenteditable), so snap a range tail typed as
-                // plain text into the draft now that the user has paused.
-                if (editor.view) unifyScriptureDraftAtCursor(editor.view);
-              } else {
-                runScriptureDetectionAtCursor(editor);
-              }
-              // Live-ish: flip the pill's translation label when an abbreviation is typed after it.
-              tryConsumeTranslationAbbrevAfterPill(editor);
+              if (!isTiptapViewReady(editor)) return;
+              cancelDeferredDetectionRef.current?.();
+              cancelDeferredDetectionRef.current = runWhenNotComposing(editor.view, () => {
+                if (draftMode) {
+                  runScriptureDraftDetectionAtCursor(editor);
+                  // Debounced grow: the per-keystroke grow plugin is disabled on mobile (mutating the
+                  // draft mark mid-type desyncs iOS contenteditable), so snap a range tail typed as
+                  // plain text into the draft now that the user has paused.
+                  unifyScriptureDraftAtCursor(editor.view);
+                } else {
+                  runScriptureDetectionAtCursor(editor);
+                }
+                // Live-ish: flip the pill's translation label when an abbreviation is typed after it.
+                tryConsumeTranslationAbbrevAfterPill(editor);
+              });
             }, 250);
           }
 
@@ -5732,6 +5738,19 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
     },
     [editor],
   );
+
+  /**
+   * Take a highlight off from its dock. With a mouse the note gets focus back, words selected; on
+   * touch that would throw the keyboard up over a card the user just closed, so it stays down.
+   */
+  const removeHighlightMark = (range: { from: number; to: number }) => {
+    if (!editor) return;
+    if (isCoarsePointer) {
+      editor.chain().setTextSelection(range).unsetHighlight().setTextSelection(range.to).run();
+      return;
+    }
+    editor.chain().focus().setTextSelection(range).unsetHighlight().run();
+  };
 
   const releaseEditorFocusForStudyDock = useCallback(() => {
     if (!editor || !isEditorValid(editor)) return;
@@ -7616,6 +7635,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
       setStudyDockStack((s) => collapseActiveScriptureIfActive(s));
     };
 
+    let cancelDeferredSnap: (() => void) | null = null;
     const snapCaretOutsidePill = () => {
       if (!isEditorValid(editor)) return;
       // Honor the suppression window: snapping during a programmatic apply dispatches its own
@@ -7625,7 +7645,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
       const stack = studyDockStackRef.current;
       const active = stack.entries.find((e) => e.id === stack.activeId);
       if (active?.kind === 'scripture' && active.expanded && !editor.isFocused) return;
-      snapCursorOutsideScripturePill(editor);
+      cancelDeferredSnap?.();
+      cancelDeferredSnap = runWhenNotComposing(editor.view, () => snapCursorOutsideScripturePill(editor));
     };
 
     // Record genuine user interaction inside the editor body so dismissIfSelectionLeftPill can tell a
@@ -7651,6 +7672,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
     editor.on('selectionUpdate', dismissIfSelectionLeftPill);
     editor.on('selectionUpdate', snapCaretOutsidePill);
     return () => {
+      cancelDeferredSnap?.();
       editorDom.removeEventListener('mousedown', markEditorBodyInteraction, true);
       editorDom.removeEventListener('keydown', markEditorBodyInteraction, true);
       editorDom.removeEventListener('touchstart', markEditorBodyInteraction, true);
@@ -7670,8 +7692,16 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
   useEffect(() => {
     if (!editor || editorChromeMode !== 'prototypeNative') return;
 
+    let cancelDeferredResolve: (() => void) | null = null;
     const resolveDetachedDraft = ({ transaction }: { transaction: { docChanged: boolean } }) => {
       if (!isEditorValid(editor)) return;
+      cancelDeferredResolve?.();
+      cancelDeferredResolve = null;
+      // Committing replaces the text beside the word being typed; wait for the keyboard to finish it.
+      if (editor.view.composing) {
+        cancelDeferredResolve = runWhenNotComposing(editor.view, () => resolveDetachedDraft({ transaction }));
+        return;
+      }
       const detached = findDetachedScriptureDraft(editor.state);
       if (!detached) return;
       // While the caret has only moved past the draft by reference-continuation chars in the
@@ -7715,6 +7745,24 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
       if (target) confirmScriptureDraftView(editor.view, target.to, { onInvalid: 'finalize' });
     };
 
+    // A press on anything outside the note (the title, a menu, another pane) means a blur that
+    // follows it is the user leaving, not the keyboard switching layers.
+    let pressedOutsideEditorAt = 0;
+    const trackPointerOutsideEditor = (e: Event) => {
+      const target = e.target as Node | null;
+      pressedOutsideEditorAt = target && editor.view.dom.contains(target) ? 0 : Date.now();
+    };
+    document.addEventListener('pointerdown', trackPointerOutsideEditor, true);
+    const leftEditorOnPurpose = () => {
+      const active = document.activeElement;
+      return (
+        (active != null && active !== document.body) ||
+        Date.now() - pressedOutsideEditorAt < 1000 ||
+        // Opening a dock drops the keyboard to make room for it; refocusing would hide the dock.
+        studyDockStackRef.current.entries.some((entry) => entry.expanded)
+      );
+    };
+
     const resolveOnBlur = () => {
       if (!isEditorValid(editor)) return;
       if (blurConfirmTimer) clearTimeout(blurConfirmTimer);
@@ -7731,6 +7779,10 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
           const active = typeof document !== 'undefined' ? document.activeElement : null;
           const dom = editor.view?.dom as HTMLElement | undefined;
           if (dom && active && (dom === active || dom.contains(active))) return;
+          if (leftEditorOnPurpose()) {
+            confirmDraftIfStillBlurred();
+            return;
+          }
           try {
             editor.view.focus();
             const range = getScriptureDraftRange(editor.state);
@@ -7783,6 +7835,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
     editor.on('blur', resolveOnBlur);
     editor.view.dom.addEventListener(SCRIPTURE_DRAFT_CONFIRMED_EVENT, onConfirmed);
     return () => {
+      cancelDeferredResolve?.();
+      document.removeEventListener('pointerdown', trackPointerOutsideEditor, true);
       if (blurConfirmTimer) clearTimeout(blurConfirmTimer);
       if (blurDeferTimer) clearTimeout(blurDeferTimer);
       if (blurRefocusTimer) clearTimeout(blurRefocusTimer);
@@ -8566,10 +8620,12 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
   /* An expanded study dock (or delete-confirm bar) takes over the bottom chrome — the
      format toolbar should hide while it's up (matches native: the dock replaces the format bar).
      This hides the toolbar WITHOUT flipping `isEditorFocused`, so passage text selection and dock
-     button clicks aren't disrupted by focus thrash. */
+     button clicks aren't disrupted by focus thrash.
+     On touch, writing in the note hides the dock band behind the keyboard, so a dock left open
+     there must not keep the format bar away as well: the bar comes back until the keyboard goes. */
   const studyDockChromeTakesOver =
     editorChromeMode === 'prototypeNative' &&
-    (studyDockStack.entries.some((e) => e.expanded) ||
+    ((studyDockStack.entries.some((e) => e.expanded) && !(isCoarsePointer && isEditorFocused)) ||
       deleteConfirmPill != null);
 
   if (editorChromeMode !== 'prototypeNative') {
@@ -8578,7 +8634,9 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
   } else {
     const wasTakingOver = prevStudyDockChromeTakesOverRef.current;
     if (wasTakingOver && !studyDockChromeTakesOver) {
-      suppressFormatBarUntilBodySignalRef.current = true;
+      // A tap in the note is itself the body signal: it is what folded the dock away, so waiting
+      // for another one left the keyboard up with no format bar above it.
+      suppressFormatBarUntilBodySignalRef.current = Date.now() - editorBodyInteractedAtRef.current > 600;
       if (formatBarHideTimerRef.current) {
         clearTimeout(formatBarHideTimerRef.current);
         formatBarHideTimerRef.current = null;
@@ -10227,6 +10285,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
                       }}
                       onDone={() => {
                         setStudyDockStack((s) => closeDockEntry(s, entry.id));
+                        // Closing a card on touch is not asking to type; don't raise the keyboard.
+                        if (isCoarsePointer) return;
                         queueMicrotask(() => {
                           try {
                             if (editor && isEditorValid(editor)) {
@@ -10695,12 +10755,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
                             const resolvedRange =
                               range ?? (sid ? findHighlightRangeByStudyThreadId(editor, sid) : null);
                             if (resolvedRange) {
-                              editor
-                                .chain()
-                                .focus()
-                                .setTextSelection({ from: resolvedRange.from, to: resolvedRange.to })
-                                .unsetHighlight()
-                                .run();
+                              removeHighlightMark(resolvedRange);
                               if (hiddenInputRef.current) {
                                 hiddenInputRef.current.value = editor.getHTML();
                               }
@@ -10911,7 +10966,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
                             }
                           }
                           if (!editor || !isEditorValid(editor)) return;
-                          editor.chain().focus().setTextSelection({ from, to }).unsetHighlight().run();
+                          removeHighlightMark({ from, to });
                           onContentChange?.(editor.getHTML());
                           setStudyDockStack((s) => closeDockEntry(s, entry.id));
                         })();
