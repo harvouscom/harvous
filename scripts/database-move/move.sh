@@ -265,12 +265,24 @@ SQL
   report '2 tables and 2 columns are in place'
 }
 
-# Closes the app's own connections, because a session keeps the setting it started with. The API and
-# the pooler reconnect by themselves.
+# Closes every connection opened before now, because each keeps the setting it started with. That
+# includes this script's own: Supabase's pooler hands the same few connections from one client to the
+# next, so one left open would go on saving. The API and the pooler reconnect by themselves.
 reconnect_old() {
-  ask_old -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity
-              WHERE datname = current_database() AND usename = current_user
-                AND backend_type = 'client backend' AND pid <> pg_backend_pid()" > /dev/null
+  local since stale left
+  since="$(ask_old -c 'SELECT clock_timestamp()')" || return 1
+  stale="FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user
+           AND backend_type = 'client backend' AND backend_start < '$since'"
+  for _ in $(seq 1 30); do
+    # Its own connection last, which ends this psql with an error if that one is stale too.
+    ask_old -c "SELECT count(pg_terminate_backend(pid)) $stale AND pid <> pg_backend_pid()" \
+      -c "SELECT count(pg_terminate_backend(pid)) $stale AND pid = pg_backend_pid()" > /dev/null 2>&1 || true
+    left="$(ask_old -c "SELECT count(*) $stale" 2> /dev/null)" || left=unknown
+    [ "$left" = 0 ] && return 0
+    sleep 1
+  done
+  report "  connections from before are still open: $left"
+  return 1
 }
 
 saving_is() { [ "$(ask_old -c 'SHOW transaction_read_only')" = "$1" ]; }
