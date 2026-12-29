@@ -14,6 +14,8 @@ The private Slack app that runs Harvous and Here's My Church from one channel. I
 
 `/hq` opens a menu. It also takes `tickets`, `churches`, `map` (goes through the review queue one at a time), `mail`, `problems`, `numbers` and `find words`. `/email name@church.org`, or the **New email** shortcut, starts an email.
 
+The app also emails `derek@harvous.com` about each church request. HQ hides that email from Slack, since it posts the request itself, unless it is about a second person from a church already waiting.
+
 Something decided in an admin page instead is noticed on the next look, and its post is redrawn.
 
 ## How it works
@@ -32,7 +34,6 @@ Something decided in an admin page instead is noticed on the next look, and its 
 3. Set the secrets named in `cloudflare/hq/wrangler.jsonc`, each with `npx wrangler secret put NAME --config cloudflare/hq/wrangler.jsonc`.
 4. In Email Routing for harvous.com, send `derek@harvous.com` to the `harvous-hq` Worker. Keep `MAIL_COPY_TO` set until HQ has proven itself.
 5. For `hey@heresmychurch.com`, whose mail is at Hover: forward it there to `hmc@harvous.com`, and route that address to the Worker too. Replies go out from `updates@mail.heresmychurch.com` with replies going to `hey@`, until heresmychurch.com itself is set up for Email Sending.
-6. Unset `SUPPORT_SLACK_WEBHOOK_URL` on Fly, and disable the `support-notify-check` workflow. HQ replaces both of their messages.
 
 ## Tests
 
