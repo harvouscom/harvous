@@ -1,0 +1,53 @@
+// Harvous HQ: the private Slack app that runs Harvous and Here's My Church (docs/HARVOUS_HQ.md).
+//
+// In:  Slack (buttons, /hq, /email, thread replies) and company mail from Email Routing.
+// Out: Slack posts, mail through Email Sending, and the two apps' own admin APIs.
+//
+// Deployed by .github/workflows/cloudflare-hq-deploy.yml on pushes to main. With no Slack secrets
+// set, every route answers 404 and the schedule does nothing, so it is safe to deploy first.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "harvous-hq",
+  "main": "worker.ts",
+  "compatibility_date": "2026-08-01",
+  "observability": { "enabled": true },
+
+  // Slack calls https://harvous-hq.harvous.workers.dev. On purpose not a harvous.com address:
+  // that zone answers automated callers with a "Just a moment" page, which would drop Slack.
+  "workers_dev": true,
+
+  "vars": {
+    // Fly directly, for the same reason (see support-notify-check.yml).
+    "HARVOUS_API": "https://harvous.fly.dev",
+    "HARVOUS_APP": "https://app.harvous.com",
+    "HMC_SITE": "https://heresmychurch.com",
+
+    // The company's own addresses. `sendAs` is for an address whose domain can't send yet: mail
+    // goes out from sendAs, with replies going to the address itself. `alias` is where another
+    // mail host forwards that address, when its domain's mail isn't on Cloudflare.
+    "MAILBOXES": {
+      "derek@harvous.com": { "product": "harvous" },
+      "hey@heresmychurch.com": { "product": "hmc", "sendAs": "updates@mail.heresmychurch.com", "alias": "hmc@harvous.com" }
+    }
+  },
+
+  // Secrets (npx wrangler secret put NAME --config cloudflare/hq/wrangler.jsonc):
+  //   SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET, SLACK_CHANNEL (the channel's id),
+  //   HQ_TEAM (the emails that may use it, comma separated),
+  //   HARVOUS_ADMIN_SECRET (same value as on Fly), HMC_MODERATOR_KEY (hmc-api's MODERATOR_KEY),
+  //   MAIL_COPY_TO (optional: also forward every email here),
+  //   MAIL_FALLBACK_TO (optional: forward here only when Slack can't take it).
+  // Both mail addresses must be verified destinations in Email Routing.
+
+  // Only ever sends from these, whatever the code asks.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["derek@harvous.com", "updates@mail.heresmychurch.com"] }],
+
+  // Straight to the map's API, without going out to the internet and back.
+  "services": [{ "binding": "HMC_API", "service": "hmc-api" }],
+
+  // One room keeps everything: which post belongs to which ticket or email, and the mail itself.
+  "durable_objects": { "bindings": [{ "name": "HQ", "class_name": "HqRoom" }] },
+  "migrations": [{ "tag": "v1-hq", "new_sqlite_classes": ["HqRoom"] }],
+
+  "triggers": { "crons": ["*/5 * * * *"] }
+}
