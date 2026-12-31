@@ -5,6 +5,7 @@
  *   POST /api/migrations/backfill-last-visited
  *   POST /api/migrations/retry-failed-users
  *   POST /api/migrations/sync-clerk-to-audienceful
+ *   POST /api/migrations/import-audienceful
  */
 
 import { Hono } from 'hono';
@@ -13,6 +14,7 @@ import { db, Notes, Threads, isNull, eq } from '../db';
 import { nowISO } from '../db/dates';
 import { createClerkClient } from '@clerk/backend';
 import { tagAsAppUser } from '@/utils/audienceful';
+import { importFromAudienceful } from '../utils/email-contacts';
 
 const app = new Hono();
 
@@ -272,6 +274,22 @@ app.post('/api/migrations/sync-clerk-to-audienceful', async (c) => {
     console.error('[Migration] Fatal error:', error);
     const isTimeout = error.name === 'TimeoutError' || error.message?.includes('timeout');
     return c.json({ error: 'Migration failed', message: error.message, isTimeout }, isTimeout ? 504 : 500);
+  }
+});
+
+// ─── POST /api/migrations/import-audienceful ──────────────────────────
+// Copies the Audienceful list into EmailContacts. Counts only unless ?apply=true. Never sends.
+
+app.post('/api/migrations/import-audienceful', async (c) => {
+  const unauthorized = requireMigrationKey(c);
+  if (unauthorized) return unauthorized;
+  const apiKey = process.env.AUDIENCEFUL_API_KEY;
+  if (!apiKey) return c.json({ error: 'AUDIENCEFUL_API_KEY not configured' }, 503);
+  try {
+    return c.json(await importFromAudienceful({ apiKey, dryRun: c.req.query('apply') !== 'true' }));
+  } catch (error: any) {
+    console.error('[Migration] Audienceful import failed:', error);
+    return c.json({ error: 'Import failed', message: error.message }, 500);
   }
 });
 

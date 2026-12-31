@@ -1778,6 +1778,41 @@ export const UserMetadata = pgTable('UserMetadata', {
   index('UserMetadata_polarCustomerIdIndex').on(table.polarCustomerId),
 ]);
 
+// ─── EmailContacts (the Harvous email list) ────────────────────────────────────
+
+/**
+ * One row per address on the Harvous email list: members, and people who only get the emails.
+ * This is the record of who may be emailed. Written by server/utils/email-contacts.ts, which
+ * holds the one rule that matters: nothing automatic ever turns an unsubscribe back on.
+ * On a database that predates it: server/db/manual/create-email-contacts.sql.
+ */
+export const EmailContacts = pgTable('EmailContacts', {
+  id: text('id').primaryKey(),
+  /** Trimmed and lowercased. */
+  email: text('email').notNull(),
+  /** The Harvous account, or null for somebody who only gets the emails. */
+  userId: text('userId'),
+  firstName: text('firstName'),
+  lastName: text('lastName'),
+  /** 'subscribed' | 'unconfirmed' | 'unsubscribed' | 'bounced'. Only 'subscribed' may be emailed. */
+  status: text('status').notNull(),
+  statusChangedAt: ts('statusChangedAt').notNull(),
+  /** Whether the account proved it owns the address. Null = not known. */
+  emailVerified: boolean('emailVerified'),
+  /** 'signup' | 'audienceful': how the address first got here. */
+  source: text('source').notNull(),
+  /** Where the person came from when they signed up. Set once. */
+  signupAttribution: jsonb('signupAttribution').$type<Record<string, string>>(),
+  tags: jsonb('tags').$type<string[]>().notNull().default([]),
+  /** Everything Audienceful held on them, as it was given: custom fields, notes, dates, rates. */
+  audienceful: jsonb('audienceful').$type<Record<string, unknown>>(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('EmailContacts_email_unique').on(table.email),
+  uniqueIndex('EmailContacts_userId_unique').on(table.userId),
+]);
+
 // ─── PushSubscriptions (one row per browser/device that opted into reminders) ──
 // The Web Push endpoint is the identity, not the user: one person has a laptop Chrome, a
 // Home Screen app on their phone, and Safari on a desktop, and each is its own row. Unique on

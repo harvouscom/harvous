@@ -42,6 +42,7 @@ export {
   ChurchSeriesPublishedNotes,
   NoteTemplates,
   UserMetadata,
+  EmailContacts,
   PushSubscriptions,
   ReminderDeliveries,
   Entitlements,

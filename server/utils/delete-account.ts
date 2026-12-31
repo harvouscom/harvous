@@ -20,6 +20,7 @@
  * and reports. The database steps are idempotent, so a retry — or the webhook arriving after
  * the button already ran — is harmless.
  */
+import { personLeft } from './email-contacts';
 import {
   db,
   first,
@@ -246,6 +247,7 @@ function databaseSteps(userId: string): Step[] {
       'clerk user mapping',
       () => db.delete(ClerkUserMapping).where(or(eq(ClerkUserMapping.devUserId, userId), eq(ClerkUserMapping.liveUserId, userId))),
     ],
+    ['email list', () => personLeft(userId)],
     ['metadata', () => byUser(UserMetadata)],
   ];
 }
