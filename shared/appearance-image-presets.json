@@ -8,10 +8,10 @@
     { "id": "halo", "label": "Halo", "file": "ai_bg_050.webp", "mode": "light", "top": "#f8e5b5" },
     { "id": "aurora", "label": "Aurora", "file": "ai_bg_072.webp", "mode": "light", "top": "#f2d9a9" },
     { "id": "cinder", "label": "Cinder", "file": "ai_bg_074.webp", "mode": "dark", "top": "#323e4f" },
-    { "id": "caldera", "label": "Caldera", "file": "ai_bg_046.webp", "mode": "dark", "top": "#89744b" },
+    { "id": "caldera", "label": "Caldera", "file": "ai_bg_046.webp", "mode": "dark", "top": "#fdd78a" },
     { "id": "depths", "label": "Depths", "file": "ai_bg_052.webp", "mode": "dark", "top": "#086274" },
-    { "id": "flare", "label": "Flare", "file": "ai_bg_059.webp", "mode": "dark", "top": "#75747b" },
+    { "id": "flare", "label": "Flare", "file": "ai_bg_059.webp", "mode": "dark", "top": "#e1e0ed" },
     { "id": "twilight", "label": "Twilight", "file": "ai_bg_060.webp", "mode": "dark", "top": "#6b4b39" },
-    { "id": "ember", "label": "Ember", "file": "ai_bg_073.webp", "mode": "dark", "top": "#bb5a2d" }
+    { "id": "ember", "label": "Ember", "file": "ai_bg_073.webp", "mode": "dark", "top": "#ea7138" }
   ]
 }

@@ -131,8 +131,8 @@ export type BgImagePreset = {
   tintDark?: string | null;
   /**
    * The colour along the picture's top edge as a phone crops it, for `#ios-status-edge`
-   * (spa/index.html): what the installed iPhone app paints behind the clock. Dark pictures with
-   * a bright top are darkened until white status bar text reads on them (4.5:1).
+   * (spa/index.html): what the installed iPhone app paints behind the clock. iOS
+   * picks black or white for the clock from this colour, so it can match the picture as it is.
    */
   top?: string | null;
 };
