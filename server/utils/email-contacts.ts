@@ -45,6 +45,23 @@ const mergedTags = (...lists: string[][]): string[] => {
   return [...seen.values()];
 };
 
+/** Adding a tag somebody has under another spelling of its capitals changes nothing. */
+export const withTag = (tags: string[], tag: string): string[] => mergedTags(tags, [tag]);
+export const withoutTag = (tags: string[], tag: string): string[] => tags.filter((t) => t.toLowerCase() !== tag.trim().toLowerCase());
+
+/** The whole list as a spreadsheet, with everything Audienceful held in one last column. */
+export function contactsToCsv(rows: Contact[]): string {
+  const cell = (value: unknown): string => {
+    let s = value == null ? '' : value instanceof Date ? value.toISOString() : typeof value === 'string' ? value : JSON.stringify(value);
+    // People type their own names. A spreadsheet runs a cell that starts like a formula.
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const head = ['email', 'firstName', 'lastName', 'status', 'statusChangedAt', 'member', 'tags', 'createdAt', 'signupAttribution', 'audienceful'];
+  const body = rows.map((r) => [r.email, r.firstName, r.lastName, r.status, r.statusChangedAt, r.userId ? 'yes' : 'no', r.tags.join('; '), r.createdAt, r.signupAttribution, r.audienceful]);
+  return [head, ...body].map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
 /**
  * What a member's row should say, given the row they had (`mine`) and the row that already holds
  * the address (`there`): the same row, two rows to fold into one, or neither.
