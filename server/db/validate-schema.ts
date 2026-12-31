@@ -19,6 +19,12 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   Spaces: ['deletedAt', 'recoveryUntil', 'ministryId', 'audience'],
   ChurchMinistries: ['id', 'orgId', 'name', 'description', 'sortOrder', 'createdByUserId', 'archivedAt', 'createdAt', 'updatedAt'],
   ChurchMinistryStaff: ['id', 'orgId', 'ministryId', 'userId', 'createdByUserId', 'createdAt'],
+  ChurchStaffRosters: ['orgId', 'source', 'createdAt'],
+  ChurchStaff: ['id', 'orgId', 'userId', 'role', 'createdAt', 'updatedAt'],
+  ChurchStaffInvites: [
+    'id', 'orgId', 'email', 'role', 'tokenHash', 'invitedByUserId', 'status', 'acceptedByUserId',
+    'expiresAt', 'createdAt', 'updatedAt',
+  ],
   ChurchContentSubmissions: [
     'id', 'orgId', 'channelSpaceId', 'noteId', 'authorUserId', 'planThreadId', 'status', 'publishAt',
     'reviewedByUserId', 'reviewedAt', 'reviewNote', 'publishedAt', 'createdAt', 'updatedAt',
@@ -395,6 +401,9 @@ async function main() {
     'ChurchJoinLinks',
     'ChurchMinistries',
     'ChurchMinistryStaff',
+    'ChurchStaffRosters',
+    'ChurchStaff',
+    'ChurchStaffInvites',
     'ChurchReviewExercises',
     'ChurchContentSubmissions',
     'StudyPlanStepGuides',

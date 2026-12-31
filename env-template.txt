@@ -1,6 +1,9 @@
 PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_bXV0dWFsLXNwaWRlci0xOC5jbGVyay5hY2NvdW50cy5kZXYk
 # Deprecated Unlimited plan id (retired)
 CLERK_UNLIMITED_PLAN_ID=
+# Set to `harvous` to keep church staff lists in Harvous's database instead of Clerk.
+# Read docs/CLERK_EXIT.md first. Unset = Clerk.
+CHURCH_ROSTER=
 # Polar Billing (merchant of record) — sandbox ids differ from live.
 # Each (plan x interval) is its own Polar Product; see src/lib/billing-plans.ts.
 #   Founding    $45/yr  annual only, first 99 subscribers, lifetime lock

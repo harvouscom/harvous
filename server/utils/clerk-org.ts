@@ -16,12 +16,35 @@
  *
  * Uses raw fetch + CLERK_SECRET_KEY. Fails closed when the key is missing —
  * these are admin-only pipes with no silent fallback.
+ *
+ * **Leaving Clerk:** with `CHURCH_ROSTER=harvous`, each roster function below hands over to
+ * Harvous's own tables (church-roster-store.ts) after copying the church across once. Callers are
+ * unchanged either way. Unset, nothing here touches the database.
  */
 
 export type ClerkOrgSummary = { id: string; name: string; slug: string | null; memberCount?: number };
 import { isMinistryScopableRole } from './church-role-capabilities';
 
 export type ClerkOrgMember = { userId: string; role: string };
+
+/** Church staff lists live in Harvous's database, not Clerk. Off until set on Fly. */
+export function isOwnRosterEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.CHURCH_ROSTER?.trim() === 'harvous';
+}
+
+/**
+ * The store, when it holds this church's list; null when Clerk does. Imported on demand so that
+ * with the setting off this module stays free of the database, as its tests rely on.
+ */
+async function ownRosterFor(orgId: string) {
+  if (!isOwnRosterEnabled()) return null;
+  const store = await import('./church-roster-store');
+  const owned = await store.ensureOwnRoster(orgId, {
+    members: () => fetchMembershipsFromClerk(orgId),
+    invites: () => fetchPendingInvitationsFromClerk(orgId),
+  });
+  return owned ? store : null;
+}
 
 /**
  * Standard Clerk Organizations membership ceiling (free / non-Enhanced).
@@ -207,6 +230,11 @@ export async function fetchClerkOrgMemberships(orgId: string): Promise<ClerkOrgM
 }
 
 async function fetchClerkOrgMembershipsUncached(orgId: string): Promise<ClerkOrgMember[]> {
+  const own = await ownRosterFor(orgId);
+  return own ? own.listOwnMembers(orgId) : fetchMembershipsFromClerk(orgId);
+}
+
+async function fetchMembershipsFromClerk(orgId: string): Promise<ClerkOrgMember[]> {
   const key = clerkSecretKey();
   const members: ClerkOrgMember[] = [];
   let offset = 0;
@@ -294,6 +322,11 @@ async function clerkFetch(path: string, init?: RequestInit): Promise<Response> {
 export async function fetchClerkOrgPendingInvitations(
   orgId: string,
 ): Promise<ClerkOrgInvitation[]> {
+  const own = await ownRosterFor(orgId);
+  return own ? own.listOwnInvites(orgId) : fetchPendingInvitationsFromClerk(orgId);
+}
+
+async function fetchPendingInvitationsFromClerk(orgId: string): Promise<ClerkOrgInvitation[]> {
   const response = await clerkFetch(
     `/organizations/${orgId}/invitations?status=pending&limit=${MEMBERSHIPS_PAGE_SIZE}`,
   );
@@ -323,6 +356,10 @@ export async function createClerkOrganization(input: {
   name: string;
   createdByUserId: string;
 }): Promise<ClerkOrgSummary> {
+  if (isOwnRosterEnabled()) {
+    const store = await import('./church-roster-store');
+    return { id: await store.createOwnRoster(input), name: input.name, slug: null };
+  }
   const response = await clerkFetch('/organizations', {
     method: 'POST',
     body: JSON.stringify({
@@ -341,6 +378,10 @@ export async function createClerkOrganization(input: {
 
 /** Undo `createClerkOrganization` when the rest of an approval fails. Best-effort. */
 export async function deleteClerkOrganization(orgId: string): Promise<void> {
+  if (isOwnRosterEnabled()) {
+    const store = await import('./church-roster-store');
+    if (await store.isOwnRoster(orgId)) return store.deleteOwnRoster(orgId);
+  }
   const response = await clerkFetch(`/organizations/${orgId}`, { method: 'DELETE' });
   if (!response.ok && response.status !== 404) throw classifyClerkFailure(response.status);
 }
@@ -352,6 +393,8 @@ export async function createClerkOrgInvitation(input: {
   inviterUserId: string;
   role?: string;
 }): Promise<ClerkOrgInvitation> {
+  const own = await ownRosterFor(input.orgId);
+  if (own) return own.createOwnInvite(input);
   const response = await clerkFetch(`/organizations/${input.orgId}/invitations`, {
     method: 'POST',
     body: JSON.stringify({
@@ -397,6 +440,8 @@ export async function revokeClerkOrgInvitation(input: {
   invitationId: string;
   requestingUserId: string;
 }): Promise<void> {
+  const own = await ownRosterFor(input.orgId);
+  if (own) return own.revokeOwnInvite(input.orgId, input.invitationId);
   const response = await clerkFetch(
     `/organizations/${input.orgId}/invitations/${input.invitationId}/revoke`,
     { method: 'POST', body: JSON.stringify({ requesting_user_id: input.requestingUserId }) },
@@ -413,14 +458,19 @@ export async function revokeClerkOrgInvitation(input: {
  *
  * Roles are the source of every church capability (see
  * church-role-capabilities.ts), so this is the one write that can hand someone
- * the teaching plan or take it away. Clerk is the record; Harvous never stores
- * a role of its own to drift from it.
+ * the teaching plan or take it away. One record at a time: Clerk's, or once the
+ * church has moved, `ChurchStaff`. Never both.
  */
 export async function updateClerkOrgMemberRole(
   orgId: string,
   userId: string,
   role: string,
 ): Promise<void> {
+  const own = await ownRosterFor(orgId);
+  if (own) {
+    await own.setOwnMemberRole(orgId, userId, role);
+    return invalidateClerkOrgMemberships(orgId);
+  }
   const response = await clerkFetch(`/organizations/${orgId}/memberships/${userId}`, {
     method: 'PATCH',
     body: JSON.stringify({ role }),
@@ -432,6 +482,11 @@ export async function updateClerkOrgMemberRole(
 }
 
 export async function removeClerkOrgMember(orgId: string, userId: string): Promise<void> {
+  const own = await ownRosterFor(orgId);
+  if (own) {
+    await own.removeOwnMember(orgId, userId);
+    return invalidateClerkOrgMemberships(orgId);
+  }
   const response = await clerkFetch(`/organizations/${orgId}/memberships/${userId}`, {
     method: 'DELETE',
   });

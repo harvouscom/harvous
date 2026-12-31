@@ -87,6 +87,8 @@ const NON_PROTOTYPE_PREFIXES = [
   '/churches/join/',
   // "Bring your church to Harvous" — the one page under `/churches` itself.
   '/churches/start',
+  // A church staff invite, `/churches/team/{token}`.
+  '/churches/team/',
   // A family invite, `/family/join/{token}` — same reasoning; there is no `/family` page.
   '/family/join/',
   // A parent's link to move a child notebook into the teen's own account.
@@ -126,6 +128,7 @@ export function isPublicAppPath(pathname: string): boolean {
       logical.startsWith('/discover/') ||
       logical.startsWith('/churches/join/') ||
       logical === '/churches/start' ||
+      logical.startsWith('/churches/team/') ||
       logical.startsWith('/family/join/') ||
       logical.startsWith('/family/notebook/') ||
       logical === '/upgrade' ||

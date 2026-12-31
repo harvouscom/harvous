@@ -55,6 +55,7 @@ describe('pending auth redirect validation', () => {
     expect(validatePendingAuthDestination('/churches/start', origin)).toBe('/churches/start');
     expect(validatePendingAuthDestination('/churches/start/x', origin)).toBe(null);
     expect(validatePendingAuthDestination('/churches', origin)).toBe(null);
+    expect(validatePendingAuthDestination('/churches/team/AbC_d-1', origin)).toBe('/churches/team/AbC_d-1');
   });
 
   it.each([

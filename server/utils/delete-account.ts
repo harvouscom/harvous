@@ -45,6 +45,8 @@ import {
   Challenges,
   ChurchMemberships,
   ChurchMinistryStaff,
+  ChurchStaff,
+  ChurchStaffInvites,
   ChurchContentSubmissions,
   ChurchServiceChoices,
   ChurchApplications,
@@ -201,6 +203,12 @@ function databaseSteps(userId: string): Step[] {
     ['discover installs', () => byUser(DiscoverInstalls)],
     ['church memberships', () => byUser(ChurchMemberships)],
     ['ministry staff', () => byUser(ChurchMinistryStaff)],
+    ['church staff', () => byUser(ChurchStaff)],
+    // Carries their email address. Invites they sent stay: those hold someone else's.
+    [
+      'church staff invites',
+      () => db.delete(ChurchStaffInvites).where(eq(ChurchStaffInvites.acceptedByUserId, userId)),
+    ],
     ['church service choice', () => byUser(ChurchServiceChoices)],
     // A request to bring a church carries the applicant's role, email and notes. An approved one
     // has already done its job (the church exists and stays); none of them outlives its sender.
