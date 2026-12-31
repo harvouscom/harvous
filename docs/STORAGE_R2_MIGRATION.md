@@ -1,8 +1,8 @@
 # Phase C: Supabase Storage → Cloudflare R2
 
-**Status: live on R2 (2026-12-26); runbook steps 1 to 6 done.** All 5,004 files were copied. The
+**Status: done. Live on R2 since 2026-12-26; Supabase closed 2026-12-31 and its code removed.** Kept as a record: the copy and rewrite code, its workflow and the Supabase half of `object-storage.ts` no longer exist. All 5,004 files were copied. The
 `note-attachments` bucket turned out never to have been created in Supabase, so there were no images
-to copy and no saved addresses to rewrite. Steps 7 and 8 are left. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
+to copy and no saved addresses to rewrite. Drafted 2026-08-27. Part of [INFRA_ENDGAME.md](INFRA_ENDGAME.md).
 Prerequisite: [Phase A](CLOUDFLARE_MIGRATION.md) complete — public attachment
 URLs move behind `app.harvous.com`, which requires the Worker.
 

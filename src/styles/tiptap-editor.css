@@ -151,7 +151,7 @@
   margin-bottom: 0 !important;
 }
 
-/* Inline note images (Supabase Storage URLs) */
+/* Inline note images (/attachments/, served by the Worker) */
 .tiptap-content .ProseMirror img {
   display: block;
   max-width: 400px;

@@ -116,13 +116,10 @@ declare global {
 }
 
 interface ImportMetaEnv {
-  /** Supabase Postgres pooler URL (port 6543) */
+  /** Development or test Postgres. Production uses PLANETSCALE_DATABASE_URL (server/db/url.ts). */
   readonly SUPABASE_DATABASE_URL?: string;
-  /** Supabase Postgres direct URL (port 5432, for drizzle-kit migrations) */
+  /** The same database, for drizzle-kit and the maintenance scripts. */
   readonly SUPABASE_DIRECT_URL?: string;
-  /** Supabase project URL — API Realtime broadcast (server) */
-  readonly SUPABASE_URL?: string;
-  readonly SUPABASE_SERVICE_ROLE_KEY?: string;
   /** Where live updates connect, e.g. wss://app.harvous.com. Unset: no live updates, lists poll. */
   readonly VITE_REALTIME_ORIGIN?: string;
 

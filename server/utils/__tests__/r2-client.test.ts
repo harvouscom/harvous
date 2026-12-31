@@ -5,7 +5,7 @@ import { createHash } from 'crypto';
 import { createServer, type IncomingMessage, type Server } from 'http';
 import type { AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { r2Delete, r2Exists, r2List, r2Put, r2SignedUrl } from '../r2-client';
+import { r2Delete, r2List, r2Put, r2SignedUrl } from '../r2-client';
 
 type Reply = { status?: number; headers?: Record<string, string>; body?: string };
 
@@ -81,10 +81,8 @@ describe('r2-client', () => {
 
   it('tells a missing object from a refused request', async () => {
     reply = () => ({ status: 404 });
-    expect(await r2Exists('b', 'k')).toBe(false);
     await expect(r2Delete('b', 'k')).resolves.toBeUndefined();
     reply = () => ({ status: 403 });
-    await expect(r2Exists('b', 'k')).rejects.toThrow(/403/);
     await expect(r2Delete('b', 'k')).rejects.toThrow(/403/);
   });
 

@@ -8,7 +8,7 @@
  *   4. the legacy 301/302 redirects (were [[redirects]] blocks in netlify.toml)
  *   5. SPA fallback + static hosting (the `assets` binding in wrangler.jsonc)
  *
- * Everything else — Fly, Supabase, Clerk, Polar — is untouched. The SPA, the native
+ * Everything else — Fly, PlanetScale, Clerk, Polar — is untouched. The SPA, the native
  * app, and the offline queue keep calling app.harvous.com and must not be able to
  * tell the difference.
  */
@@ -22,10 +22,8 @@ interface Env {
   ASSETS: Fetcher;
   /** https://harvous.fly.dev — set in wrangler.jsonc, per-env. */
   API_ORIGIN: string;
-  /** Inline note images. Unbound until the R2 bucket exists (docs/STORAGE_R2_MIGRATION.md). */
+  /** Inline note images. See docs/STORAGE_R2_MIGRATION.md. */
   ATTACHMENTS?: R2Bucket;
-  /** Where an image not in R2 yet is still served from. Removed when Supabase is. */
-  LEGACY_ATTACHMENTS_ORIGIN?: string;
   /** Live updates, one room per topic (docs/REALTIME_DURABLE_OBJECTS.md). */
   REALTIME: DurableObjectNamespace;
   /** Shared with the API. Set by cloudflare-deploy.yml; without it nothing can be published. */
@@ -155,9 +153,9 @@ const ATTACHMENTS_PREFIX = '/attachments/';
 /**
  * Inline note images: /attachments/<userId>/<noteId>/<uuid>.jpg
  *
- * Public by design, as the Supabase bucket was — the address is in the note's HTML, and shared
+ * Public by design — the address is in the note's HTML, and shared
  * notes are read signed out. A key is a random UUID and is never written twice, so a hit can be
- * cached forever; a miss must not be, because the object may be about to be copied in.
+ * cached forever; a miss must not be, because the upload may still be on its way.
  */
 async function serveAttachment(request: Request, env: Env, url: URL): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -185,12 +183,6 @@ async function serveAttachment(request: Request, env: Env, url: URL): Promise<Re
     return new Response(request.method === 'HEAD' ? null : object.body, { headers });
   }
 
-  if (env.LEGACY_ATTACHMENTS_ORIGIN) {
-    const legacy = await fetch(`${env.LEGACY_ATTACHMENTS_ORIGIN}/${path}`, { method: request.method });
-    if (legacy.ok) {
-      return new Response(legacy.body, { headers: attachmentHeaders(legacy.headers.get('content-type')) });
-    }
-  }
   return attachmentNotFound();
 }
 
