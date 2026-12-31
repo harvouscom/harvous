@@ -3,17 +3,17 @@
  * (docs/STORAGE_R2_MIGRATION.md).
  *
  * Setting the three `R2_*` variables is the switch. Before that, everything here is Supabase as
- * it always was. After it, new files go to R2 only, and until the Supabase keys are removed:
+ * it always was. After it, everything here is R2 only.
  *
- * - a file not copied yet is still found, so there is no gap between switching and copying;
- * - a delete reaches both stores, because a deleted account's files must not survive in the
- *   one we are leaving.
+ * Until 2026-12-31 a delete also had to reach Supabase, which went read-only with its database three
+ * days before: the nightly backup failed on it, and with Supabase closed no backup could have been
+ * deleted at all. Every file is in R2, and Supabase's copies go when that account closes.
  *
- * Once Supabase is gone, the Supabase half of this file goes with it.
+ * Once it has, the Supabase half of this file goes too.
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { isR2Configured, r2Delete, r2Exists, r2List, r2Put, r2SignedUrl } from './r2-client';
+import { isR2Configured, r2Delete, r2List, r2Put, r2SignedUrl } from './r2-client';
 
 export type StorageBucket = 'note-attachments' | 'library-files' | 'user-exports';
 
@@ -107,16 +107,12 @@ export async function listSupabaseObjects(
   return objects;
 }
 
-/** Keys under a folder, from every store that may still hold some. */
+/** Keys under a folder. */
 export async function listObjectKeys(bucket: StorageBucket, folder = ''): Promise<string[]> {
-  const keys = new Set<string>();
-  if (isR2Configured()) {
-    for (const object of await r2List(r2BucketName(bucket), folder ? `${folder}/` : '')) keys.add(object.key);
-  }
-  if (supabaseStorage()) {
-    for (const object of await listSupabaseObjects(bucket, folder)) keys.add(object.key);
-  }
-  return [...keys];
+  const objects = isR2Configured()
+    ? await r2List(r2BucketName(bucket), folder ? `${folder}/` : '')
+    : await listSupabaseObjects(bucket, folder);
+  return objects.map((object) => object.key);
 }
 
 export async function removeObjects(bucket: StorageBucket, keys: string[]): Promise<void> {
@@ -125,20 +121,15 @@ export async function removeObjects(bucket: StorageBucket, keys: string[]): Prom
     for (let i = 0; i < keys.length; i += DELETE_CONCURRENCY) {
       await Promise.all(keys.slice(i, i + DELETE_CONCURRENCY).map((key) => r2Delete(r2BucketName(bucket), key)));
     }
+    return;
   }
-  const supabase = supabaseStorage();
-  if (supabase) {
-    const { error } = await supabase.from(bucket).remove(keys);
-    if (error) throw new Error(`delete failed: ${error.message}`);
-  }
+  const { error } = await requireSupabaseStorage().from(bucket).remove(keys);
+  if (error) throw new Error(`delete failed: ${error.message}`);
 }
 
-/** Short-lived download link, from whichever store holds the file. */
+/** Short-lived download link. */
 export async function signedObjectUrl(bucket: StorageBucket, key: string, ttlSeconds: number): Promise<string> {
-  const supabase = supabaseStorage();
-  if (isR2Configured() && (!supabase || (await r2Exists(r2BucketName(bucket), key)))) {
-    return r2SignedUrl(r2BucketName(bucket), key, ttlSeconds);
-  }
+  if (isR2Configured()) return r2SignedUrl(r2BucketName(bucket), key, ttlSeconds);
   const { data, error } = await requireSupabaseStorage().from(bucket).createSignedUrl(key, ttlSeconds);
   if (error || !data?.signedUrl) throw new Error(`sign failed: ${error?.message ?? 'no url returned'}`);
   return data.signedUrl;

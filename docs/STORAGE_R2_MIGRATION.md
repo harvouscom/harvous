@@ -69,10 +69,11 @@ through the Worker.
    signed out through a shared link, upload and open a PDF in Resources.
 5. Run the workflow: `copy` without apply, then with it, until `remaining` is 0 for all three.
 6. Run it again with `rewrite`, without apply, read the table and row counts, then with it.
-7. Leave both stores for two weeks. Then run `copy` and `rewrite` once more. `rewrite` should find
-   nothing; if it does, a device saved an old address back.
-8. After Phase D, when Supabase closes: remove `LEGACY_ATTACHMENTS_ORIGIN`, the Supabase half of
-   `object-storage.ts`, the workflow, its endpoint and `storage-migration.ts`. Keep
+7. **Changed 2026-12-31.** Supabase Storage went read-only with its database on 2026-12-28, so nothing
+   there can have changed since the last report (5,004 files, all in R2, no old addresses in notes). A
+   second `copy` and `rewrite` is not needed. `object-storage.ts` uses only R2 now, because a delete that
+   also had to reach Supabase failed the nightly backup.
+8. When Supabase is closed, delete the Supabase half of `object-storage.ts`, the workflow, its endpoint and `storage-migration.ts`. Keep
    `note-attachment-url.ts` for locked notes.
 
 Rollback, up to step 8: before step 6, unset the three secrets, and files uploaded to R2 since the
