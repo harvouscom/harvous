@@ -591,6 +591,7 @@ export async function buildLeafDocument(
       artifacts,
       chains: [],
       rules: [],
+      drafts: [],
       diagnostics: [],
     }),
     'canonical',

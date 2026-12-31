@@ -215,7 +215,7 @@
     "fast-xml-parser": "^5.8.0",
     "fuse.js": "^7.4.2",
     "hono": "^4.12.1",
-    "interleaf": "0.4.2",
+    "interleaf": "0.20.2",
     "isomorphic-dompurify": "^2.22.0",
     "js-yaml": "^4.1.1",
     "jszip": "^3.10.1",
