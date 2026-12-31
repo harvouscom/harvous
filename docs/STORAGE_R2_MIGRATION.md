@@ -35,9 +35,9 @@ assume in practice (the helpers use the service client).
 | Old image address to new | `src/utils/note-attachment-url.ts` |
 | Copy, and rewrite of saved addresses | `server/utils/storage-migration.ts`, run from the "Storage migration to R2" GitHub workflow |
 
-Setting `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on Fly is the switch. While the
-Supabase settings are still there too, a file not copied yet is found in Supabase, and deletes go to
-both stores. There is no window in which a file is unreachable, so nothing needs a quiet period.
+Setting `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` on Fly is the switch.
+After it, files are written to, read from and deleted in R2 only (since 2026-12-31; until then Supabase
+was read and deleted from too).
 
 Buckets are `harvous-note-attachments`, `harvous-library-files` and `harvous-user-exports`: the
 Cloudflare account is shared with other projects. All three are private. Images are public only
