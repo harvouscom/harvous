@@ -17,7 +17,7 @@
   "workers_dev": true,
 
   "vars": {
-    // Fly directly, for the same reason (see support-notify-check.yml).
+    // Fly directly, for the same reason.
     "HARVOUS_API": "https://harvous.fly.dev",
     "HARVOUS_APP": "https://app.harvous.com",
     "HMC_SITE": "https://heresmychurch.com",

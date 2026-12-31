@@ -27,6 +27,8 @@ export interface OutgoingEmail {
   from?: string;
   /** Where "Reply" goes, when it should not be the sender. */
   replyTo?: string;
+  /** Extra headers, such as X-Harvous-HQ. */
+  headers?: Record<string, string>;
 }
 
 export type SendResult =
@@ -45,6 +47,7 @@ export async function sendCloudflareEmail(config: CloudflareEmailConfig, email: 
       body: JSON.stringify({
         from: email.from ?? NOTICE_FROM, to: email.to, subject: email.subject, html: email.html, text: email.text,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+        ...(email.headers ? { headers: email.headers } : {}),
       })
     });
   } catch (error) {

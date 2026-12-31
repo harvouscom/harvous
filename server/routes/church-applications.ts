@@ -56,7 +56,7 @@ async function clerkContact(userId: string): Promise<{ name: string | null; emai
 /** Fire and forget: the request is saved; telling the team must never hold up or fail the response. */
 function pingTeam(job: () => Promise<unknown>) {
   if (!isChurchRequestNotifyConfigured()) {
-    console.warn('[church-request-notify] no email or Slack settings; the team was not told.');
+    console.warn('[church-request-notify] no email settings; the team was not told.');
     return;
   }
   void job().catch((error) => console.error('[church-request-notify]', error));
