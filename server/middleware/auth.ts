@@ -20,6 +20,7 @@ import { ClerkUserMapping } from '../db/schema';
 import { mergeDevUserIntoLive } from '../utils/merge-user-into-live';
 import { HTTPException } from 'hono/http-exception';
 import type { Auth, AuthenticatedAuth } from './types';
+import { hasOwnSessionCookie, isBetterAuthEnabled } from '../auth/config';
 
 const NULL_AUTH: Auth = {
   userId: null,
@@ -132,6 +133,23 @@ export async function clerkAuth(c: Context, next: Next) {
     c.set('auth', NULL_AUTH);
     c.set('cronAuthed', true);
     return next();
+  }
+
+  /*
+   * Harvous's own session first, Clerk second, while people move from one to the other
+   * (docs/CLERK_EXIT.md). Child account management still asks for a Clerk token by hand, below.
+   */
+  if (isBetterAuthEnabled() && hasOwnSessionCookie(c.req.header('Cookie')) && !c.req.path.startsWith('/api/child-accounts/')) {
+    try {
+      const { ownSessionUserId } = await import('../auth/better-auth');
+      const userId = await ownSessionUserId(c.req.raw.headers);
+      if (userId) {
+        c.set('auth', { userId, has: () => false, source: 'harvous' } satisfies Auth);
+        return next();
+      }
+    } catch (error) {
+      console.error('[auth] own session lookup failed:', error instanceof Error ? error.message : error);
+    }
   }
 
   // Child account management requires an explicit parent session token.
