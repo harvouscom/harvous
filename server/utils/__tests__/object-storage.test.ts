@@ -1,16 +1,17 @@
 /**
- * The rules that hold while files live in two stores at once (docs/STORAGE_R2_MIGRATION.md).
+ * The rules for moving files from one store to the other (docs/STORAGE_R2_MIGRATION.md).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Files = Map<string, { body: Uint8Array; contentType: string }>;
-const supabase = vi.hoisted(() => ({ buckets: {} as Record<string, Files> }));
+const supabase = vi.hoisted(() => ({ buckets: {} as Record<string, Files>, down: false }));
 const r2 = vi.hoisted(() => ({ buckets: {} as Record<string, Files>, configured: false }));
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     storage: {
       from: (bucket: string) => {
+        if (supabase.down) throw new Error('The database is currently in read-only mode.');
         const files = (supabase.buckets[bucket] ??= new Map());
         return {
           upload: async (key: string, body: Uint8Array, o: { contentType: string }) => {
@@ -73,6 +74,7 @@ const put = (bucket: 'library-files' | 'user-exports' | 'note-attachments', key:
 
 beforeEach(() => {
   supabase.buckets = {};
+  supabase.down = false;
   r2.buckets = {};
   r2.configured = false;
   vi.stubEnv('SUPABASE_URL', 'https://example.supabase.co');
@@ -87,24 +89,22 @@ describe('object storage during the move', () => {
     expect(r2.buckets).toEqual({});
   });
 
-  it('opens a file from before the switch, before and after it is copied', async () => {
+  it('opens a copied file from R2', async () => {
     await put('library-files', 'u/i/old.pdf');
     r2.configured = true;
-    expect(await storage.signedObjectUrl('library-files', 'u/i/old.pdf', 60)).toBe('supabase:u/i/old.pdf');
     await copyStorageToR2({ apply: true });
     expect(await storage.signedObjectUrl('library-files', 'u/i/old.pdf', 60)).toBe('r2:u/i/old.pdf');
   });
 
-  it("removes a deleted account's files from both stores, and only theirs", async () => {
+  it("removes a deleted account's files, and only theirs, with Supabase read-only or closed", async () => {
+    r2.configured = true;
     await put('user-exports', 'user_1/2026-12-01.csv');
     await put('user-exports', 'user_12/2026-12-01.csv');
-    r2.configured = true;
-    await put('user-exports', 'user_1/2026-12-02.csv');
+    supabase.down = true;
     const keys = await storage.listObjectKeys('user-exports', 'user_1');
-    expect(keys.sort()).toEqual(['user_1/2026-12-01.csv', 'user_1/2026-12-02.csv']);
+    expect(keys).toEqual(['user_1/2026-12-01.csv']);
     await storage.removeObjects('user-exports', keys);
-    expect([...supabase.buckets['user-exports'].keys()]).toEqual(['user_12/2026-12-01.csv']);
-    expect(r2.buckets['harvous-user-exports'].size).toBe(0);
+    expect([...r2.buckets['harvous-user-exports'].keys()]).toEqual(['user_12/2026-12-01.csv']);
   });
 });
 
