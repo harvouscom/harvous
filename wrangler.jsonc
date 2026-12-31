@@ -55,9 +55,7 @@
   },
 
   "vars": {
-    "API_ORIGIN": "https://harvous.fly.dev",
-    // Serves any image R2 does not have yet. Delete with the Supabase project.
-    "LEGACY_ATTACHMENTS_ORIGIN": "https://mhriprqpyvhjgdssjlfl.supabase.co/storage/v1/object/public/note-attachments"
+    "API_ORIGIN": "https://harvous.fly.dev"
   },
 
   // Inline note images, served at /attachments/* (docs/STORAGE_R2_MIGRATION.md). Repeated in
@@ -101,8 +99,7 @@
       "name": "harvous-app-staging",
       "observability": { "enabled": true },
       "vars": {
-        "API_ORIGIN": "https://harvous.fly.dev",
-        "LEGACY_ATTACHMENTS_ORIGIN": "https://mhriprqpyvhjgdssjlfl.supabase.co/storage/v1/object/public/note-attachments"
+        "API_ORIGIN": "https://harvous.fly.dev"
       },
       "r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "harvous-note-attachments" }],
       "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "RealtimeRoom" }] },

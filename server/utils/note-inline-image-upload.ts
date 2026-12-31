@@ -5,7 +5,6 @@
 import { randomUUID } from 'crypto';
 import { NOTE_ATTACHMENTS_PATH } from '@/utils/note-attachment-url';
 import { isObjectStorageConfigured, putObject } from './object-storage';
-import { isR2Configured } from './r2-client';
 
 async function loadSharp() {
   const { default: sharp } = await import('sharp');
@@ -34,16 +33,12 @@ const ALLOWED_MIME = new Set([
 ]);
 
 /**
- * The address saved into the note's HTML, permanently. On R2 it is on the app's own origin, so
+ * The address saved into the note's HTML, permanently. It is on the app's own origin, so
  * the next storage move will not have to edit anyone's notes.
  */
 export function publicNoteAttachmentUrl(storagePath: string): string {
-  if (isR2Configured()) {
-    const origin = process.env.PUBLIC_APP_ORIGIN?.trim().replace(/\/+$/, '') || 'https://app.harvous.com';
-    return `${origin}${NOTE_ATTACHMENTS_PATH}${storagePath}`;
-  }
-  const base = process.env.SUPABASE_URL?.trim().replace(/\/$/, '') ?? '';
-  return `${base}/storage/v1/object/public/${NOTE_ATTACHMENTS_BUCKET}/${storagePath}`;
+  const origin = process.env.PUBLIC_APP_ORIGIN?.trim().replace(/\/+$/, '') || 'https://app.harvous.com';
+  return `${origin}${NOTE_ATTACHMENTS_PATH}${storagePath}`;
 }
 
 /**

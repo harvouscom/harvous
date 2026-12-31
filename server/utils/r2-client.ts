@@ -95,14 +95,6 @@ export async function r2Put(
   if (etag !== expected) throw new Error(`R2 upload failed: checksum mismatch`);
 }
 
-export async function r2Exists(bucket: string, key: string): Promise<boolean> {
-  const { client, endpoint } = requireR2();
-  const response = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: 'HEAD' });
-  if (response.status === 404) return false;
-  if (!response.ok) throw await failure('lookup', response);
-  return true;
-}
-
 export async function r2Delete(bucket: string, key: string): Promise<void> {
   const { client, endpoint } = requireR2();
   const response = await client.fetch(`${endpoint}/${bucket}/${encodeKey(key)}`, { method: 'DELETE' });

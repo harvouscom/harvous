@@ -34,7 +34,6 @@ they're added in section 3 before their access starts.
 | System | What it holds | Who can reach it |
 |---|---|---|
 | PlanetScale (Postgres + backups) | All notebook data | Owner account; the API's server-only connection |
-| Supabase (until it is closed in January 2027) | The copy from before the move, read-only | Owner account |
 | Fly.io (`harvous` API) | Processes requests; holds secrets | Owner account |
 | Cloudflare (Workers, CDN) | Serves the child and parent sites; edge logs | Owner account |
 | Clerk | The parent's sign-in only | Owner account |
@@ -45,9 +44,8 @@ they're added in section 3 before their access starts.
 
 - **Accounts.** Only the coordinator holds production accounts for the systems in section 2.
   Each uses a unique password and two-factor authentication. Status, checked 12 November 2026:
-  - **GitHub:** on (authenticator app). GitHub is also the sign-in for PlanetScale, Supabase and Cloudflare, so it
+  - **GitHub:** on (authenticator app). GitHub is also the sign-in for PlanetScale and Cloudflare, so it
     is the key account.
-  - **Supabase:** on (passkey, with recovery codes).
   - **Cloudflare:** its own two-factor is off; sign-in goes through GitHub. Turn Cloudflare's on as
     well, in case a password sign-in exists.
   - **Fly.io:** no password at all; sign-in only through the linked identity (derekj@hey.com, the
@@ -128,7 +126,7 @@ No provider may receive children's information until Harvous has checked that it
 and holds its written assurance, normally a data processing agreement. Current list and status:
 see "§312.8: security program and provider assurances" in the review. Copies and an index are kept
 in iCloud Drive › Harvous Compliance › Provider agreements. Status on 12 November 2026:
-- **Supabase, Cloudflare, Clerk and KWS:** DPAs incorporated in their terms, so they're in force.
+- **Cloudflare, Clerk and KWS:** DPAs incorporated in their terms, so they're in force.
 - **PlanetScale** (added December 2026): [DPA](https://planetscale.com/legal/data-processing-addendum)
   incorporated in its terms. Save a copy in the records folder before the move.
 - **PostHog:** DPA signed.

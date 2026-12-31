@@ -3,8 +3,8 @@
 **Status: Phase A (Cloudflare front + Fly API) cut over — see CLOUDFLARE_MIGRATION.md for its
 cleanup, all done as of 2026-11-22: Netlify site deleted, Netlify files out of the repo, CSRF
 enforcing. Phase C (storage) is live on R2 since 2026-12-26. Phase B (live updates) is on
-Cloudflare since 2026-12-26. Phase D (database) is live on PlanetScale since 2026-12-28. What is left is
-closing Supabase before 12 January 2027.** Drafted 2026-08-27, prices and the Phase D options checked again 2026-12-26.
+Cloudflare since 2026-12-26. Phase D (database) is live on PlanetScale since 2026-12-28. Supabase was
+closed on 2026-12-31, which finishes the plan.** Drafted 2026-08-27, prices and the Phase D options checked again 2026-12-26.
 
 **Goal, set by Derek 2026-12-26: stop paying for Supabase.** All three remaining phases are needed
 for that, so Phase D is no longer optional.

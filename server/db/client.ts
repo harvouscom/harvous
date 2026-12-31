@@ -77,8 +77,7 @@ function isTransactionPooler(url: string): boolean {
 
 function createDb() {
   // Prefer the pooler URL (port 6543) for runtime queries.
-  // SUPABASE_DIRECT_URL (port 5432) is for drizzle-kit migrations only.
-  // databaseUrl() picks PlanetScale instead once HARVOUS_DATABASE says so.
+  // databaseUrl() picks PlanetScale when HARVOUS_DATABASE says so, as it does on Fly.
   const url = databaseUrl();
   if (!url) throw new Error('Missing SUPABASE_DIRECT_URL or SUPABASE_DATABASE_URL environment variable');
 

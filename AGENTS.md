@@ -19,7 +19,7 @@ npm run test:e2e                       # General Playwright suite
 npm run lighthouse:a11y  # Build SPA, vite preview, Lighthouse accessibility (must score 100); use `-- --skip-build` to skip build
 npm run bible:generate -- NASB     # Generate NASB.json (NASB 1995) via Claude (needs ANTHROPIC_API_KEY in .env); resumes from partial
 npm run bible:generate:all         # Generate NASB 1995 / CSB / AMP / MSG in sequence via Claude
-npx tsx server/scripts/seed-bible-verses.ts NASB   # Import server/data/bibles/NASB.json (NASB 1995) into Supabase BibleVerses
+npx tsx server/scripts/seed-bible-verses.ts NASB   # Import server/data/bibles/NASB.json (NASB 1995) into BibleVerses
 npx tsx server/scripts/backfill-collections-from-threads.ts --dry-run   # Preview thread titles → Notes.primaryCollection / secondaryCollections; omit --dry-run after staging
 npm run native:xcodegen           # Optional: force XcodeGen; usually runs via postinstall / precommit
 ```
@@ -190,10 +190,9 @@ new tables with `ALTER TABLE … ENABLE ROW LEVEL SECURITY`), and merge it. Then
 with the file's name: first `check`, which runs it and undoes it, then `apply`. Do this before deploying code that
 needs it, and run `npm run db:check` pre-commit.
 
-**Not the live database any more:** `SUPABASE_DATABASE_URL` and `SUPABASE_DIRECT_URL`, in Fly and in each `.env`,
-point at the read-only copy left on Supabase, which closes in January 2027. `db:push`, the `*:schema:apply` scripts
-and the other maintenance scripts still read them, so against production they fail or show old data. They work with
-a local Postgres in those variables.
+**`SUPABASE_DATABASE_URL` and `SUPABASE_DIRECT_URL` are leftover names for your local or test Postgres.** Supabase was
+closed on 2026-12-31, so an `.env` that still holds a `supabase` address connects to nothing. `db:push`, the
+`*:schema:apply` scripts and the other maintenance scripts read these variables, so they never reach the live database.
 
 Row-Level Security is on for every table, with no policies. The API connects as the tables' owner, which bypasses it, and no browser or native client talks to the database.
 

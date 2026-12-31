@@ -1,10 +1,9 @@
 /**
- * Which database the API uses while it moves from Supabase to PlanetScale (docs/POSTGRES_EXIT.md).
+ * Which database the API uses (docs/POSTGRES_EXIT.md).
  *
- * `HARVOUS_DATABASE=planetscale` is the switch. It is separate from the connection strings so that
- * moving over, or back, never involves handling a password: both strings stay in Fly throughout.
- *
- * No imports, so scripts/database-move/driver.mjs can load this file on its own.
+ * `HARVOUS_DATABASE=planetscale`, set on Fly, is the live one. Without it, `SUPABASE_DATABASE_URL`
+ * names whatever Postgres you develop or test against; the name is left over from Supabase, which
+ * was closed on 2026-12-31.
  */
 
 type Env = Record<string, string | undefined>;
@@ -15,7 +14,7 @@ export function databaseProvider(env: Env = process.env): 'planetscale' | 'supab
 
 export function databaseUrl(env: Env = process.env): string | undefined {
   if (databaseProvider(env) === 'supabase') return env.SUPABASE_DATABASE_URL ?? env.SUPABASE_DIRECT_URL;
-  // Never fall back to Supabase here: after the move that would write to the old copy.
+  // Never fall back here: production would quietly use some other database.
   if (!env.PLANETSCALE_DATABASE_URL) throw new Error('HARVOUS_DATABASE is planetscale but PLANETSCALE_DATABASE_URL is not set');
   return planetScaleRuntimeUrl(env.PLANETSCALE_DATABASE_URL);
 }
