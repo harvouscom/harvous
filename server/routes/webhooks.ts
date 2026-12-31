@@ -14,7 +14,7 @@ import { handleAPIError } from '@/utils/error-handling';
 import { invalidateUserCache } from '../utils/user-cache';
 import { personJoinedOrChanged } from '../utils/email-contacts';
 import { firstHeaderValue } from '../utils/polar-client';
-import { deleteAccountData } from '../utils/delete-account';
+import { deleteAccountData, deleteOwnSignIn } from '../utils/delete-account';
 import {
   polarBillingIntent,
   productIdFromPolarData,
@@ -303,6 +303,7 @@ async function handleUserDeleted(event: ClerkUserWebhookEvent): Promise<void> {
   const userId = event.data.id;
   if (!userId) return;
   const { failures } = await deleteAccountData(userId);
+  await deleteOwnSignIn(userId);
   console.log('User deleted in Clerk:', userId, failures.length ? `(failed: ${failures.join(', ')})` : '');
 }
 

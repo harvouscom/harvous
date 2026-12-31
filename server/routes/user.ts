@@ -37,7 +37,7 @@ import { HTTPException } from 'hono/http-exception';
  */
 
 import { acknowledgeLegal, legalStatusForUser } from '../utils/legal-acknowledgments';
-import { deleteAccountData } from '../utils/delete-account';
+import { deleteAccountData, deleteOwnSignIn } from '../utils/delete-account';
 import {
   LEGAL_ACKNOWLEDGMENT_SURFACES,
   LEGAL_DOCUMENTS,
@@ -377,6 +377,9 @@ app.delete('/api/user/delete-account', requireAuth, async (c) => {
         502,
       );
     }
+
+    // Before Clerk: if this fails the request does too, and can be tried again while signed in.
+    await deleteOwnSignIn(auth.userId);
 
     // Delete from Clerk
     try {

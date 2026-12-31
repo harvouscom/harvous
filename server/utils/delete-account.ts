@@ -45,6 +45,11 @@ import {
   Challenges,
   ChurchMemberships,
   ChurchMinistryStaff,
+  AuthAccounts,
+  AuthEmailAliases,
+  AuthPasskeys,
+  AuthSessions,
+  AuthUsers,
   ChurchStaff,
   ChurchStaffInvites,
   ChurchContentSubmissions,
@@ -325,8 +330,25 @@ async function deleteBackups(userId: string): Promise<void> {
 }
 
 /**
+ * The sign-in itself, in Harvous's own tables: password, passkeys, sessions, addresses. Apart from
+ * the rest, and last, because an account whose subscription can't be cancelled keeps its sign-in.
+ */
+export async function deleteOwnSignIn(userId: string): Promise<void> {
+  try {
+    await db.delete(AuthSessions).where(eq(AuthSessions.userId, userId));
+    await db.delete(AuthAccounts).where(eq(AuthAccounts.userId, userId));
+    await db.delete(AuthPasskeys).where(eq(AuthPasskeys.userId, userId));
+    await db.delete(AuthEmailAliases).where(eq(AuthEmailAliases.userId, userId));
+    await db.delete(AuthUsers).where(eq(AuthUsers.id, userId));
+  } catch (error) {
+    if (!missingTable(error)) throw error;
+  }
+}
+
+/**
  * Delete everything this account owns, here and with the services that hold a copy.
- * Does not delete the Clerk user — the caller does that (or Clerk already has, for the webhook).
+ * Does not delete the sign-in: the caller does that, with `deleteOwnSignIn` and then the Clerk user
+ * (which Clerk already has, for the webhook).
  */
 export async function deleteAccountData(userId: string): Promise<AccountDeletionReport> {
   // Read before the metadata row goes: Audienceful is keyed by email.

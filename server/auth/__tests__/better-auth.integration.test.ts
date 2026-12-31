@@ -1,0 +1,226 @@
+/**
+ * Harvous's own sign-in, end to end over HTTP, against a real Postgres: someone new, someone coming
+ * from Clerk, and what must never happen to either.
+ *
+ * Runs only with AUTH_TEST_DATABASE_URL pointing at a local, disposable database that has the schema
+ * pushed (`SUPABASE_DIRECT_URL=<url> npx drizzle-kit push --force`). Any other host is refused.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const LOCAL = vi.hoisted(() => {
+  const url = process.env.AUTH_TEST_DATABASE_URL;
+  const local = Boolean(url && /^postgres(ql)?:\/\/[^@]*@(127\.0\.0\.1|localhost)(:\d+)?\//.test(url));
+  if (local) {
+    process.env.SUPABASE_DATABASE_URL = url;
+    process.env.SUPABASE_DIRECT_URL = url;
+  }
+  return local;
+});
+const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; code: string }>, fail: false }));
+vi.mock('../sign-in-email', () => ({
+  sendCodeEmail: async ({ to, code }: { to: string; code: string }) => {
+    if (mail.fail) throw new Error('mail down');
+    mail.sent.push({ to, code });
+  },
+}));
+vi.mock('@clerk/backend', async (original) => ({
+  ...(await original<typeof import('@clerk/backend')>()),
+  // A Clerk session token in these tests is just the user id.
+  verifyToken: async (token: string) => ({ sub: token }),
+}));
+
+import { Hono } from 'hono';
+import { db, eq, AuthEmailAliases, AuthUsers, EmailContacts, UserMetadata } from '../../db';
+import { clerkAuth, getAuth } from '../../middleware/auth';
+import { deleteOwnSignIn } from '../../utils/delete-account';
+import { getCachedUserData } from '../../utils/user-cache';
+import authRoutes from '../../routes/auth';
+import { __resetAttempts, __resetBetterAuth, getBetterAuth } from '../better-auth';
+
+const run = LOCAL ? describe : describe.skip;
+const ORIGIN = 'https://app.harvous.com';
+const app = new Hono();
+app.use('/api/*', clerkAuth);
+app.route('/', authRoutes);
+app.get('/api/whoami', (c) => c.json({ userId: getAuth(c).userId, source: getAuth(c).source ?? null }));
+
+let n = 0;
+let people: Array<Record<string, unknown>> = [];
+let clerkStatus = 200;
+let ip = '';
+const unique = (name: string) => `${name}-${Date.now().toString(36)}-${++n}@example.com`;
+
+function clerkPerson(id: string, emails: Array<[string, boolean]>, name = 'Sam') {
+  const person = {
+    id, first_name: name, last_name: 'Reed', image_url: 'https://img.example/s.png', has_image: true, created_at: 1_700_000_000_000,
+    primary_email_address_id: 'e0',
+    email_addresses: emails.map(([email_address, ok], i) => ({ id: `e${i}`, email_address, verification: { status: ok ? 'verified' : 'unverified' } })),
+  };
+  people.push(person);
+  return person;
+}
+
+const post = (path: string, body: unknown, cookie = '') =>
+  app.request(`${ORIGIN}${path}`, {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: cookie, 'X-Forwarded-For': ip },
+  });
+const cookieOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+const whoami = async (cookie: string) => (await app.request(`${ORIGIN}/api/whoami`, { headers: { Cookie: cookie } })).json();
+
+async function signIn(email: string) {
+  const asked = await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+  expect(asked.status).toBe(200);
+  const res = await post('/api/auth/sign-in/email-otp', { email, otp: mail.sent.at(-1)!.code });
+  return { res, cookie: cookieOf(res) };
+}
+
+beforeEach(() => {
+  vi.stubEnv('BETTER_AUTH', 'on');
+  vi.stubEnv('BETTER_AUTH_SECRET', 'test-secret-that-is-long-enough-for-the-check');
+  vi.stubEnv('CLERK_SECRET_KEY', 'sk_test_x');
+  vi.stubEnv('PUBLIC_APP_ORIGIN', ORIGIN);
+  people = [];
+  ip = `203.0.113.${++n % 250}`;
+  clerkStatus = 200;
+  mail.sent = [];
+  mail.fail = false;
+  __resetAttempts();
+  __resetBetterAuth();
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.hostname !== 'api.clerk.com') throw new Error(`unexpected call to ${url.hostname}`);
+    if (clerkStatus !== 200) return new Response('{}', { status: clerkStatus });
+    const email = url.searchParams.get('email_address');
+    if (email) return Response.json(people.filter((p) => (p.email_addresses as Array<{ email_address: string }>).some((e) => e.email_address === email)));
+    const person = people.find((p) => url.pathname.endsWith(`/users/${p.id as string}`));
+    return person ? Response.json(person) : new Response('{}', { status: 404 });
+  }));
+});
+
+run('own sign-in', () => {
+  it('starts a new account from an emailed code, once, for a year', async () => {
+    const email = unique('new');
+    const { res, cookie } = await signIn(email);
+    expect(res.status).toBe(200);
+    const set = res.headers.getSetCookie().join('\n');
+    expect(set).toContain('__Secure-harvous.session_token=');
+    expect(set).toMatch(/Max-Age=31536000/);
+    expect(set).toMatch(/HttpOnly/i);
+
+    const me = await whoami(cookie);
+    expect(me).toEqual({ userId: expect.stringMatching(/^user_[A-Za-z0-9]{27}$/), source: 'harvous' });
+    const [contact] = await db.select().from(EmailContacts).where(eq(EmailContacts.email, email));
+    expect(contact?.userId).toBe(me.userId);
+    // Their profile is made without Clerk knowing them.
+    expect((await getCachedUserData(me.userId)).email).toBe(email);
+
+    const again = await post('/api/auth/sign-in/email-otp', { email, otp: mail.sent.at(-1)!.code });
+    expect(again.status).toBe(400);
+  });
+
+  it('gives someone from Clerk the account their notes are in, by any confirmed address', async () => {
+    const main = unique('main');
+    const other = unique('other');
+    const unproven = unique('unproven');
+    clerkPerson(`user_clerk${++n}`, [[main, true], [other, true], [unproven, false]]);
+    const id = people[0]!.id as string;
+
+    expect((await whoami((await signIn(other)).cookie)).userId).toBe(id);
+    expect((await whoami((await signIn(main.toUpperCase())).cookie)).userId).toBe(id);
+    expect((await whoami((await signIn(unproven)).cookie)).userId).not.toBe(id);
+    const [user] = await db.select().from(AuthUsers).where(eq(AuthUsers.id, id));
+    expect(user).toMatchObject({ email: main, firstName: 'Sam', emailVerified: true });
+    expect(await db.select().from(AuthEmailAliases).where(eq(AuthEmailAliases.userId, id))).toHaveLength(1);
+  });
+
+  it('makes nobody a second account when Clerk cannot be asked, or missed them', async () => {
+    const email = unique('returning');
+    clerkStatus = 500;
+    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const code = mail.sent.at(-1)?.code ?? '000000';
+    expect((await post('/api/auth/sign-in/email-otp', { email, otp: code })).status).toBeGreaterThanOrEqual(400);
+    expect(await db.select().from(AuthUsers).where(eq(AuthUsers.email, email))).toHaveLength(0);
+
+    // Clerk closed, and an old member whose account was never brought across.
+    vi.stubEnv('CLERK_SECRET_KEY', '');
+    await db.insert(UserMetadata).values({ id: `m_${email}`, userId: `user_old${n}x${Date.now()}`, email, createdAt: new Date() } as never);
+    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const late = mail.sent.at(-1)?.code ?? '000000';
+    expect((await post('/api/auth/sign-in/email-otp', { email, otp: late })).status).toBeGreaterThanOrEqual(400);
+    expect(await db.select().from(AuthUsers).where(eq(AuthUsers.email, email))).toHaveLength(0);
+  });
+
+  it('swaps a live Clerk session quietly, and needs one to do it', async () => {
+    const id = `user_swap${++n}x${Date.now()}`;
+    clerkPerson(id, [[unique('swap'), true]]);
+    expect((await post('/api/auth-move/session', {})).status).toBe(401);
+    const res = await post('/api/auth-move/session', {}, `__session=${id}`);
+    expect(res.status).toBe(200);
+    expect(await whoami(cookieOf(res))).toEqual({ userId: id, source: 'harvous' });
+    expect(await whoami(`__session=${id}`)).toEqual({ userId: id, source: null });
+
+    const nobody = `user_noemail${++n}`;
+    clerkPerson(nobody, [[unique('x'), false]]);
+    expect((await post('/api/auth-move/session', {}, `__session=${nobody}`)).status).toBe(409);
+  });
+
+  it('keeps the server-only and password sign-up doors shut', async () => {
+    for (const path of ['/start-session-for', '/startSessionFor', '/harvous-move/start-session-for', '/set-password']) {
+      expect((await post(`/api/auth${path}`, { userId: 'user_x', newPassword: 'long enough' })).status).toBe(404);
+    }
+    const res = await post('/api/auth/sign-up/email', { email: unique('pw'), password: 'long enough', name: '' });
+    expect(res.status).toBe(400);
+  });
+
+  it('signs in with a password added later, and stops guessing at one', async () => {
+    const email = unique('pw');
+    const { cookie } = await signIn(email);
+    const headers = new Headers({ Cookie: cookie });
+    await getBetterAuth().api.setPassword({ body: { newPassword: 'still waters run' }, headers });
+    expect((await post('/api/auth/sign-in/email', { email, password: 'still waters run' })).status).toBe(200);
+    for (let i = 0; i < 9; i += 1) await post('/api/auth/sign-in/email', { email, password: 'wrong' });
+    expect((await post('/api/auth/sign-in/email', { email, password: 'still waters run' })).status).toBe(429);
+  });
+
+  it('offers a passkey for this site to someone signed in', async () => {
+    const { cookie } = await signIn(unique('key'));
+    const res = await app.request(`${ORIGIN}/api/auth/passkey/generate-register-options`, { headers: { Cookie: cookie } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).rp).toEqual({ name: 'Harvous', id: 'app.harvous.com' });
+    expect((await app.request(`${ORIGIN}/api/auth/passkey/generate-register-options`)).status).toBe(401);
+  });
+
+  it('lets a whole room sign in from one address, but not without end', async () => {
+    const asks = await Promise.all(Array.from({ length: 30 }, () =>
+      post('/api/auth/email-otp/send-verification-otp', { email: unique('room'), type: 'sign-in' })));
+    expect(asks.every((r) => r.status === 200)).toBe(true);
+    const one = unique('inbox');
+    const statuses = [];
+    for (let i = 0; i < 6; i += 1) statuses.push((await post('/api/auth/email-otp/send-verification-otp', { email: one, type: 'sign-in' })).status);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+
+  it('says so when the email could not be sent', async () => {
+    mail.fail = true;
+    expect((await post('/api/auth/email-otp/send-verification-otp', { email: unique('down'), type: 'sign-in' })).status).toBe(503);
+  });
+
+  it('ends every session when the account goes or the person signs out', async () => {
+    const { cookie } = await signIn(unique('bye'));
+    const { userId } = await whoami(cookie);
+    expect((await post('/api/auth/sign-out', {}, cookie)).status).toBe(200);
+    expect((await whoami(cookie)).userId).toBeNull();
+    const second = await signIn(unique('gone'));
+    await deleteOwnSignIn((await whoami(second.cookie)).userId);
+    expect((await whoami(second.cookie)).userId).toBeNull();
+    expect(userId).toBeTruthy();
+  });
+
+  it('is not there at all while the setting is off', async () => {
+    const { cookie } = await signIn(unique('off'));
+    vi.stubEnv('BETTER_AUTH', '');
+    expect((await whoami(cookie)).userId).toBeNull();
+    expect((await post('/api/auth/email-otp/send-verification-otp', { email: 'a@b.co', type: 'sign-in' })).status).toBe(404);
+    expect((await post('/api/auth-move/session', {}, '__session=user_x')).status).toBe(404);
+  });
+});

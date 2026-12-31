@@ -4135,3 +4135,95 @@ export const ChildNoteResources = pgTable('ChildNoteResources', {
   spaceId: text('spaceId').notNull().references(() => Spaces.id, { onDelete: 'cascade' }),
   resourceNoteId: text('resourceNoteId').notNull().references(() => Notes.id, { onDelete: 'cascade' })
 }, table => [primaryKey({ columns: [table.noteId, table.spaceId, table.resourceNoteId] })]);
+
+// ─── Sign-in (Better Auth) ─────────────────────────────────────────────────────
+// Harvous's own sign-in tables, taking over from Clerk; see docs/CLERK_EXIT.md. Empty until
+// BETTER_AUTH=on. Column names are the ones Better Auth asks for (server/auth/better-auth.ts).
+// `AuthUsers.id` is the same `user_…` id the person's notes are already filed under.
+
+export const AuthUsers = pgTable('AuthUsers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  firstName: text('firstName'),
+  lastName: text('lastName'),
+  email: text('email').notNull(),
+  emailVerified: boolean('emailVerified').notNull().default(false),
+  image: text('image'),
+  importedFromClerkAt: ts('importedFromClerkAt'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('AuthUsers_email_unique').on(table.email),
+]);
+
+/**
+ * A person's other addresses. Better Auth knows one per account; Harvous has always let people add
+ * more and sign in with any of them. Lowercase.
+ */
+export const AuthEmailAliases = pgTable('AuthEmailAliases', {
+  email: text('email').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  createdAt: ts('createdAt').notNull(),
+}, (table) => [
+  index('AuthEmailAliases_userIdIndex').on(table.userId),
+]);
+
+export const AuthSessions = pgTable('AuthSessions', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  token: text('token').notNull(),
+  expiresAt: ts('expiresAt').notNull(),
+  ipAddress: text('ipAddress'),
+  userAgent: text('userAgent'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('AuthSessions_token_unique').on(table.token),
+  index('AuthSessions_userIdIndex').on(table.userId),
+]);
+
+export const AuthAccounts = pgTable('AuthAccounts', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  accountId: text('accountId').notNull(),
+  providerId: text('providerId').notNull(),
+  accessToken: text('accessToken'),
+  refreshToken: text('refreshToken'),
+  idToken: text('idToken'),
+  accessTokenExpiresAt: ts('accessTokenExpiresAt'),
+  refreshTokenExpiresAt: ts('refreshTokenExpiresAt'),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('AuthAccounts_userIdIndex').on(table.userId),
+]);
+
+export const AuthVerifications = pgTable('AuthVerifications', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('AuthVerifications_identifierIndex').on(table.identifier),
+]);
+
+export const AuthPasskeys = pgTable('AuthPasskeys', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  name: text('name'),
+  publicKey: text('publicKey').notNull(),
+  credentialID: text('credentialID').notNull(),
+  counter: integer('counter').notNull(),
+  deviceType: text('deviceType').notNull(),
+  backedUp: boolean('backedUp').notNull(),
+  transports: text('transports'),
+  aaguid: text('aaguid'),
+  createdAt: ts('createdAt'),
+}, (table) => [
+  index('AuthPasskeys_userIdIndex').on(table.userId),
+  uniqueIndex('AuthPasskeys_credentialID_unique').on(table.credentialID),
+]);

@@ -156,6 +156,7 @@
     "test:family": "vitest run server/family/__tests__ spa/src/pages/family/__tests__"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.32",
     "@capacitor/android": "^8.1.0",
     "@capacitor/cli": "^8.1.0",
     "@capacitor/core": "^8.1.0",
@@ -204,13 +205,14 @@
     "@vitejs/plugin-react": "5.1.4",
     "autoprefixer": "^10.4.21",
     "aws4fetch": "^1.0.20",
+    "better-auth": "1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "cuelume": "0.2.4",
     "dexie": "^4.2.1",
     "dotenv": "^17.3.1",
-    "drizzle-orm": "^0.45.1",
+    "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.8.0",
     "fuse.js": "^7.4.2",
     "hono": "^4.12.1",
@@ -259,5 +261,11 @@
     "tsx": "^4.21.0",
     "vitest": "^4.0.18",
     "wrangler": "^4.127.1"
+  },
+  "overrides": {
+    "better-call": "1.4.6",
+    "@sveltejs/kit": {
+      "vite": "^6.4.1"
+    }
   }
 }
