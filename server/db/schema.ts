@@ -1058,6 +1058,69 @@ export const ChurchMinistryStaff = pgTable('ChurchMinistryStaff', {
   index('ChurchMinistryStaff_org_userIndex').on(table.orgId, table.userId),
 ]);
 
+// ─── Church staff (Harvous's own roster, replacing the Clerk organization) ──────
+
+/**
+ * Which churches keep their staff list here instead of in Clerk. A row means the Clerk roster has
+ * been copied (or never existed) and `ChurchStaff` is the record from then on. No row means Clerk
+ * still is. Written once per church by server/utils/church-roster-store.ts, and only while
+ * `CHURCH_ROSTER=harvous` is set.
+ */
+export const ChurchStaffRosters = pgTable('ChurchStaffRosters', {
+  /** Churches.orgId. */
+  orgId: text('orgId').primaryKey(),
+  /** 'clerk': copied from the Clerk organization. 'harvous': created here, no Clerk org exists. */
+  source: text('source').notNull(),
+  createdAt: ts('createdAt').notNull(),
+});
+
+/**
+ * One row per staff member of a church. `role` uses the strings the capability map already knows
+ * (`org:admin`, `org:pastor`, …; server/utils/church-role-capabilities.ts), so moving off Clerk
+ * changes where a role is stored and nothing about what it allows.
+ *
+ * Row ids: `chstf_${crypto.randomUUID()}`.
+ */
+export const ChurchStaff = pgTable('ChurchStaff', {
+  id: text('id').primaryKey(),
+  orgId: text('orgId').notNull(),
+  userId: text('userId').notNull(),
+  role: text('role').notNull().default('org:member'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  uniqueIndex('ChurchStaff_org_user_unique').on(table.orgId, table.userId),
+  index('ChurchStaff_userIdIndex').on(table.userId),
+]);
+
+/**
+ * Invites to a church's staff. Only a hash of the emailed token is kept. `tokenHash` is null for an
+ * invite copied from Clerk, whose email carries Clerk's own link: accepting that one arrives through
+ * the Clerk webhook instead.
+ *
+ * Row ids: `chinv_${crypto.randomUUID()}`.
+ */
+export const ChurchStaffInvites = pgTable('ChurchStaffInvites', {
+  id: text('id').primaryKey(),
+  orgId: text('orgId').notNull(),
+  /** Lowercased. */
+  email: text('email').notNull(),
+  role: text('role').notNull().default('org:member'),
+  tokenHash: text('tokenHash'),
+  invitedByUserId: text('invitedByUserId'),
+  /** 'pending' | 'accepted' | 'revoked'. */
+  status: text('status').notNull().default('pending'),
+  acceptedByUserId: text('acceptedByUserId'),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  uniqueIndex('ChurchStaffInvites_tokenHash_unique').on(table.tokenHash),
+  uniqueIndex('ChurchStaffInvites_org_email_pending_unique')
+    .on(table.orgId, table.email)
+    .where(sql`${table.status} = 'pending'`),
+]);
+
 // ─── ChurchJoinLinks (the link and QR a church hands its congregation) ──────────
 
 /**

@@ -1,4 +1,4 @@
-import { useAuth, useOrganizationList } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthReady } from '../useAuthReady';
 import { api } from '../../lib/api';
@@ -31,22 +31,13 @@ export type ChurchStaffStatusResponse = {
 /**
  * Whether the signed-in user can create church content for this org, and which
  * role-gated surfaces they may see.
- * Combines a live server staff check with Clerk org membership (client).
+ * The server's answer is the only one: it already counts the church's staff list, wherever that
+ * list lives, and a second opinion from the browser could only disagree with it.
  */
 export function useChurchStaffStatus(orgId: string | null | undefined) {
   const { userId } = useAuth();
   const authReady = useAuthReady();
   const trimmedOrgId = orgId?.trim() || null;
-
-  const { userMemberships, isLoaded: clerkOrgsLoaded } = useOrganizationList({
-    userMemberships: { infinite: true },
-  });
-
-  const isClerkOrgMember = Boolean(
-    trimmedOrgId &&
-      clerkOrgsLoaded &&
-      userMemberships.data?.some((membership) => membership.organization.id === trimmedOrgId),
-  );
 
   const query = useQuery({
     queryKey: ['church-staff-status', userId ?? 'none', trimmedOrgId ?? 'none'],
@@ -59,8 +50,7 @@ export function useChurchStaffStatus(orgId: string | null | undefined) {
   });
 
   return {
-    isStaff: Boolean(query.data?.isStaff) || isClerkOrgMember,
-    isClerkOrgMember,
+    isStaff: Boolean(query.data?.isStaff),
     /** Clerk org role, when the server could read it. Display only. */
     role: query.data?.role ?? null,
     /**
@@ -73,7 +63,7 @@ export function useChurchStaffStatus(orgId: string | null | undefined) {
     sponsorship: query.data?.sponsorship ?? null,
     can: (capability: ChurchCapability) =>
       Array.isArray(query.data?.capabilities) && query.data.capabilities.includes(capability),
-    isLoading: Boolean(trimmedOrgId) && (query.isLoading || !clerkOrgsLoaded),
+    isLoading: Boolean(trimmedOrgId) && query.isLoading,
     /** The role check itself failed — distinct from "not staff", so a tool can offer a retry. */
     isError: query.isError,
     refetch: query.refetch,

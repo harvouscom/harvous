@@ -29,6 +29,8 @@ const ALLOWED_PENDING_PATHS = [
   /^\/churches\/join\/[A-Za-z0-9_-]+\/?$/,
   // "Bring your church to Harvous" — forwards a signed-in visitor on to Settings › My Church.
   /^\/churches\/start\/?$/,
+  /** A church staff invite → sign-in → back, to join the team. */
+  /^\/churches\/team\/[A-Za-z0-9_-]+\/?$/,
   /** Marketing / pricing → Harvous Plus checkout after sign-in or sign-up. */
   /^\/upgrade\/?$/,
   /** Legacy upgrade alias. */

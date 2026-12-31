@@ -35,6 +35,8 @@ import {
 } from '../utils/church-entitlement';
 import { getActiveChurchByOrgId } from '../utils/church-staff';
 import { syncChurchStaffForOrg } from '../utils/church-staff-sync';
+import { acceptOwnInviteFromClerk, isOwnRoster } from '../utils/church-roster-store';
+import { isOwnRosterEnabled } from '../utils/clerk-org';
 import { planForProductId, isChurchProductId, foundingOffer } from '@/lib/billing-plans';
 import { db, first, UserMetadata, eq } from '../db';
 
@@ -313,6 +315,15 @@ async function handleOrgMembershipChanged(event: ClerkOrgMembershipWebhookEvent)
     if (!church) {
       // Not every Clerk org is a Harvous church — nothing to reconcile.
       return;
+    }
+    if (isOwnRosterEnabled() && (await isOwnRoster(orgId))) {
+      // Harvous holds this church's staff list, so Clerk's no longer counts. The one thing still
+      // worth hearing: someone accepting an invite Clerk emailed before the list moved.
+      const person = event.data?.public_user_data;
+      if (event.type !== 'organizationMembership.created' || !person?.user_id || !person?.identifier) return;
+      const accepted = await acceptOwnInviteFromClerk(orgId, person.user_id, person.identifier);
+      console.log('[Webhook] Clerk invite accepted for a church that has moved:', { orgId, accepted });
+      if (accepted === 'gone' || accepted === 'full') return;
     }
     const result = await syncChurchStaffForOrg(orgId);
     console.log('[Webhook] Church staff reconciled:', {
