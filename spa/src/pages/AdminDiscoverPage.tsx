@@ -36,7 +36,7 @@ function submittedAgo(at: string | Date): string {
   return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-function SubmissionCard({ row }: { row: DiscoverSubmissionForReview }) {
+export function SubmissionCard({ row }: { row: DiscoverSubmissionForReview }) {
   const review = useReviewDiscoverSubmission();
   const [category, setCategory] = useState('');
   const [reviewNote, setReviewNote] = useState('');

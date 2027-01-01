@@ -204,7 +204,7 @@ function TicketListRow({
   );
 }
 
-function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () => void }) {
+export function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () => void }) {
   const detail = useAdminSupportTicket(ticketId);
   const update = useUpdateSupportTicket();
   const addNote = useAddSupportTicketNote();

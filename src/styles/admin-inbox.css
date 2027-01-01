@@ -1,0 +1,373 @@
+/* The admin inbox (/admin) and Go to (⌘K). Canvas "How the church admin should work", page "The whole admin", B. */
+
+.admin-inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* The Go to bar reads as a field but opens the dialog, so every search starts in one place. */
+.admin-inbox__goto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 16%, transparent);
+  border-radius: 12px;
+  background: var(--pds-bg-input, var(--pds-bg-page));
+  color: var(--pds-text-secondary) !important;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: text;
+}
+
+.admin-inbox__goto:hover {
+  border-color: color-mix(in srgb, var(--pds-text-primary) 28%, transparent);
+}
+
+.admin-inbox__goto:focus-visible {
+  outline: 2px solid var(--pds-accent-focus-outline);
+  outline-offset: 2px;
+}
+
+.admin-inbox__goto-label {
+  font-weight: 600;
+  color: var(--pds-text-primary) !important;
+}
+
+.admin-inbox__goto-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-goto__kbd {
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+  color: var(--pds-text-secondary) !important;
+}
+
+.admin-inbox__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-inbox__filter {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pds-text-primary) 7%, transparent);
+  color: var(--pds-text-primary) !important;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-inbox__filter[data-active='true'] {
+  background: var(--pds-text-primary);
+}
+
+.admin-inbox__filter[data-active='true'],
+.admin-inbox__filter[data-active='true'] * {
+  color: var(--pds-bg-page, #fff) !important;
+}
+
+.admin-inbox__filter-count {
+  margin-left: 2px;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+.admin-inbox__layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.admin-inbox__list-wrap {
+  flex: 999 1 420px;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.admin-inbox__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-inbox__list > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+}
+
+.admin-inbox__row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--pds-text-primary) !important;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-inbox__row:hover {
+  background: var(--pds-bg-row-hover);
+}
+
+.admin-inbox__row[data-active='true'] {
+  background: var(--pds-bg-row-selected);
+}
+
+.admin-inbox__row .admin-churches__kind {
+  min-width: 0;
+}
+
+.admin-inbox__row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-inbox__row-title {
+  color: var(--pds-text-primary) !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-inbox__dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pds-accent-indicator, #006eff);
+}
+
+.admin-inbox__when {
+  font-size: 12px;
+  color: var(--pds-text-secondary) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-inbox__empty {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--pds-text-secondary);
+}
+
+.admin-inbox__detail {
+  flex: 1 1 360px;
+  max-width: 460px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-inbox__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  border-radius: 14px;
+}
+
+.admin-inbox__card p {
+  margin: 0;
+}
+
+.admin-inbox__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--pds-text-primary);
+}
+
+.admin-inbox__text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pds-text-primary);
+}
+
+/* A ticket or a submission brings its own panel from Support or Discover. */
+.admin-inbox__embed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-inbox__more {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--pds-text-secondary) !important;
+}
+
+.admin-inbox__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--pds-text-secondary) !important;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.admin-inbox__foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pds-text-secondary);
+}
+
+/* Phone: the list, or the one item open in its place. */
+@media (max-width: 899px) {
+  .admin-inbox[data-open='true'] .admin-inbox__list-wrap,
+  .admin-inbox[data-open='true'] .admin-inbox__filters,
+  .admin-inbox[data-open='true'] .admin-inbox__goto {
+    display: none;
+  }
+
+  .admin-inbox__detail {
+    max-width: none;
+  }
+
+  .admin-inbox__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-inbox__row .admin-churches__kind {
+    display: none;
+  }
+
+  .admin-inbox__row-title {
+    white-space: normal;
+  }
+}
+
+/* ─── Go to ─────────────────────────────────────────────────────────────── */
+
+.admin-dialog.admin-goto {
+  width: min(600px, calc(100vw - 32px));
+  margin-top: 12vh;
+  margin-bottom: auto;
+}
+
+.admin-goto__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 52px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
+  color: var(--pds-text-secondary);
+}
+
+.admin-goto__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--pds-text-primary);
+}
+
+.admin-goto__field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.admin-goto__results {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+
+.admin-goto__group {
+  display: block;
+  padding: 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pds-text-secondary);
+}
+
+.admin-goto__option {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pds-text-primary) !important;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-goto__option[data-active='true'] {
+  background: var(--pds-bg-row-selected);
+}
+
+.admin-goto__label {
+  font-weight: 600;
+  color: var(--pds-text-primary) !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-goto__detail {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--pds-text-secondary) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-goto__empty {
+  padding: 18px 10px;
+  color: var(--pds-text-secondary);
+  text-align: center;
+}
