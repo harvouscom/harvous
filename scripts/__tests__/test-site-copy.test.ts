@@ -65,6 +65,12 @@ describe.skipIf(!LIVE || !SITE)('copying', () => {
       await live`INSERT INTO "Notes" ${live({ id: `note_${who}`, title: 't', content: `<p>${who} “quoted” \\ text</p>`, threadId: 'x', spaceId: 'group', userId: `user_${who}`, createdAt: now })}`;
       await live`INSERT INTO "SpaceNotes" ${live({ id: who, spaceId: 'group', noteId: `note_${who}`, addedBy: `user_${who}`, addedAt: now })}`;
     }
+    // The tester's old account, under the same address, and a church someone else started.
+    await live`INSERT INTO "UserMetadata" ${live({ id: 'old', userId: 'user_old', email: 'tester@example.com', createdAt: now })}`;
+    await live`INSERT INTO "Notes" ${live({ id: 'note_old', title: 't', content: 'old', threadId: 'x', spaceId: 'x', userId: 'user_old', createdAt: new Date(0) })}`;
+    await live`INSERT INTO "Churches" ${live({ id: 'church2', orgId: 'org2', name: 'D', createdBy: 'user_member', createdAt: now })}`;
+    await live`UPDATE "UserMetadata" SET "connectedChurchId" = 'church2' WHERE "id" = 'tester'`;
+    await live`INSERT INTO "ChurchStaff" ${live(['tester', 'member'].map((who) => ({ id: who, orgId: 'org2', userId: `user_${who}`, role: 'org:admin', createdAt: now })))}`;
     await live`INSERT INTO "Spaces" ${live([
       { id: 'group', title: 'Group', userId: 'user_member', createdAt: now },
       { id: 'private', title: 'Theirs', userId: 'user_member', createdAt: now },
@@ -84,9 +90,9 @@ describe.skipIf(!LIVE || !SITE)('copying', () => {
     expect(await ids('AuthUsers')).toEqual(['user_tester']);
     const [me] = await site`SELECT * FROM "UserMetadata"`;
     expect(me!.polarCustomerId).toBeNull();
-    const [church] = await site`SELECT * FROM "Churches"`;
+    const [church] = await site`SELECT * FROM "Churches" WHERE "id" = 'church'`;
     expect(church!.billingSubscriptionId).toBeNull();
-    expect((await site`SELECT "userId", "role" FROM "ChurchStaff"`)[0]).toMatchObject({ userId: 'user_tester', role: 'org:admin' });
+    expect((await site`SELECT "orgId", "userId" FROM "ChurchStaff" ORDER BY 1`).map((row) => [row.orgId, row.userId])).toEqual([['org', 'user_tester'], ['org2', 'user_tester']]);
     const [before] = await live`SELECT "content", "createdAt" FROM "Notes" WHERE "id" = 'note_tester'`;
     expect((await site`SELECT "content", "createdAt" FROM "Notes"`)[0]).toEqual(before);
     expect(lines.join('\n')).not.toMatch(/example|user_/i);

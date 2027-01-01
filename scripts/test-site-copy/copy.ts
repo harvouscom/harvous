@@ -26,8 +26,11 @@ export function fillIn(condition: string, ids: Ids): { text: string; values: str
 
 async function findIds(live: Queryable, emails: string[]): Promise<Ids> {
   const pick = async (query: string, values: unknown[]) => (await live.unsafe(query, values as never[])).map((row) => row.id as string);
-  const people = await pick(`SELECT "userId" AS id FROM "UserMetadata" WHERE lower("email") = ANY($1::text[])`, [emails]);
-  // Two accounts for one address would need a person to say which.
+  // An address can have an old account besides the one in use, and the test site allows one: take the
+  // one that wrote last.
+  const people = await pick(
+    `SELECT DISTINCT ON (lower(u."email")) u."userId" AS id FROM "UserMetadata" u WHERE lower(u."email") = ANY($1::text[])
+     ORDER BY lower(u."email"), (SELECT max(n."createdAt") FROM "Notes" n WHERE n."userId" = u."userId") DESC NULLS LAST, u."createdAt" DESC`, [emails]);
   if (people.length !== emails.length) throw new Error(`${emails.length} addresses matched ${people.length} accounts`);
   const spaces = await pick(
     `SELECT "id" FROM "Spaces" WHERE ("userId" = ANY($1::text[])
@@ -66,16 +69,21 @@ async function copyTable(live: Queryable, test: Queryable, table: string, condit
 }
 
 /** Their sign-in, marked as brought from Clerk so the Harvous 4 opening plays for them. */
-async function letThemSignIn(test: Queryable, ids: Ids) {
+async function letThemSignIn(live: Queryable, test: Queryable, ids: Ids) {
   await test`INSERT INTO "AuthUsers" ("id", "name", "firstName", "lastName", "email", "emailVerified", "image", "importedFromClerkAt", "createdAt", "updatedAt")
     SELECT "userId", concat_ws(' ', "firstName", "lastName"), "firstName", "lastName", lower("email"), true, "profileImageUrl", now(), "createdAt", now()
     FROM "UserMetadata" WHERE "userId" = ANY(${ids.people}::text[]) ON CONFLICT DO NOTHING`;
-  // Live staff lists are still in Clerk. Whoever started a church runs it here.
+  // Of a church's staff, only the testers. Whoever started a church runs it here.
   await test`INSERT INTO "ChurchStaffRosters" ("orgId", "source", "createdAt")
     SELECT "orgId", 'harvous', now() FROM "Churches" WHERE "orgId" = ANY(${ids.orgs}::text[]) ON CONFLICT DO NOTHING`;
   await test`INSERT INTO "ChurchStaff" ("id", "orgId", "userId", "role", "createdAt")
     SELECT gen_random_uuid()::text, "orgId", "createdBy", 'org:admin', now() FROM "Churches"
     WHERE "orgId" = ANY(${ids.orgs}::text[]) AND "createdBy" = ANY(${ids.people}::text[]) ON CONFLICT DO NOTHING`;
+  for (const { orgId, userId, role } of await live`SELECT "orgId", "userId", "role" FROM "ChurchStaff"
+    WHERE "orgId" = ANY(${ids.orgs}::text[]) AND "userId" = ANY(${ids.people}::text[])`) {
+    await test`INSERT INTO "ChurchStaff" ("id", "orgId", "userId", "role", "createdAt")
+      VALUES (gen_random_uuid()::text, ${orgId}, ${userId}, ${role}, now()) ON CONFLICT DO NOTHING`;
+  }
 }
 
 export async function copyTesters(live: postgres.Sql, test: postgres.Sql, emails: string[], report: (line: string) => void) {
@@ -89,7 +97,7 @@ export async function copyTesters(live: postgres.Sql, test: postgres.Sql, emails
         const added = await copyTable(from, to, table, condition, ids);
         report(`${table}: ${added === null ? 'not on both sides' : `${added} added`}`);
       }
-      await letThemSignIn(to, ids);
+      await letThemSignIn(from, to, ids);
     });
   });
 }
