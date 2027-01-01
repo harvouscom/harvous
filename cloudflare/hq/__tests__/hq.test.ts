@@ -445,10 +445,10 @@ const CHURCH = {
   id: 'community-TX-9', shortId: '99999999', country: 'us', state: 'TX', lat: 30.1, lng: -97.2,
   fields: {
     name: 'Grace Church', address: JSON.stringify({ address: '1 Main St', city: 'Austin', state: 'TX', postcode: '78701', lat: 30.1, lng: -97.2 }),
-    phone: '512-555-0100', website: 'https://grace.org', email: '', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', pastorName: '', languages: 'English', ministries: '',
+    phone: '512-555-0100', website: 'https://grace.org', email: '', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', pastorName: '', languages: 'English', ministries: '', attendance: '120',
   },
 };
-const FORM = { name: 'Grace Church', street: '1 Main St', city: 'Austin', postcode: '78701', pin: '30.1, -97.2', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', phone: '512-555-0100', website: 'https://grace.org', email: '', pastorName: '', languages: 'English', ministries: '' };
+const FORM = { name: 'Grace Church', street: '1 Main St', city: 'Austin', postcode: '78701', pin: '30.1, -97.2', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', phone: '512-555-0100', website: 'https://grace.org', email: '', pastorName: '', languages: 'English', ministries: '', attendance: '120' };
 let hash = 0;
 const send = (callback_id: string, meta: any, typed: Record<string, string>, id = 'V9') =>
   interact({
@@ -480,6 +480,14 @@ describe('reviewing churches from Slack', () => {
     await press('map.undo', undo.value);
     expect(mapCalls.at(-1)?.body).toEqual({ churchId: CHURCH.id, fields: { phone: '512-555-0100' }, was: { phone: '1' } });
     expect(words(of('chat.update').at(-1))).toContain('Undone by Derek');
+  });
+
+  it('takes attendance as people write it', async () => {
+    mapAnswer = (path) => (path === 'church/edit' ? Response.json({ success: true, church: church(), before: { attendance: '120' }, after: { attendance: '1500' }, errors: [] }) : Response.json({ church: church() }));
+    await press('map.edit', CHURCH.id);
+    expect((await send('map_edit', { church: CHURCH.id }, { ...FORM, attendance: 'lots' })).body.errors).toHaveProperty('attendance');
+    await send('map_edit', { church: CHURCH.id }, { ...FORM, attendance: '1,500' });
+    expect(mapCalls.at(-1)?.body).toMatchObject({ fields: { attendance: '1500' }, was: { attendance: '120' } });
   });
 
   it('keeps what was typed when the church changed meanwhile, even in a closed window', async () => {
@@ -531,7 +539,7 @@ describe('reviewing churches from Slack', () => {
     await tick();
     mapAnswer = (path) => Response.json(path === 'church/edit' ? { success: true, church: church({ name: 'Hope Church' }), before: { name: 'Hope' }, after: { name: 'Hope Church' }, errors: [] } : { success: true });
     await press('map.fix', 'map_church:community-TX-5');
-    const boxes = { ...FORM, name: 'Hope Church', postcode: '', pin: '30, -97', denomination: '', serviceTimes: '', phone: '', website: '', languages: '' };
+    const boxes = { ...FORM, name: 'Hope Church', postcode: '', pin: '30, -97', denomination: '', serviceTimes: '', phone: '', website: '', languages: '', attendance: '' };
     await send('map_edit', { item: 'map_church:community-TX-5' }, boxes);
     expect(mapCalls.slice(-2)).toEqual([
       { path: 'approve/church', body: { churchId: 'community-TX-5' } },
