@@ -14,6 +14,7 @@
  */
 
 import { REALTIME_PROTOCOL, ROOM_PRESENCE_HEADER, ROOM_USER_HEADER } from './realtime-room';
+import { DOOR_HEADER, whoCameIn } from '../shared/test-site-door';
 
 /** Durable Object classes have to be exported by the Worker's entry module. */
 export { RealtimeRoom } from './realtime-room';
@@ -28,6 +29,10 @@ interface Env {
   REALTIME: DurableObjectNamespace;
   /** Shared with the API. Set by cloudflare-deploy.yml; without it nothing can be published. */
   REALTIME_SECRET?: string;
+  /** `on` only for the private Harvous 4 test site (wrangler.test-site.jsonc, docs/TEST_SITE.md). */
+  TEST_SITE?: string;
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
 }
 
 /**
@@ -81,7 +86,7 @@ const SHARE_PATH = /^\/shared\/(note|thread)\/([A-Za-z0-9]{12})\/?$/;
  * `localhost` is omitted deliberately — it is in the app's set for dev, but this Worker
  * never serves it.
  */
-const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'family-test.harvous.com']);
+const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'next.harvous.com', 'family-test.harvous.com']);
 
 function isCrawler(userAgent: string | null): boolean {
   if (!userAgent) return false;
@@ -228,12 +233,14 @@ async function connectRealtime(request: Request, env: Env, url: URL): Promise<Re
     (protocol === REALTIME_PROTOCOL && protocolToken ? `Bearer ${protocolToken}` : null);
   if (!topic || !authorization) return new Response('Unauthorized', { status: 401 });
 
+  // The test site's API has the same locked door as its pages.
+  const door = env.TEST_SITE === 'on' ? request.headers.get(DOOR_HEADER) : null;
   let answer: { userId?: string; presence?: boolean };
   try {
     const authorize = new URL('/api/realtime/authorize', env.API_ORIGIN);
     authorize.searchParams.set('topic', topic);
     const res = await fetch(authorize, {
-      headers: { authorization },
+      headers: { authorization, ...(door ? { [DOOR_HEADER]: door } : {}) },
       signal: AbortSignal.timeout(REALTIME_AUTHORIZE_TIMEOUT_MS),
     });
     if (!res.ok) return new Response('Not allowed', { status: res.status === 401 || res.status === 403 ? res.status : 502 });
@@ -294,6 +301,20 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
   return difference === 0;
 }
 
+/**
+ * The private test site: nothing is served to someone Cloudflare Access hasn't let in. The API's
+ * broadcast is the exception, because it comes from a machine and carries its own secret.
+ */
+async function testSiteDoor(request: Request, env: Env, url: URL): Promise<Response | null> {
+  if (url.pathname === '/realtime/broadcast') return null;
+  if (!(await whoCameIn(request.headers, env))) {
+    return new Response('This is a private test site.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  // Where the app sends someone whose visit has run out (scripts/build-test-site.mjs). Access asks
+  // for a new code on the way here, so arriving means they are back in.
+  return url.pathname === '/door' ? Response.redirect(new URL('/', url).toString(), 302) : null;
+}
+
 /** How long the Worker waits on Fly before answering for it. See the /api/* branch below. */
 const API_UPSTREAM_TIMEOUT_MS = 20_000;
 const OG_UPSTREAM_TIMEOUT_MS = 45_000;
@@ -301,6 +322,11 @@ const OG_UPSTREAM_TIMEOUT_MS = 45_000;
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    if (env.TEST_SITE === 'on') {
+      const shut = await testSiteDoor(request, env, url);
+      if (shut) return shut;
+    }
 
     // ── /api/* → the Hono API on Fly, streamed both directions.
     //

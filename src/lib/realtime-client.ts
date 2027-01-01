@@ -6,6 +6,7 @@
  * the app is a little stale, never wrong.
  */
 
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import { isBrowserSecureContext } from '@/utils/storage-security';
 
 /** Must match REALTIME_PROTOCOL in cloudflare/realtime-room.ts. */
@@ -22,6 +23,12 @@ const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 120_000;
 
 type GetToken = () => Promise<string | null>;
+
+/** Our session lives in a cookie the socket can't use, so ask for a token made for this. */
+async function fetchLiveToken(): Promise<string | null> {
+  const res = await fetch('/api/auth-move/live', { credentials: 'include', cache: 'no-store' });
+  return res.ok ? ((await res.json()) as { token: string }).token : null;
+}
 
 export interface RealtimeTopicHandlers {
   /** A change someone else made. Only `sync-` topics carry these. */
@@ -101,7 +108,7 @@ export function openRealtimeTopic(topic: string, getToken: GetToken, handlers: R
     connecting = true;
     let token: string | null = null;
     try {
-      token = await getToken();
+      token = OWN_SIGN_IN ? await fetchLiveToken() : await getToken();
     } catch {
       /* offline, or the session is refreshing: the retry asks again */
     }

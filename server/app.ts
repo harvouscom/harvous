@@ -18,6 +18,7 @@ import { clerkAuth } from './middleware/auth';
 // Unsetting CSRF_ENFORCE drops back to observe mode (logs `[csrf][observe]`, rejects
 // nothing). Grep Fly logs for `[csrf] Rejected` to see what is being refused.
 import { csrfProtection } from './middleware/csrf';
+import { testSiteDoor } from './test-site';
 
 // Routes
 import health from './routes/health';
@@ -60,8 +61,14 @@ import churchSettings from './routes/church-settings';
 import churchServiceChoice from './routes/church-service-choice';
 import churchApplications from './routes/church-applications';
 import churchJoin from './routes/church-join';
+import churchTeamInvite from './routes/church-team-invite';
+import authRoutes from './routes/auth';
+import ownAccountRoutes from './routes/own-account';
 import family from './routes/family';
 import adminFamilies from './routes/admin-families';
+import adminPeople from './routes/admin-people';
+import adminEmails from './routes/admin-emails';
+import newsletter from './routes/newsletter';
 import churchReview from './routes/church-review';
 import churchMinistries from './routes/church-ministries';
 import churchContent from './routes/church-content';
@@ -93,6 +100,9 @@ import connector from './connector/mcp-route';
 import connectorSettings from './routes/connector-settings';
 
 const app = new Hono();
+
+// The private test site only (docs/TEST_SITE.md). First, and on every path, the Connector's too.
+app.use('*', testSiteDoor());
 
 // Global middleware
 app.use('/api/*', requestId());
@@ -152,8 +162,14 @@ app.route('/', churchSettings);
 app.route('/', churchServiceChoice);
 app.route('/', churchApplications);
 app.route('/', churchJoin);
+app.route('/', churchTeamInvite);
+app.route('/', authRoutes);
+app.route('/', ownAccountRoutes);
 app.route('/', family);
 app.route('/', adminFamilies);
+app.route('/', adminPeople);
+app.route('/', adminEmails);
+app.route('/', newsletter);
 app.route('/', churchReview);
 app.route('/', churchMinistries);
 app.route('/', churchContent);

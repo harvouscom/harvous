@@ -67,7 +67,7 @@ export function inbound(envelope: { from: string; to: string }, mail: Email): In
   };
 }
 
-async function bringFiles(env: Env, thread: string, mail: Email): Promise<void> {
+async function bringFiles(env: Env, channel: string, thread: string, mail: Email): Promise<void> {
   const slack = new Slack(env);
   const missed: string[] = [];
   let budget = FILE_BUDGET;
@@ -77,9 +77,9 @@ async function bringFiles(env: Env, thread: string, mail: Email): Promise<void> 
     const name = file.filename || 'attachment';
     const bytes = typeof file.content === 'string' ? new TextEncoder().encode(file.content) : new Uint8Array(file.content);
     budget -= bytes.byteLength;
-    if (budget < 0 || !(await slack.upload(thread, name, bytes))) missed.push(name);
+    if (budget < 0 || !(await slack.upload(channel, thread, name, bytes))) missed.push(name);
   }
-  if (missed.length) await slack.post(`:paperclip: Couldn't bring over ${plain(missed.join(', '))}.`, thread);
+  if (missed.length) await slack.post(channel, `:paperclip: Couldn't bring over ${plain(missed.join(', '))}.`, thread);
 }
 
 export default {
@@ -122,9 +122,9 @@ export default {
     try {
       if (!Slack.configured(env)) throw new Error('Slack is not set up');
       const mail = await PostalMime.parse(message.raw as ArrayBuffer);
-      const { thread } = await room(env, { kind: 'mail', mail: inbound(message, mail) });
+      const { thread, channel } = await room(env, { kind: 'mail', mail: inbound(message, mail) });
       // The words are in; a file that won't go over is said in the thread, not a reason to bounce.
-      if (thread && mail.attachments.length) await bringFiles(env, thread, mail).catch((e) => console.error('[hq] files failed', e));
+      if (thread && mail.attachments.length) await bringFiles(env, channel, thread, mail).catch((e) => console.error('[hq] files failed', e));
       return;
     } catch (error) {
       console.error('[hq] mail did not reach Slack', error);

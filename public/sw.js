@@ -129,7 +129,7 @@ const safeCachePut = async (cache, request, response) => {
   }
 };
 
-const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'localhost']);
+const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'next.harvous.com', 'localhost']);
 const NON_PROTOTYPE_PREFIXES = [
   '/sign-in',
   '/sign-up',

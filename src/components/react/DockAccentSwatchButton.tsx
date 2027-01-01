@@ -9,6 +9,7 @@ import {
   studyDockAccentCssVar,
 } from '@/utils/study-highlight-accents';
 import { onProtoViewportSettle } from '@/utils/proto-viewport-settle';
+import { getVisualViewportBox } from '@/utils/visual-viewport-box';
 import '@/styles/highlight-dock-web.css';
 
 export interface DockAccentSwatchButtonProps {
@@ -21,6 +22,9 @@ type PopoverPosition = {
   top: number;
   left: number;
 };
+
+/** Clear space kept between the palette and the screen edge. */
+const PALETTE_EDGE_GAP = 8;
 
 /** Resolved dock chrome accent — theme-aware via `study-highlight-accent-colors.css`. */
 export const SCRIPTURE_DOCK_ACCENT_COLORS: Record<StudyHighlightAccentKey, string> = {
@@ -80,19 +84,27 @@ export default function DockAccentSwatchButton({
     const el = rootRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    setPopoverPos({
+    // Centred on the swatch, but kept on screen: the scripture dock's swatch sits at the card's
+    // right edge, where a centred palette put its last colours off the side of a phone.
+    const half = (popoverRef.current?.offsetWidth ?? 0) / 2 + PALETTE_EDGE_GAP;
+    const box = getVisualViewportBox();
+    const centre = rect.left + rect.width / 2;
+    const next = {
       top: rect.top - 10,
-      left: rect.left + rect.width / 2,
-    });
+      left: Math.max(box.left + half, Math.min(centre, box.left + box.width - half)),
+    };
+    setPopoverPos((prev) => (prev && prev.top === next.top && prev.left === next.left ? prev : next));
   }, []);
 
+  const mounted = popoverPos != null;
   useLayoutEffect(() => {
     if (!open) {
       setPopoverPos(null);
       return;
     }
     updatePopoverPosition();
-  }, [open, updatePopoverPosition, selection, paletteTokens.length]);
+    // `mounted` re-runs this once the palette is in the page and its width can be measured.
+  }, [open, mounted, updatePopoverPosition, selection, paletteTokens.length]);
 
   useEffect(() => {
     if (!open) return;

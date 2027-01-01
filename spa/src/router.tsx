@@ -136,6 +136,13 @@ const churchStartRoute = createRoute({
   component: lazyRouteComponent(() => import('./pages/public/PublicStartChurchPage')),
 });
 
+// A church staff invite, from the email an admin's Invite sends. Lazy.
+const churchTeamInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/churches/team/$token',
+  component: lazyRouteComponent(() => import('./pages/public/PublicJoinTeamPage')),
+});
+
 // A family invite from Settings › Family. Lazy, like the church join page.
 const familyJoinRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -350,6 +357,7 @@ function buildRouteTree() {
     discoverListingRoute,
     churchJoinRoute,
     churchStartRoute,
+    churchTeamInviteRoute,
     familyJoinRoute,
     familyNotebookMoveRoute,
     invitationRoute,

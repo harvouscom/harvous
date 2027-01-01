@@ -10,6 +10,8 @@ import {
   prototypeAdminSupportRouteTo,
   prototypeAdminChurchesRouteTo,
   prototypeAdminFamiliesRouteTo,
+  prototypeAdminPeopleRouteTo,
+  prototypeAdminEmailsRouteTo,
   prototypeAdminDiscoverRouteTo,
 } from '@/lib/prototype-path';
 import { useAdminSupportUnreadCount } from '@/hooks/queries/useAdminSupport';
@@ -24,6 +26,8 @@ const NAV = [
   { key: 'reports', label: 'Reports', icon: 'calendar' as const, to: prototypeAdminReportsRouteTo() },
   { key: 'publish', label: 'Publish', icon: 'share' as const, to: prototypeAdminPublishRouteTo() },
   { key: 'churches', label: 'Churches', icon: 'church' as const, to: prototypeAdminChurchesRouteTo() },
+  { key: 'people', label: 'People', icon: 'id-card' as const, to: prototypeAdminPeopleRouteTo() },
+  { key: 'emails', label: 'Emails', icon: 'newspaper' as const, to: prototypeAdminEmailsRouteTo() },
   { key: 'families', label: 'Families', icon: 'user-group' as const, to: prototypeAdminFamiliesRouteTo() },
   { key: 'support', label: 'Support', icon: 'envelope' as const, to: prototypeAdminSupportRouteTo(), badge: 'support' as const },
   { key: 'discover', label: 'Discover', icon: 'compass' as const, to: prototypeAdminDiscoverRouteTo(), badge: 'discover' as const },

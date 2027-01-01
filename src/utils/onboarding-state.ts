@@ -162,7 +162,15 @@ export interface OnboardingState {
    * See `spa/src/pages/prototype/callouts/callout-registry.ts`.
    */
   calloutsSeen?: Record<string, string>;
+  /** The cover they picked for their first notebook when they made their account. */
+  firstCover?: NotebookCover;
 }
+
+/** The colors a notebook can have. */
+export const NOTEBOOK_COVERS = ['orange', 'blue', 'green', 'purple', 'pink', 'ochre', 'ink'] as const;
+export type NotebookCover = (typeof NOTEBOOK_COVERS)[number];
+
+const parseCover = (raw: unknown): NotebookCover | undefined => NOTEBOOK_COVERS.find((cover) => cover === raw);
 
 export interface OnboardingSignals {
   hasReadPosition: boolean;
@@ -240,6 +248,8 @@ export function parseOnboardingState(raw: string | null | undefined): Onboarding
     }
   }
 
+  const firstCover = parseCover(obj.firstCover);
+
   return {
     version,
     dismissedVersion,
@@ -247,6 +257,7 @@ export function parseOnboardingState(raw: string | null | undefined): Onboarding
     completedAt,
     steps: settleStepsAddedAfterFinishing(steps),
     ...(churchSetupDismissedAt ? { churchSetupDismissedAt } : {}),
+    ...(firstCover ? { firstCover } : {}),
     ...(Object.keys(calloutsSeen).length > 0 ? { calloutsSeen } : {}),
   };
 }
@@ -289,6 +300,7 @@ export function mergeOnboardingStates(a: OnboardingState, b: OnboardingState): O
     steps,
     // Monotonic like everything else here: put away on any device, put away everywhere.
     ...(churchSetup ? { churchSetupDismissedAt: churchSetup } : {}),
+    ...((a.firstCover ?? b.firstCover) ? { firstCover: a.firstCover ?? b.firstCover } : {}),
     ...(Object.keys(calloutsSeen).length > 0 ? { calloutsSeen } : {}),
   };
 }

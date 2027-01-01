@@ -10,6 +10,7 @@ import { nowISO } from '../db/dates';
 import { generateReferralCode } from './referral-code';
 import { isUniqueViolationError } from './db-errors';
 import { getCurrentSeason } from '@/utils/season-helpers';
+import { isBetterAuthEnabled } from '../auth/config';
 
 export interface CachedUserData {
   firstName: string;
@@ -92,45 +93,66 @@ export async function getCachedUserData(userId: string): Promise<CachedUserData>
   }
 }
 
+/**
+ * Who this is, from Harvous's own sign-in, in the shape Clerk's API answers with. Null when that
+ * sign-in is off or hasn't met them, and Clerk is asked as before.
+ */
+async function ownIdentity(userId: string, existingMetadata: any) {
+  if (!isBetterAuthEnabled()) return null;
+  const { findAuthUserById } = await import('../auth/clerk-people');
+  const user = await findAuthUserById(userId);
+  if (!user) return null;
+  return {
+    first_name: user.firstName ?? '',
+    last_name: user.lastName ?? '',
+    email: user.email,
+    image_url: user.image ?? undefined,
+    public_metadata: { userColor: existingMetadata?.userColor },
+  };
+}
+
 async function fetchAndCacheUserData(userId: string, existingMetadata: any): Promise<CachedUserData> {
-  const clerkSecretKey = process.env.CLERK_SECRET_KEY;
+  let userData: any = await ownIdentity(userId, existingMetadata);
+  if (!userData) {
+    const clerkSecretKey = process.env.CLERK_SECRET_KEY;
 
-  if (!clerkSecretKey) {
-    console.error('CRITICAL: Clerk secret key not found in environment');
-    throw new Error('Clerk secret key not found');
-  }
-
-  const response = await fetch(`https://api.clerk.com/v1/users/${userId}`, {
-    headers: {
-      'Authorization': `Bearer ${clerkSecretKey}`,
-      'Content-Type': 'application/json'
+    if (!clerkSecretKey) {
+      console.error('CRITICAL: Clerk secret key not found in environment');
+      throw new Error('Clerk secret key not found');
     }
-  });
 
-  if (!response.ok) {
-    console.error('Clerk API failed:', {
-      status: response.status,
-      statusText: response.statusText,
-      isProduction: process.env.NODE_ENV === 'production'
+    const response = await fetch(`https://api.clerk.com/v1/users/${userId}`, {
+      headers: {
+        'Authorization': `Bearer ${clerkSecretKey}`,
+        'Content-Type': 'application/json'
+      }
     });
 
-    if (process.env.NODE_ENV === 'production' && existingMetadata) {
-      return {
-        firstName: existingMetadata.firstName || '',
-        lastName: existingMetadata.lastName || '',
-        email: existingMetadata.email || '',
-        profileImageUrl: existingMetadata.profileImageUrl,
-        initials: generateInitials(existingMetadata.firstName || '', existingMetadata.lastName || ''),
-        displayName: generateDisplayName(existingMetadata.firstName || '', existingMetadata.lastName || ''),
-        userColor: existingMetadata.userColor || 'blue',
-        createdAt: existingMetadata.createdAt,
-      };
+    if (!response.ok) {
+      console.error('Clerk API failed:', {
+        status: response.status,
+        statusText: response.statusText,
+        isProduction: process.env.NODE_ENV === 'production'
+      });
+
+      if (process.env.NODE_ENV === 'production' && existingMetadata) {
+        return {
+          firstName: existingMetadata.firstName || '',
+          lastName: existingMetadata.lastName || '',
+          email: existingMetadata.email || '',
+          profileImageUrl: existingMetadata.profileImageUrl,
+          initials: generateInitials(existingMetadata.firstName || '', existingMetadata.lastName || ''),
+          displayName: generateDisplayName(existingMetadata.firstName || '', existingMetadata.lastName || ''),
+          userColor: existingMetadata.userColor || 'blue',
+          createdAt: existingMetadata.createdAt,
+        };
+      }
+
+      throw new Error(`Clerk API error: ${response.status}`);
     }
 
-    throw new Error(`Clerk API error: ${response.status}`);
+    userData = await response.json();
   }
-
-  const userData = await response.json();
 
   const firstName = userData?.first_name || userData?.firstName || '';
   const lastName = userData?.last_name || userData?.lastName || '';

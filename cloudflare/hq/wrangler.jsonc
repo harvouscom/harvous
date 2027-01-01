@@ -22,6 +22,9 @@
     "HARVOUS_APP": "https://app.harvous.com",
     "HMC_SITE": "https://heresmychurch.com",
 
+    // #hmc, where the map and its email go. Without it they go to SLACK_CHANNEL.
+    "HMC_CHANNEL": "C0D1H7476PL",
+
     // The company's own addresses. `sendAs` is for an address whose domain can't send yet: mail
     // goes out from sendAs, with replies going to the address itself. `alias` is where another
     // mail host forwards that address, when its domain's mail isn't on Cloudflare.
@@ -34,7 +37,7 @@
   // Secrets (npx wrangler secret put NAME --config cloudflare/hq/wrangler.jsonc):
   //   SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET, SLACK_CHANNEL (the channel's id),
   //   HQ_TEAM (the emails that may use it, comma separated),
-  //   HARVOUS_ADMIN_SECRET (same value as on Fly), HMC_MODERATOR_KEY (hmc-api's MODERATOR_KEY),
+  //   HARVOUS_ADMIN_SECRET (same value as on Fly),
   //   MAIL_COPY_TO (optional: also forward every email here),
   //   MAIL_FALLBACK_TO (optional: forward here only when Slack can't take it).
   // Both mail addresses must be verified destinations in Email Routing.
@@ -42,8 +45,9 @@
   // Only ever sends from these, whatever the code asks.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["derek@harvous.com", "updates@mail.heresmychurch.com"] }],
 
-  // Straight to the map's API, without going out to the internet and back.
-  "services": [{ "binding": "HMC_API", "service": "hmc-api" }],
+  // Straight to the map's review queue. HqReview has no web address and answers only this account's
+  // Workers, so it needs no key. It must exist in hmc-api before this can deploy.
+  "services": [{ "binding": "HMC_API", "service": "hmc-api", "entrypoint": "HqReview" }],
 
   // One room keeps everything: which post belongs to which ticket or email, and the mail itself.
   "durable_objects": { "bindings": [{ "name": "HQ", "class_name": "HqRoom" }] },

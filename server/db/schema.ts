@@ -8,6 +8,8 @@
 import { pgTable, text, integer, real, boolean, jsonb, timestamp, uniqueIndex, index, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
+import type { EmailNode } from '../../src/utils/email-blocks';
+import type { EmailDelivery } from '../../src/utils/email-delivery';
 import type { ChildBibleTranslation, ChildNotebookPreferences } from '../../shared/child-notebook';
 
 // Helper for date columns — Postgres TIMESTAMPTZ, returned as JS Date objects
@@ -1058,6 +1060,69 @@ export const ChurchMinistryStaff = pgTable('ChurchMinistryStaff', {
   index('ChurchMinistryStaff_org_userIndex').on(table.orgId, table.userId),
 ]);
 
+// ─── Church staff (Harvous's own roster, replacing the Clerk organization) ──────
+
+/**
+ * Which churches keep their staff list here instead of in Clerk. A row means the Clerk roster has
+ * been copied (or never existed) and `ChurchStaff` is the record from then on. No row means Clerk
+ * still is. Written once per church by server/utils/church-roster-store.ts, and only while
+ * `CHURCH_ROSTER=harvous` is set.
+ */
+export const ChurchStaffRosters = pgTable('ChurchStaffRosters', {
+  /** Churches.orgId. */
+  orgId: text('orgId').primaryKey(),
+  /** 'clerk': copied from the Clerk organization. 'harvous': created here, no Clerk org exists. */
+  source: text('source').notNull(),
+  createdAt: ts('createdAt').notNull(),
+});
+
+/**
+ * One row per staff member of a church. `role` uses the strings the capability map already knows
+ * (`org:admin`, `org:pastor`, …; server/utils/church-role-capabilities.ts), so moving off Clerk
+ * changes where a role is stored and nothing about what it allows.
+ *
+ * Row ids: `chstf_${crypto.randomUUID()}`.
+ */
+export const ChurchStaff = pgTable('ChurchStaff', {
+  id: text('id').primaryKey(),
+  orgId: text('orgId').notNull(),
+  userId: text('userId').notNull(),
+  role: text('role').notNull().default('org:member'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  uniqueIndex('ChurchStaff_org_user_unique').on(table.orgId, table.userId),
+  index('ChurchStaff_userIdIndex').on(table.userId),
+]);
+
+/**
+ * Invites to a church's staff. Only a hash of the emailed token is kept. `tokenHash` is null for an
+ * invite copied from Clerk, whose email carries Clerk's own link: accepting that one arrives through
+ * the Clerk webhook instead.
+ *
+ * Row ids: `chinv_${crypto.randomUUID()}`.
+ */
+export const ChurchStaffInvites = pgTable('ChurchStaffInvites', {
+  id: text('id').primaryKey(),
+  orgId: text('orgId').notNull(),
+  /** Lowercased. */
+  email: text('email').notNull(),
+  role: text('role').notNull().default('org:member'),
+  tokenHash: text('tokenHash'),
+  invitedByUserId: text('invitedByUserId'),
+  /** 'pending' | 'accepted' | 'revoked'. */
+  status: text('status').notNull().default('pending'),
+  acceptedByUserId: text('acceptedByUserId'),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  uniqueIndex('ChurchStaffInvites_tokenHash_unique').on(table.tokenHash),
+  uniqueIndex('ChurchStaffInvites_org_email_pending_unique')
+    .on(table.orgId, table.email)
+    .where(sql`${table.status} = 'pending'`),
+]);
+
 // ─── ChurchJoinLinks (the link and QR a church hands its congregation) ──────────
 
 /**
@@ -1776,6 +1841,70 @@ export const UserMetadata = pgTable('UserMetadata', {
   index('UserMetadata_connectedChurchIdIndex').on(table.connectedChurchId),
   index('UserMetadata_hmcChurchIdIndex').on(table.hmcChurchId),
   index('UserMetadata_polarCustomerIdIndex').on(table.polarCustomerId),
+]);
+
+// ─── EmailContacts (the Harvous email list) ────────────────────────────────────
+
+/**
+ * One row per address on the Harvous email list: members, and people who only get the emails.
+ * This is the record of who may be emailed. Written by server/utils/email-contacts.ts, which
+ * holds the one rule that matters: nothing automatic ever turns an unsubscribe back on.
+ * On a database that predates it: server/db/manual/create-email-contacts.sql.
+ */
+export const EmailContacts = pgTable('EmailContacts', {
+  id: text('id').primaryKey(),
+  /** Trimmed and lowercased. */
+  email: text('email').notNull(),
+  /** The Harvous account, or null for somebody who only gets the emails. */
+  userId: text('userId'),
+  firstName: text('firstName'),
+  lastName: text('lastName'),
+  /** 'subscribed' | 'unconfirmed' | 'unsubscribed' | 'bounced'. Only 'subscribed' may be emailed. */
+  status: text('status').notNull(),
+  statusChangedAt: ts('statusChangedAt').notNull(),
+  /** Whether the account proved it owns the address. Null = not known. */
+  emailVerified: boolean('emailVerified'),
+  /** 'signup' | 'audienceful' | 'newsletter': how the address first got here. */
+  source: text('source').notNull(),
+  /** Where the person came from when they signed up. Set once. */
+  signupAttribution: jsonb('signupAttribution').$type<Record<string, string>>(),
+  tags: jsonb('tags').$type<string[]>().notNull().default([]),
+  /** Everything Audienceful held on them, as it was given: custom fields, notes, dates, rates. */
+  audienceful: jsonb('audienceful').$type<Record<string, unknown>>(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('EmailContacts_email_unique').on(table.email),
+  uniqueIndex('EmailContacts_userId_unique').on(table.userId),
+]);
+
+// ─── Emails (what the admin writes to the email list) ──────────────────────────
+
+/**
+ * One row per email written in Admin › Emails: drafts now, and what went out once sending is on.
+ * `body` is the editor's document, drawn by src/utils/email-blocks.ts.
+ * On a database that predates it: server/db/manual/create-emails.sql.
+ */
+export const Emails = pgTable('Emails', {
+  id: text('id').primaryKey(),
+  /** 'draft' | 'sent'. A sent email never changes; duplicate it to use it again. */
+  status: text('status').notNull().default('draft'),
+  subject: text('subject').notNull().default(''),
+  preview: text('preview').notNull().default(''),
+  /** An id from src/data/email-pictures.ts. */
+  picture: text('picture').notNull(),
+  body: jsonb('body').$type<EmailNode>().notNull(),
+  /** Who it's from, who gets it, and when (src/utils/email-delivery.ts). */
+  delivery: jsonb('delivery').$type<EmailDelivery>().notNull(),
+  /** Goes up with every save, so an old tab can't write over newer words. */
+  version: integer('version').notNull().default(1),
+  sentAt: ts('sentAt'),
+  /** How many people it went to. */
+  sentTo: integer('sentTo'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('Emails_updatedAtIndex').on(table.updatedAt),
 ]);
 
 // ─── PushSubscriptions (one row per browser/device that opted into reminders) ──
@@ -4037,3 +4166,97 @@ export const ChildNoteResources = pgTable('ChildNoteResources', {
   spaceId: text('spaceId').notNull().references(() => Spaces.id, { onDelete: 'cascade' }),
   resourceNoteId: text('resourceNoteId').notNull().references(() => Notes.id, { onDelete: 'cascade' })
 }, table => [primaryKey({ columns: [table.noteId, table.spaceId, table.resourceNoteId] })]);
+
+// ─── Sign-in (Better Auth) ─────────────────────────────────────────────────────
+// Harvous's own sign-in tables, taking over from Clerk; see docs/CLERK_EXIT.md. Empty until
+// BETTER_AUTH=on. Column names are the ones Better Auth asks for (server/auth/better-auth.ts).
+// `AuthUsers.id` is the same `user_…` id the person's notes are already filed under.
+
+export const AuthUsers = pgTable('AuthUsers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  firstName: text('firstName'),
+  lastName: text('lastName'),
+  email: text('email').notNull(),
+  emailVerified: boolean('emailVerified').notNull().default(false),
+  image: text('image'),
+  importedFromClerkAt: ts('importedFromClerkAt'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('AuthUsers_email_unique').on(table.email),
+]);
+
+/**
+ * A person's other addresses. Better Auth knows one per account; Harvous has always let people add
+ * more and sign in with any of them. Lowercase.
+ */
+export const AuthEmailAliases = pgTable('AuthEmailAliases', {
+  email: text('email').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  createdAt: ts('createdAt').notNull(),
+  /** Taken off the account. Kept, because Clerk may still list it and would bring it back. */
+  removedAt: ts('removedAt'),
+}, (table) => [
+  index('AuthEmailAliases_userIdIndex').on(table.userId),
+]);
+
+export const AuthSessions = pgTable('AuthSessions', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  token: text('token').notNull(),
+  expiresAt: ts('expiresAt').notNull(),
+  ipAddress: text('ipAddress'),
+  userAgent: text('userAgent'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  uniqueIndex('AuthSessions_token_unique').on(table.token),
+  index('AuthSessions_userIdIndex').on(table.userId),
+]);
+
+export const AuthAccounts = pgTable('AuthAccounts', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  accountId: text('accountId').notNull(),
+  providerId: text('providerId').notNull(),
+  accessToken: text('accessToken'),
+  refreshToken: text('refreshToken'),
+  idToken: text('idToken'),
+  accessTokenExpiresAt: ts('accessTokenExpiresAt'),
+  refreshTokenExpiresAt: ts('refreshTokenExpiresAt'),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('AuthAccounts_userIdIndex').on(table.userId),
+]);
+
+export const AuthVerifications = pgTable('AuthVerifications', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('AuthVerifications_identifierIndex').on(table.identifier),
+]);
+
+export const AuthPasskeys = pgTable('AuthPasskeys', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  name: text('name'),
+  publicKey: text('publicKey').notNull(),
+  credentialID: text('credentialID').notNull(),
+  counter: integer('counter').notNull(),
+  deviceType: text('deviceType').notNull(),
+  backedUp: boolean('backedUp').notNull(),
+  transports: text('transports'),
+  aaguid: text('aaguid'),
+  createdAt: ts('createdAt'),
+}, (table) => [
+  index('AuthPasskeys_userIdIndex').on(table.userId),
+  uniqueIndex('AuthPasskeys_credentialID_unique').on(table.credentialID),
+]);

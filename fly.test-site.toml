@@ -1,0 +1,41 @@
+# The API of the private Harvous 4 test site (docs/TEST_SITE.md). Apart from `harvous`, the live one:
+# its own machine, database, files and secrets. server/test-site.ts refuses to start it otherwise.
+app = 'harvous-test-site'
+primary_region = 'iad'
+
+[build]
+
+[env]
+  API_PORT = '8080'
+  NODE_ENV = 'production'
+  HARVOUS_TEST_SITE = 'on'
+  HARVOUS_DATABASE = 'planetscale'
+  BETTER_AUTH = 'on'
+  CHURCH_ROSTER = 'harvous'
+  CSRF_ENFORCE = 'true'
+  POLAR_ENV = 'sandbox'
+  PUBLIC_APP_ORIGIN = 'https://next.harvous.com'
+  ALLOWED_ORIGINS = 'https://next.harvous.com'
+  REALTIME_ORIGIN = 'https://harvous-test-site.harvous.workers.dev'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Sleeps when nobody is testing. The first page after a quiet spell takes a few seconds, and
+  # reminders only go out while it is awake.
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    grace_period = '20s'
+    interval = '30s'
+    method = 'GET'
+    timeout = '5s'
+    path = '/api/health'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '1gb'
+  cpus = 1

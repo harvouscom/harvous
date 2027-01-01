@@ -1,6 +1,6 @@
 import { isStatusHost } from './status-page-host';
 
-const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'family-test.harvous.com', 'localhost']);
+const DEDICATED_PROTOTYPE_HOSTS = new Set(['app.harvous.com', 'new.harvous.com', 'next.harvous.com', 'family-test.harvous.com', 'localhost']);
 
 /**
  * Development tunnels, treated as dedicated hosts.
@@ -87,6 +87,8 @@ const NON_PROTOTYPE_PREFIXES = [
   '/churches/join/',
   // "Bring your church to Harvous" — the one page under `/churches` itself.
   '/churches/start',
+  // A church staff invite, `/churches/team/{token}`.
+  '/churches/team/',
   // A family invite, `/family/join/{token}` — same reasoning; there is no `/family` page.
   '/family/join/',
   // A parent's link to move a child notebook into the teen's own account.
@@ -126,6 +128,7 @@ export function isPublicAppPath(pathname: string): boolean {
       logical.startsWith('/discover/') ||
       logical.startsWith('/churches/join/') ||
       logical === '/churches/start' ||
+      logical.startsWith('/churches/team/') ||
       logical.startsWith('/family/join/') ||
       logical.startsWith('/family/notebook/') ||
       logical === '/upgrade' ||
@@ -303,6 +306,14 @@ export function prototypeAdminChurchesRouteTo(): '/prototype/admin/churches' {
 
 export function prototypeAdminFamiliesRouteTo(): '/prototype/admin/families' {
   return (isDedicatedPrototypeHost() ? '/admin/families' : '/prototype/admin/families') as '/prototype/admin/families';
+}
+
+export function prototypeAdminPeopleRouteTo(): '/prototype/admin/people' {
+  return (isDedicatedPrototypeHost() ? '/admin/people' : '/prototype/admin/people') as '/prototype/admin/people';
+}
+
+export function prototypeAdminEmailsRouteTo(): '/prototype/admin/emails' {
+  return (isDedicatedPrototypeHost() ? '/admin/emails' : '/prototype/admin/emails') as '/prototype/admin/emails';
 }
 
 export function matchPrototypeNoteId(pathname: string): string | null {

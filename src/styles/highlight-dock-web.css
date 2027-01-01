@@ -344,6 +344,16 @@
   flex-shrink: 0;
 }
 
+/* Fingers: fill the gaps between the dots, so a tap that lands between two colours still picks
+   one instead of doing nothing. */
+@media (pointer: coarse) {
+  .dock-accent-swatch__choice::after {
+    content: '';
+    position: absolute;
+    inset: -10px -5px;
+  }
+}
+
 .dock-accent-swatch__choice:focus-visible {
   outline: 2px solid var(--pds-accent, rgb(56, 105, 230));
   outline-offset: 3px;

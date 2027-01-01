@@ -1,4 +1,4 @@
-import type { Block, Env, Member, Place, SlackMessage } from './types';
+import type { Block, Env, Member, Place, Product, SlackMessage } from './types';
 
 /** Harvous HQ's one way into Slack: a bot token for one workspace. */
 
@@ -32,15 +32,16 @@ export class Slack {
     return Boolean(env.SLACK_BOT_TOKEN && env.SLACK_SIGNING_SECRET && env.SLACK_CHANNEL);
   }
 
-  get channel(): string {
-    return this.env.SLACK_CHANNEL ?? '';
+  /** Each product's own channel. Without HMC_CHANNEL, everything shares one. */
+  channelFor(product: Product): string {
+    return (product === 'hmc' && this.env.HMC_CHANNEL) || (this.env.SLACK_CHANNEL ?? '');
   }
 
   /** The new post's ts, or null when Slack didn't take it. `broadcast` shows a thread's post in the channel too. */
-  async post(message: SlackMessage | string, thread?: string | null, broadcast = false): Promise<string | null> {
+  async post(channel: string, message: SlackMessage | string, thread?: string | null, broadcast = false): Promise<string | null> {
     const { text, blocks } = typeof message === 'string' ? { text: message, blocks: [] as Block[] } : message;
     const answer = await this.call('chat.postMessage', {
-      channel: this.channel,
+      channel,
       text,
       ...(blocks.length ? { blocks } : {}),
       ...(thread ? { thread_ts: thread, ...(broadcast ? { reply_broadcast: true } : {}) } : {}),
@@ -54,12 +55,18 @@ export class Slack {
     return (await this.call('chat.update', { channel, ts, text: message.text, blocks: message.blocks })) !== null;
   }
 
-  async openView(trigger: string, view: Record<string, unknown>): Promise<boolean> {
-    return (await this.call('views.open', { trigger_id: trigger, view })) !== null;
+  /** The new window's id, or null when Slack didn't open it. */
+  async openView(trigger: string, view: Record<string, unknown>): Promise<string | null> {
+    return (await this.call('views.open', { trigger_id: trigger, view }))?.view?.id ?? null;
   }
 
-  async react(ts: string, name: string): Promise<void> {
-    await this.call('reactions.add', { channel: this.channel, timestamp: ts, name });
+  /** False when the person has closed it. */
+  async updateView(id: string, view: Record<string, unknown>): Promise<boolean> {
+    return (await this.call('views.update', { view_id: id, view })) !== null;
+  }
+
+  async react(channel: string, ts: string, name: string): Promise<void> {
+    await this.call('reactions.add', { channel, timestamp: ts, name });
   }
 
   /**
@@ -105,7 +112,7 @@ export class Slack {
   }
 
   /** A file shared in a thread: ask for an address, send the bytes there, then say where it goes. */
-  async upload(thread: string, name: string, bytes: Uint8Array): Promise<boolean> {
+  async upload(channel: string, thread: string, name: string, bytes: Uint8Array): Promise<boolean> {
     const ticket = await this.call('files.getUploadURLExternal', { filename: name, length: String(bytes.byteLength) }, true);
     if (!ticket?.upload_url || !ticket.file_id) return false;
     try {
@@ -117,7 +124,7 @@ export class Slack {
     return (
       (await this.call('files.completeUploadExternal', {
         files: [{ id: ticket.file_id, title: name }],
-        channel_id: this.channel,
+        channel_id: channel,
         thread_ts: thread,
       })) !== null
     );

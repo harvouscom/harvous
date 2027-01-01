@@ -9,6 +9,9 @@ const pkg = require('./package.json');
 
 const BUILD_ID = resolveBuildId();
 
+/** Harvous's own sign-in in place of Clerk. Off unless asked for; see docs/CLERK_EXIT.md. */
+const OWN_SIGN_IN = process.env.VITE_BETTER_AUTH === 'on';
+
 /**
  * Publish this build's identity next to the bundle, so a running client can ask whether it is
  * still the deploy the server is serving.
@@ -178,12 +181,17 @@ export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __OWN_SIGN_IN__: JSON.stringify(OWN_SIGN_IN),
     __OCR_ASSET_BASE__: JSON.stringify(`/${OCR_ASSET_DIR}/`),
   },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
       'app-navigate': path.resolve(__dirname, 'spa/src/shims/app-navigate.ts'),
+      // The same hooks, answered by our own session, so nothing that asks "who is signed in" changes.
+      ...(OWN_SIGN_IN
+        ? { '@clerk/clerk-react': path.resolve(__dirname, 'spa/src/lib/own-sign-in/clerk-hooks') }
+        : {}),
     },
     dedupe: ['react', 'react-dom'],
   },

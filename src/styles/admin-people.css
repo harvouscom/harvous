@@ -1,0 +1,51 @@
+/* Admin › People: a table, and one person beside it. */
+.admin-page:has(.admin-people) .admin-page__content-wrap { max-width: 1440px; }
+.admin-people { container-type: inline-size; display: flex; flex-direction: column; gap: var(--pds-space-4); }
+.admin-people .proto-settings-btn { width: auto; line-height: 18px; white-space: nowrap; }
+.admin-people__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pds-space-2); }
+.admin-people__bar .proto-settings-field__input { flex: 1 1 240px; width: auto; margin: 0; }
+.admin-people__bar .proto-chip-bar { margin: 0; max-width: 100%; }
+.admin-people__bar select.proto-settings-field__input { flex: 0 1 220px; }
+.admin-people__layout { display: flex; align-items: flex-start; gap: var(--pds-space-5); }
+.admin-people__list { flex: 1; min-width: 0; }
+
+.admin-people table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.admin-people thead th { padding: 8px 12px; font-size: 12px; font-weight: 600; color: var(--pds-text-secondary); white-space: nowrap; }
+.admin-people tbody :is(th, td) { padding: 10px 12px; border-top: 0.5px solid var(--pds-border); font-weight: 400; vertical-align: middle; }
+.admin-people tbody tr { cursor: pointer; }
+.admin-people tbody tr:hover { background: var(--pds-bg-row-hover); }
+.admin-people tbody tr[data-open='true'] { background: var(--pds-bg-row-selected); }
+.admin-people__person { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.admin-people__person strong { display: block; font-weight: 600; }
+.admin-people__quiet { margin: 0; font-size: 13px; color: var(--pds-text-secondary); }
+
+.admin-people__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.admin-people__tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--pds-bg-chip); font-size: 12px; font-weight: 500; }
+.admin-people__tag button { display: inline-flex; margin-right: -4px; padding: 4px; border: 0; background: none; color: inherit; cursor: pointer; }
+.admin-people__tag[data-status] { white-space: nowrap; }
+.admin-people__tag[data-status='subscribed'] { background: var(--pds-success-bg); color: var(--pds-success); }
+.admin-people__tag[data-status='unconfirmed'] { background: var(--pds-warning-bg); color: var(--pds-warning); }
+.admin-people__tag:is([data-status='unsubscribed'], [data-status='bounced']) { background: var(--pds-destructive-bg); color: var(--pds-destructive); }
+
+.admin-people__card { display: flex; flex-direction: column; gap: var(--pds-space-4); padding: var(--pds-space-5); border: 0.5px solid var(--pds-border); border-radius: var(--pds-radius-card); box-sizing: border-box; }
+.admin-people__card h2, .admin-people__card h3 { margin: 0; }
+.admin-people__card h3 { font-size: 14px; font-weight: 600; }
+.admin-people__card section { display: flex; flex-direction: column; gap: var(--pds-space-3); padding-top: var(--pds-space-4); border-top: 0.5px solid var(--pds-border); }
+.admin-people__card dl { display: grid; grid-template-columns: minmax(96px, min(38%, 180px)) minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 14px; }
+.admin-people__card dt { color: var(--pds-text-secondary); }
+.admin-people__card dd { margin: 0; overflow-wrap: anywhere; }
+.admin-people__panel { flex: 0 0 360px; position: sticky; top: var(--pds-space-4); }
+.admin-people__panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--pds-space-3); overflow-wrap: anywhere; }
+.admin-people__add { display: flex; gap: var(--pds-space-2); }
+.admin-people__add .proto-settings-field__input { margin: 0; flex: 1; min-width: 0; }
+
+/* With a person open there isn't room for every column; what's dropped is in the panel. */
+@container (max-width: 1099px) {
+  .admin-people__layout[data-open='true'] .admin-people__extra { display: none; }
+}
+/* On a phone or a narrow window the person takes the table's place. */
+@container (max-width: 819px) {
+  .admin-people__extra { display: none; }
+  .admin-people__layout[data-open='true'] .admin-people__list { display: none; }
+  .admin-people__panel { flex: 1; min-width: 0; position: static; }
+}

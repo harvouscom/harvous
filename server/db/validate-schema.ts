@@ -19,6 +19,30 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   Spaces: ['deletedAt', 'recoveryUntil', 'ministryId', 'audience'],
   ChurchMinistries: ['id', 'orgId', 'name', 'description', 'sortOrder', 'createdByUserId', 'archivedAt', 'createdAt', 'updatedAt'],
   ChurchMinistryStaff: ['id', 'orgId', 'ministryId', 'userId', 'createdByUserId', 'createdAt'],
+  AuthUsers: [
+    'id', 'name', 'firstName', 'lastName', 'email', 'emailVerified', 'image', 'importedFromClerkAt', 'createdAt', 'updatedAt',
+  ],
+  AuthEmailAliases: [
+    'email', 'userId', 'createdAt',
+  ],
+  AuthSessions: [
+    'id', 'userId', 'token', 'expiresAt', 'ipAddress', 'userAgent', 'createdAt', 'updatedAt',
+  ],
+  AuthAccounts: [
+    'id', 'userId', 'accountId', 'providerId', 'accessToken', 'refreshToken', 'idToken', 'accessTokenExpiresAt', 'refreshTokenExpiresAt', 'scope', 'password', 'createdAt', 'updatedAt',
+  ],
+  AuthVerifications: [
+    'id', 'identifier', 'value', 'expiresAt', 'createdAt', 'updatedAt',
+  ],
+  AuthPasskeys: [
+    'id', 'userId', 'name', 'publicKey', 'credentialID', 'counter', 'deviceType', 'backedUp', 'transports', 'aaguid', 'createdAt',
+  ],
+  ChurchStaffRosters: ['orgId', 'source', 'createdAt'],
+  ChurchStaff: ['id', 'orgId', 'userId', 'role', 'createdAt', 'updatedAt'],
+  ChurchStaffInvites: [
+    'id', 'orgId', 'email', 'role', 'tokenHash', 'invitedByUserId', 'status', 'acceptedByUserId',
+    'expiresAt', 'createdAt', 'updatedAt',
+  ],
   ChurchContentSubmissions: [
     'id', 'orgId', 'channelSpaceId', 'noteId', 'authorUserId', 'planThreadId', 'status', 'publishAt',
     'reviewedByUserId', 'reviewedAt', 'reviewNote', 'publishedAt', 'createdAt', 'updatedAt',
@@ -395,6 +419,15 @@ async function main() {
     'ChurchJoinLinks',
     'ChurchMinistries',
     'ChurchMinistryStaff',
+    'AuthUsers',
+    'AuthEmailAliases',
+    'AuthSessions',
+    'AuthAccounts',
+    'AuthVerifications',
+    'AuthPasskeys',
+    'ChurchStaffRosters',
+    'ChurchStaff',
+    'ChurchStaffInvites',
     'ChurchReviewExercises',
     'ChurchContentSubmissions',
     'StudyPlanStepGuides',

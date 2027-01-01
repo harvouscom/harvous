@@ -12,8 +12,9 @@ import { validateEvent, WebhookVerificationError } from '@polar-sh/sdk/webhooks'
 import { tagAsAppUser } from '@/utils/audienceful';
 import { handleAPIError } from '@/utils/error-handling';
 import { invalidateUserCache } from '../utils/user-cache';
+import { personJoinedOrChanged } from '../utils/email-contacts';
 import { firstHeaderValue } from '../utils/polar-client';
-import { deleteAccountData } from '../utils/delete-account';
+import { deleteAccountData, deleteOwnSignIn } from '../utils/delete-account';
 import {
   polarBillingIntent,
   productIdFromPolarData,
@@ -35,6 +36,8 @@ import {
 } from '../utils/church-entitlement';
 import { getActiveChurchByOrgId } from '../utils/church-staff';
 import { syncChurchStaffForOrg } from '../utils/church-staff-sync';
+import { acceptOwnInviteFromClerk, isOwnRoster } from '../utils/church-roster-store';
+import { isOwnRosterEnabled } from '../utils/clerk-org';
 import { planForProductId, isChurchProductId, foundingOffer } from '@/lib/billing-plans';
 import { db, first, UserMetadata, eq } from '../db';
 
@@ -140,16 +143,37 @@ function activityFromClerkUserData(data: ClerkUserWebhookEvent['data']) {
   };
 }
 
+function getPrimaryAddress({ data }: ClerkUserWebhookEvent) {
+  const addresses = data.email_addresses ?? [];
+  return addresses.find((email) => email.id === data.primary_email_address_id) ?? addresses[0] ?? null;
+}
+
 function getPrimaryEmail(event: ClerkUserWebhookEvent): string | null {
-  const { data } = event;
-  if (!data.email_addresses || data.email_addresses.length === 0) return null;
+  return getPrimaryAddress(event)?.email_address ?? null;
+}
 
-  if (data.primary_email_address_id) {
-    const primaryEmail = data.email_addresses.find((email) => email.id === data.primary_email_address_id);
-    if (primaryEmail) return primaryEmail.email_address;
-  }
-
-  return data.email_addresses[0].email_address;
+/**
+ * Put a member on Harvous's own email list and on Audienceful's, while both are kept. Each is
+ * tried whatever happens to the other; either failing asks Clerk to send the event again, and
+ * both writes are safe to repeat.
+ */
+async function syncEmailLists(event: ClerkUserWebhookEvent, email: string) {
+  const { id: userId, first_name, last_name } = event.data;
+  const [own, audienceful] = await Promise.allSettled([
+    personJoinedOrChanged({
+      userId,
+      email,
+      firstName: first_name,
+      lastName: last_name,
+      emailVerified: getPrimaryAddress(event)?.verification?.status === 'verified',
+    }),
+    process.env.AUDIENCEFUL_API_KEY
+      ? tagAsAppUser(email, userId, first_name || undefined, last_name || undefined, activityFromClerkUserData(event.data))
+      : null,
+  ]);
+  if (own.status === 'rejected') throw own.reason;
+  if (audienceful.status === 'rejected') throw audienceful.reason;
+  return audienceful.value;
 }
 
 async function handleEmailCreated(event: ClerkEmailWebhookEvent): Promise<void> {
@@ -164,6 +188,7 @@ async function handleEmailCreated(event: ClerkEmailWebhookEvent): Promise<void> 
     console.warn('[Webhook] Event missing email_address, skipping Audienceful sync');
     return;
   }
+  if (!process.env.AUDIENCEFUL_API_KEY) return;
   if (!user_id) {
     console.error('[Webhook] Event missing user_id');
     throw new Error('Event missing user_id');
@@ -220,7 +245,7 @@ async function handleEmailCreated(event: ClerkEmailWebhookEvent): Promise<void> 
 }
 
 async function handleUserCreated(event: ClerkUserWebhookEvent): Promise<void> {
-  const { id: clerkUserId, first_name, last_name } = event.data;
+  const { id: clerkUserId } = event.data;
   const email = getPrimaryEmail(event);
 
   console.log('[Webhook] Processing user.created event:', { clerkUserId, email: email || 'NO_EMAIL' });
@@ -231,23 +256,17 @@ async function handleUserCreated(event: ClerkUserWebhookEvent): Promise<void> {
   }
 
   try {
-    const result = await tagAsAppUser(
-      email,
-      clerkUserId,
-      first_name || undefined,
-      last_name || undefined,
-      activityFromClerkUserData(event.data),
-    );
-    console.log('[Webhook] Tagged user in Audienceful:', { email, clerkUserId, audiencefulId: result.id || result.uid });
+    const result = await syncEmailLists(event, email);
+    console.log('[Webhook] Added user to the email lists:', { clerkUserId, audiencefulId: result?.id || result?.uid });
   } catch (error: any) {
-    console.error('[Webhook] Failed to tag user in Audienceful:', error.message);
+    console.error('[Webhook] Failed to add user to the email lists:', error.message);
     handleAPIError(error, { endpoint: '/api/webhooks/clerk', action: 'tag_audienceful_user', userId: clerkUserId, email });
     throw error;
   }
 }
 
 async function handleUserUpdated(event: ClerkUserWebhookEvent): Promise<void> {
-  const { id: clerkUserId, first_name, last_name } = event.data;
+  const { id: clerkUserId } = event.data;
   const email = getPrimaryEmail(event);
 
   console.log('[Webhook] Processing user.updated event:', { clerkUserId, email: email || 'NO_EMAIL' });
@@ -265,16 +284,10 @@ async function handleUserUpdated(event: ClerkUserWebhookEvent): Promise<void> {
   }
 
   try {
-    const result = await tagAsAppUser(
-      email,
-      clerkUserId,
-      first_name || undefined,
-      last_name || undefined,
-      activityFromClerkUserData(event.data),
-    );
-    console.log('[Webhook] Updated user in Audienceful:', { email, clerkUserId, audiencefulId: result.id || result.uid });
+    const result = await syncEmailLists(event, email);
+    console.log('[Webhook] Updated user on the email lists:', { clerkUserId, audiencefulId: result?.id || result?.uid });
   } catch (error: any) {
-    console.error('[Webhook] Failed to update user in Audienceful:', error.message);
+    console.error('[Webhook] Failed to update user on the email lists:', error.message);
     handleAPIError(error, { endpoint: '/api/webhooks/clerk', action: 'update_audienceful_user', userId: clerkUserId, email });
     throw error;
   }
@@ -290,6 +303,7 @@ async function handleUserDeleted(event: ClerkUserWebhookEvent): Promise<void> {
   const userId = event.data.id;
   if (!userId) return;
   const { failures } = await deleteAccountData(userId);
+  await deleteOwnSignIn(userId);
   console.log('User deleted in Clerk:', userId, failures.length ? `(failed: ${failures.join(', ')})` : '');
 }
 
@@ -313,6 +327,15 @@ async function handleOrgMembershipChanged(event: ClerkOrgMembershipWebhookEvent)
     if (!church) {
       // Not every Clerk org is a Harvous church — nothing to reconcile.
       return;
+    }
+    if (isOwnRosterEnabled() && (await isOwnRoster(orgId))) {
+      // Harvous holds this church's staff list, so Clerk's no longer counts. The one thing still
+      // worth hearing: someone accepting an invite Clerk emailed before the list moved.
+      const person = event.data?.public_user_data;
+      if (event.type !== 'organizationMembership.created' || !person?.user_id || !person?.identifier) return;
+      const accepted = await acceptOwnInviteFromClerk(orgId, person.user_id, person.identifier);
+      console.log('[Webhook] Clerk invite accepted for a church that has moved:', { orgId, accepted });
+      if (accepted === 'gone' || accepted === 'full') return;
     }
     const result = await syncChurchStaffForOrg(orgId);
     console.log('[Webhook] Church staff reconciled:', {
@@ -349,11 +372,6 @@ app.post('/api/webhooks/clerk', async (c) => {
     if (!webhookSecret) {
       console.error('[Webhook] CLERK_WEBHOOK_SECRET not configured');
       return c.json({ error: 'Webhook secret not configured' }, 500);
-    }
-
-    if (!process.env.AUDIENCEFUL_API_KEY) {
-      console.error('[Webhook] AUDIENCEFUL_API_KEY not configured');
-      return c.json({ error: 'Audienceful API key not configured' }, 500);
     }
 
     // Verify the webhook signature (after stripping Netlify's occasional header duplication)
@@ -396,7 +414,7 @@ app.post('/api/webhooks/clerk', async (c) => {
 
     console.log('[Webhook] Received event:', { type: event.type, userId });
 
-    // Process the event. Audienceful failures return 5xx so Clerk retries.
+    // Process the event. Email list failures return 5xx so Clerk retries.
     // Intentional skips (no email) still return 200.
     try {
       switch (event.type) {
@@ -434,7 +452,7 @@ app.post('/api/webhooks/clerk', async (c) => {
 
       handleAPIError(error, { endpoint: '/api/webhooks/clerk', action: `process_${event.type}`, userId: errorUserId });
       return c.json(
-        { error: 'Audienceful sync failed', message: error?.message || 'Sync failed', eventType: event.type },
+        { error: 'Email list sync failed', message: error?.message || 'Sync failed', eventType: event.type },
         500
       );
     }

@@ -36,3 +36,4 @@ spa
 # Large data the server never reads at runtime (bundled JSON is imported from
 # src/ and server/data by esbuild only for the files that are actually imported)
 server/data/bibles/*.json
+dist-test-site

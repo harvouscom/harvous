@@ -44,7 +44,7 @@ export interface ThreadRow {
   last_at: number;
 }
 
-export type ItemKind = 'ticket' | 'church' | 'map_church' | 'map_edit';
+export type ItemKind = 'ticket' | 'church' | 'map_church' | 'map_edit' | 'map_moved' | 'map_change';
 
 export interface ItemRow {
   key: string;
@@ -100,6 +100,7 @@ export class Store {
   }
   tidy(now: number): void {
     this.sql.exec('DELETE FROM once WHERE at < ?', now - 7 * 86_400_000);
+    this.sql.exec(`DELETE FROM meta WHERE key LIKE 'form:%' AND json_extract(value, '$.at') < ?`, now - 86_400_000);
   }
 
   get(key: string): string | null {
@@ -107,6 +108,14 @@ export class Store {
   }
   set(key: string, value: string): void {
     this.sql.exec('INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  /** What a form somebody has open was made from, kept for a day. */
+  setForm(view: string, data: unknown, now = Date.now()): void {
+    this.set(`form:${view}`, JSON.stringify({ at: now, data }));
+  }
+  form(view: string): any {
+    return JSON.parse(this.get(`form:${view}`) ?? 'null')?.data ?? null;
   }
 
   // ── Mail ──
@@ -174,8 +183,8 @@ export class Store {
   threadsNotDone(limit = 20): ThreadRow[] {
     return this.all(`SELECT * FROM threads WHERE status != 'done' ORDER BY status = 'open' DESC, last_at LIMIT ?`, limit).map(thread);
   }
-  threadsOpenSince(before: number): number {
-    return this.all(`SELECT COUNT(*) AS n FROM threads WHERE status = 'open' AND last_at < ?`, before)[0].n;
+  threadsOpenSince(before: number, channel: string): number {
+    return this.all(`SELECT COUNT(*) AS n FROM threads WHERE status = 'open' AND last_at < ? AND channel = ?`, before, channel)[0].n;
   }
 
   // ── Tickets, church requests, map edits ──

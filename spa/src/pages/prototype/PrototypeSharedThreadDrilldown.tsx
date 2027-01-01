@@ -12,7 +12,9 @@ import {
   useThreadNotes,
   type SharedThreadNote,
 } from '../../hooks/queries/useThreadNotes';
-import { api } from '../../lib/api';
+import { localTodayIso } from '../../lib/church-services';
+import { currentLessonId, isMissedLesson, lessonDateLabel } from '../../lib/class-lessons';
+import { useMarkStepOpened } from '../../hooks/useMarkStepOpened';
 import type { SpaceGroupStudyThread } from '../../hooks/queries/useSpaceGroupThreads';
 import { useSpaceNotes } from '../../hooks/queries/useSpace';
 import { useUpdateSharedThread } from '../../hooks/mutations/useUpdateSharedThread';
@@ -157,6 +159,7 @@ export default function PrototypeSharedThreadDrilldown({
   const [renameError, setRenameError] = useState<string | null>(null);
   const [sequenceError, setSequenceError] = useState<string | null>(null);
   const updateSequence = useUpdateThreadSequence();
+  const markStepOpened = useMarkStepOpened();
   const closeRun = useCloseThreadRun();
   const loadMoreRequestRef = useRef(false);
   const skipTitleBlurSaveRef = useRef(false);
@@ -199,12 +202,22 @@ export default function PrototypeSharedThreadDrilldown({
   */
   const orderedNoteIds = useMemo(() => notes.map((note) => note.id), [notes]);
   const canManageSequence = canManageStructure ?? isOwner;
+  /*
+    A class: the steps have days, so the calendar says which lesson the room is
+    on and nobody moves a marker each week. To skip a week, the leader moves the
+    lesson's date in the planner. With no dates this is all inert.
+  */
+  const lessonDates = firstPage?.lessonDates ?? {};
+  const currentLesson = isSequence ? currentLessonId(orderedNoteIds, lessonDates) : null;
+  const currentStepId = currentLesson ?? sequenceInfo?.currentNoteId ?? null;
   /* The leader kit — asked for only by someone who can manage the plan; the server refuses
      everyone else, and a member's session never sends the request. */
   const leaderKit = useStudyPlanLeaderKit(thread.id, { enabled: canManageSequence && isSequence });
   const [guideStep, setGuideStep] = useState<{ id: string; title: string } | 'plan' | null>(null);
   const sequenceLabel = isSequence && sequenceInfo && sequenceInfo.total > 0
-    ? sequenceInfo.currentIndex > 0
+    ? currentLesson
+      ? `Lesson ${orderedNoteIds.indexOf(currentLesson) + 1} of ${sequenceInfo.total}`
+      : sequenceInfo.currentIndex > 0
       ? `Step ${sequenceInfo.currentIndex} of ${sequenceInfo.total}`
       : `${sequenceInfo.total} steps`
     : null;
@@ -293,6 +306,7 @@ export default function PrototypeSharedThreadDrilldown({
     total: sequenceInfo?.total ?? 0,
     viewerOpenedNoteIds,
     viewerCompletedAt,
+    unit: currentLesson ? 'lessons' : undefined,
   });
   /* The handoff only exists for a channel's study plan with steps in it. */
   const canCopyPlan = offerCopy && isSequence && (sequenceInfo?.total ?? 0) > 0;
@@ -311,16 +325,7 @@ export default function PrototypeSharedThreadDrilldown({
   }, [isEditingTitle]);
 
   const openNote = (noteId: string) => {
-    /*
-      Tell the server this step was opened. Fire-and-forget on purpose: nothing
-      on screen waits for it, and a lost tick costs one count rather than a
-      reader staring at a spinner. Only ever writes the caller's own row.
-    */
-    if (isSequence) {
-      void api
-        .post(`/api/threads/${encodeURIComponent(thread.id)}/progress`, { noteId })
-        .catch(() => {});
-    }
+    if (isSequence) markStepOpened(thread.id, noteId);
     if (isMobileSidebar) closeDrawer({ preserveHistory: true });
     navigate(sharedThreadNoteNavigation(noteId, spaceId));
   };
@@ -463,7 +468,8 @@ export default function PrototypeSharedThreadDrilldown({
               {sequenceLabel ? ` · ${sequenceLabel}` : ''}
               {/* Your own standing, as one more clause — it used to be a row of its own
                   with a pill, competing with the actions below. */}
-              {planStatus ? ` · ${planStatus}` : ''}
+              {/* A dated class says it on the lessons themselves, so only finishing is said here. */}
+              {planStatus && (!currentLesson || viewerCompletedAt) ? ` · ${planStatus}` : ''}
               {/* Leaders only: what goes with the whole plan. Shown on the church's plan (where
                   resources are attached) and on a copy that arrived with some. */}
               {isSequence && canManageSequence &&
@@ -747,7 +753,8 @@ export default function PrototypeSharedThreadDrilldown({
               >
               {displayNotes.map((note) => {
                 const preview = notePreview(note);
-                const date = protoRelativeCaption(note.lastUpdated);
+                const lessonDate = isSequence ? lessonDates[note.id] : undefined;
+                const date = lessonDate ? lessonDateLabel(lessonDate) : protoRelativeCaption(note.lastUpdated);
                 /*
                   Steps past the current one read as "not yet", not "not
                   allowed" — these notes are reachable from the space's notes
@@ -756,12 +763,20 @@ export default function PrototypeSharedThreadDrilldown({
                 const step = sequenceStepFor(
                   note.id,
                   orderedNoteIds,
-                  sequenceInfo?.currentNoteId ?? null,
+                  currentStepId,
                 );
                 const stepNumber = step.stepNumber;
-                const stepPulse = isSequence ? pulseLabel(pulse, note.id) : null;
+                /* A lesson nobody has opened yet, before its day, is not news. */
+                const stepPulse =
+                  isSequence && !(lessonDate && lessonDate >= localTodayIso() && !pulse?.openedCountByNoteId[note.id])
+                    ? pulseLabel(pulse, note.id)
+                    : null;
                 const isCurrentStep = isSequence && step.isCurrent;
-                const isAhead = isSequence && step.isAhead;
+                const isAhead =
+                  isSequence &&
+                  (currentLesson && lessonDate ? lessonDate > lessonDates[currentLesson] : step.isAhead);
+                const missed =
+                  !viewerCompletedAt && isMissedLesson(lessonDate, viewerOpened.has(note.id));
                 return (
                   <ProtoThreadTrailSortableRow key={note.id} id={note.id}>
                   {(sortable) => (
@@ -803,6 +818,15 @@ export default function PrototypeSharedThreadDrilldown({
                         </span>
                       </div>
                       {preview ? <div className="pds-list-preview proto-note-row__preview">{preview}</div> : null}
+                      {lessonDate ? (
+                        /* One quiet line: the day, then the one thing worth knowing about it.
+                           No author, since a class is written by whoever leads it. */
+                        <div className="proto-shared-thread-note-row__meta">
+                          <span>
+                            {[date, stepPulse ?? (missed ? 'Not opened yet' : null)].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      ) : (
                       <div className="proto-shared-thread-note-row__meta">
                         <SharedSpaceNoteAuthorChip
                           displayName={note.authorDisplayName}
@@ -824,6 +848,7 @@ export default function PrototypeSharedThreadDrilldown({
                           <span className="proto-shared-thread-step__opened">Opened</span>
                         ) : null}
                       </div>
+                      )}
                     </button>
                     {/* The up/down carets are gone: two clicks per position on a
                         list you can now simply drag, and they were the only
@@ -857,7 +882,7 @@ export default function PrototypeSharedThreadDrilldown({
                         >
                           <Icon name="compass" size={11} />
                         </button>
-                        {!isCurrentStep ? (
+                        {!isCurrentStep && !currentLesson ? (
                           <button
                             type="button"
                             className="proto-toolbar-icon-btn"

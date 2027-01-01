@@ -1,5 +1,6 @@
 import { db, Threads, Notes, NoteThreads, SpaceNotes, eq, and, count, desc, inArray, isNull } from '../db';
 import { isActualSpaceOwner, requireSpaceAccess } from './space-access';
+import { lessonDatesByThread, type LessonDates } from './class-lessons';
 import { isSequenceMode, resolveSequenceState } from './thread-sequence';
 
 export type GroupStudyThreadRow = {
@@ -19,6 +20,8 @@ export type GroupStudyThreadRow = {
   sequenceCurrentIndex: number;
   /** Steps in the plan; 0 when the Thread is not a sequence. */
   sequenceTotal: number;
+  /** Steps in order, and each dated one's day. Only on a plan that has dates. */
+  lessons?: { orderedNoteIds: string[]; dates: LessonDates };
 };
 
 export async function listGroupStudyThreadsForSpace(
@@ -100,7 +103,10 @@ export async function listGroupStudyThreadsForSpace(
     }
   }
 
+  const lessonDates = await lessonDatesByThread(sequenceThreadIds);
+
   return filtered.map((t) => {
+    const dates = lessonDates.get(t.id);
     const { sequenceNoteIds, sequenceCurrentNoteId, ...rest } = t;
     const state = isSequenceMode(t.mode)
       ? resolveSequenceState(
@@ -115,6 +121,7 @@ export async function listGroupStudyThreadsForSpace(
       noteCount: countMap.get(t.id) ?? 0,
       sequenceCurrentIndex: state?.currentIndex ?? 0,
       sequenceTotal: state?.total ?? 0,
+      ...(state && dates ? { lessons: { orderedNoteIds: state.orderedNoteIds, dates } } : {}),
     };
   });
 }

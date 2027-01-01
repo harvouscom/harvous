@@ -8,12 +8,15 @@
  * about the DOM.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'user_1', getToken: async () => 't' }),
 }));
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => () => {} }));
+const navigate = vi.fn();
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
+const markStepOpened = vi.fn();
+vi.mock('../../../hooks/useMarkStepOpened', () => ({ useMarkStepOpened: () => markStepOpened }));
 vi.mock('../../../layouts/proto-shell-context', () => ({
   useProtoShell: () => ({
     isMobileSidebar: false,
@@ -98,5 +101,25 @@ describe('the study is the subject', () => {
     comingUp.mockReturnValue({ data: { space: undefined, services: [] } });
     const { container } = render(<PrototypeSpaceComingUp spaceId="sp_1" />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('a week that is a lesson of the class', () => {
+  it('opens the lesson, and counts it as opened', () => {
+    const { getByLabelText } = withPlan({ lesson: { threadId: 'thread_1', noteId: 'note_2' } });
+    fireEvent.click(getByLabelText('Open the lesson The Spirit of adoption'));
+    expect(markStepOpened).toHaveBeenCalledWith('thread_1', 'note_2');
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the passage once, in its own row, and does not repeat the class name', () => {
+    const { container } = withPlan({ lesson: { threadId: 't', noteId: 'n' } });
+    expect(container.querySelector('.proto-home-section__eyebrow')?.textContent).toBe('Coming up');
+    expect(container.textContent?.match(/Romans 8:14-16/g)).toHaveLength(1);
+  });
+
+  it('keeps note-taking as its own row, and only then', () => {
+    expect(withPlan({ lesson: { threadId: 't', noteId: 'n' } }).getByText('Take notes')).toBeTruthy();
+    expect(withPlan().container.textContent).not.toContain('Take notes');
   });
 });

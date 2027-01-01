@@ -78,6 +78,20 @@ follows a channel holds `member`.
 
 ---
 
+## A class with a lesson a week (Jan 2027)
+
+A plan published from a group's own dated series follows the calendar. `server/utils/class-lessons.ts`
+reads each step's date back through `ChurchServicePublishedNotes`; the client decides which lesson is
+current (`spa/src/lib/class-lessons.ts`), because that depends on the viewer's own day.
+
+- The current lesson is the next one, today included, then the last one once the class is over. The
+  leader's stored marker is ignored while any step has a date. To skip a week, move the dates in the planner.
+- A past lesson the viewer has not opened says "Not opened yet", to them only.
+- Coming up opens the lesson. Taking notes is its own row.
+- A plan with no dates, a ministry channel, and a copied plan behave as before.
+
+---
+
 ## Attached material
 
 Separately from *being* a study plan, published material can say which service or series

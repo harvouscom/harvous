@@ -3,7 +3,7 @@
  * Keep in sync with src/lib/prototype-path.ts.
  */
 (function (global) {
-  var DEDICATED_HOSTS = ['app.harvous.com', 'new.harvous.com', 'localhost'];
+  var DEDICATED_HOSTS = ['app.harvous.com', 'new.harvous.com', 'next.harvous.com', 'localhost'];
   var STATUS_HOST = 'status.harvous.com';
   var NON_PROTOTYPE_PREFIXES = [
     '/sign-in',
@@ -19,6 +19,7 @@
     // `/churches/join/{token}` only — see the note in src/lib/prototype-path.ts.
     '/churches/join/',
     '/churches/start',
+    '/churches/team/',
     // `/family/join/{token}` only — see the note in src/lib/prototype-path.ts.
     '/family/join/',
     '/family/notebook/',
@@ -92,6 +93,7 @@
         logical.indexOf('/discover/') === 0 ||
         logical.indexOf('/churches/join/') === 0 ||
         logical === '/churches/start' ||
+        logical.indexOf('/churches/team/') === 0 ||
         logical.indexOf('/family/join/') === 0 ||
         logical.indexOf('/family/notebook/') === 0 ||
         logical.indexOf('/invitations/') === 0 ||

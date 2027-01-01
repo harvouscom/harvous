@@ -2,7 +2,8 @@ import { isSiteInspiredAuthHost } from '@/lib/prototype-path';
 import { useAuth } from '@clerk/clerk-react';
 import { LEGAL } from '@/utils/legal-versions';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import DevModeBadge from '../components/DevModeBadge';
 import ClerkPrebuiltAuth from '../components/auth/ClerkPrebuiltAuth';
 import ClassicAuthMeshColumn from '../components/auth/ClassicAuthMeshColumn';
@@ -13,6 +14,8 @@ import {
   persistSignupAttributionCookie,
   readSignupAttributionFromSearch,
 } from '../utils/signup-attribution';
+
+const PaperSignIn = OWN_SIGN_IN ? lazy(() => import('./paper-sign-in/PaperSignIn')) : null;
 
 const signupAgeNotice = 'You must be 13 or older to create your own Harvous account.';
 
@@ -65,6 +68,14 @@ export default function SignUpPage() {
 
   if (isLoaded && isSignedIn) {
     return null;
+  }
+
+  if (PaperSignIn) {
+    return (
+      <Suspense fallback={null}>
+        <PaperSignIn />
+      </Suspense>
+    );
   }
 
   if (siteInspired) {
