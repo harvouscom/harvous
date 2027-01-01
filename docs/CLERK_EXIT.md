@@ -8,7 +8,7 @@ off, so merging changes nothing for anyone using Harvous today.
 | Church staff lists | `CHURCH_ROSTER=harvous` | Built, off |
 | Sign-in, server side (Better Auth) | `BETTER_AUTH=on` | Built, off |
 | Sign-in and new account screens, the Harvous 4 opening | `VITE_BETTER_AUTH=on`, when the app is built | Built, off |
-| Account settings on our sign-in | not built | Next |
+| Account settings: emails, passkeys, password, devices | same two settings | Built, off |
 
 ## Church staff lists
 
@@ -84,10 +84,20 @@ or so files that import them stay as they are until Clerk is gone.
   the shelf, so **it must ship together with them**.
 - See it without an account at `/__dev/design-system?scene=ds-31-paper-sign-in`.
 
+### Account settings
+
+`server/routes/own-account.ts` and `spa/src/pages/prototype/settings/own-account/`. Changing how someone
+gets in needs a sign-in within the hour. Past that, the app asks for an emailed code and then finishes
+what they were doing. Nobody is asked for an old password: the code replaces it.
+
+A removed address stays in `AuthEmailAliases` with `removedAt` set. Clerk may still list it, and
+without the mark the next lookup there would put it back. Anyone can claim it again, with a code.
+
+Deleting an account is in Settings › My Notes, which already removes our sign-in along with the rest.
+
 ### Not ready to turn on until
 
-1. Account settings use it: email, password, passkeys, devices, photo and deleting the account. The
-   screens above tell people they can change their answer in Settings, and today only the name works.
+1. Changing the profile photo works. It still goes to Clerk.
 2. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
 3. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
 4. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
