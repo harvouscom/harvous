@@ -397,6 +397,11 @@ a.admin-churches__name:hover strong {
     border: 0;
   }
 
+  /* A long name wraps instead of running under the button. */
+  .admin-churches__every .admin-churches__name-text {
+    flex: 1 1 0;
+  }
+
   .admin-churches__every td:nth-child(2) {
     grid-row: 2;
     padding-left: 46px;
