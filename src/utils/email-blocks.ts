@@ -26,8 +26,38 @@ export type EmailDraft = EmailContent & { delivery: EmailDelivery };
 /** Turns a merge tag into words for one person, or into what the sending service fills in. */
 export type EmailFill = (tag: EmailTagId, fallback: string) => string;
 export const fillFor = (values: EmailTagValues): EmailFill => (tag, fallback) => values[tag] ?? fallback;
-/** Resend's own notation, filled in for each person as it sends. Its docs allow it in the email, not the subject. */
-export const fillWithResend: EmailFill = (tag, fallback) => `{{{contact.${tag}|${fallback}}}}`;
+/**
+ * For a mailing: each tag becomes a blank that Resend fills in as it sends, and `valuesFor` says what
+ * goes in those blanks for one person. Every blank always gets words, the fallback when we don't
+ * know, so nobody gets a value left over from an earlier mailing. Resend's docs allow blanks in the
+ * email, not the subject.
+ */
+export function personalFills(body: EmailNode): { keys: string[]; fill: EmailFill; valuesFor: (values: EmailTagValues) => string[] } {
+  const blanks: Array<[EmailTagId, string]> = [];
+  const at = (tag: EmailTagId, fallback: string) => blanks.findIndex(([t, f]) => t === tag && f === fallback);
+  const walk = (node: EmailNode) => {
+    const [tag, fallback] = [node.attrs?.tag as EmailTagId, str(node.attrs?.fallback)];
+    if (node.type === 'emailTag' && at(tag, fallback) < 0) blanks.push([tag, fallback]);
+    node.content?.forEach(walk);
+  };
+  walk(body);
+  const key = (i: number) => `fill_${i + 1}`;
+  return {
+    keys: blanks.map((_, i) => key(i)),
+    fill: (tag, fallback) => `{{{contact.${key(at(tag, fallback))}|${fallback}}}}`,
+    valuesFor: (values) => blanks.map(([tag, fallback]) => values[tag] ?? fallback),
+  };
+}
+
+/** A mailing counts opens and button presses, as totals with no names. Nothing else gets this, tests and previews included. */
+export type EmailCounting = { pixel: string; press: (n: number) => string };
+
+/** Where each button goes, in order. A press is counted by its place in this list. */
+export function emailPresses(node: EmailNode | null): string[] {
+  if (!node) return [];
+  const here = node.type === 'emailButton' ? emailLink(node.attrs?.href) : node.type === 'emailDiscover' ? discoverUrl(node.attrs?.slug) : null;
+  return [...new Set([...(here ? [here] : []), ...(node.content ?? []).flatMap(emailPresses)])];
+}
 
 /** What every mailing must carry (the law, and Gmail's and Yahoo's rules). Nobody can write it out of an email. */
 export type EmailFooter = { unsubscribeUrl: string; address: string };
@@ -129,9 +159,9 @@ const stack = (html: string[], gap: number) => html.map((h, i) => `<div style="p
 const box = (html: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f3f3f2" style="background:#f3f3f2;border-radius:12px;padding:20px 24px">${html}</td></tr></table>`;
 
-function blockHtml(node: EmailNode, fill: EmailFill): string {
+function blockHtml(node: EmailNode, fill: EmailFill, press: (href: string) => string): string {
   const a = node.attrs ?? {};
-  const inside = (nodes: EmailNode[] = []) => nodes.map((n) => blockHtml(n, fill));
+  const inside = (nodes: EmailNode[] = []) => nodes.map((n) => blockHtml(n, fill, press));
   switch (node.type) {
     case 'paragraph':
       // An empty line somebody left on purpose stays a line.
@@ -150,11 +180,11 @@ function blockHtml(node: EmailNode, fill: EmailFill): string {
       const href = emailLink(a.href);
       // Outlook ignores the gradient and the rounded ends, and still draws a solid blue button.
       const face = 'display:inline-block;padding:13px 22px;border-radius:999px;background-color:#006eff;background-image:linear-gradient(171deg,#2bb5ff 7%,#006eff 93%);';
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#006eff" style="border-radius:999px"><a${href ? ` href="${esc(href)}"` : ''} style="${face}font-family:${FONT};font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none">${esc(str(a.label))}</a></td></tr></table>`;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#006eff" style="border-radius:999px"><a${href ? ` href="${esc(press(href))}"` : ''} style="${face}font-family:${FONT};font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none">${esc(str(a.label))}</a></td></tr></table>`;
     }
     case 'emailDiscover': {
       const line = str(a.line) ? `<p style="${TEXT};color:${SOFT}">${esc(str(a.line))}</p>` : '';
-      return box(stack([`<p style="${TEXT}">${esc(str(a.title))}</p>`, line, `<p style="${TEXT}"><a href="${discoverUrl(a.slug)}" style="color:#0063e6;text-decoration:underline">Open in Discover</a></p>`].filter(Boolean), 6));
+      return box(stack([`<p style="${TEXT}">${esc(str(a.title))}</p>`, line, `<p style="${TEXT}"><a href="${esc(press(discoverUrl(a.slug)))}" style="color:#0063e6;text-decoration:underline">Open in Discover</a></p>`].filter(Boolean), 6));
     }
     default:
       return '';
@@ -194,7 +224,9 @@ function emailText(node: EmailNode, fill: EmailFill): string {
   }
 }
 
-export function renderEmail(draft: EmailContent, footer: EmailFooter, fill: EmailFill = fillFor({})): { subject: string; html: string; text: string } {
+export function renderEmail(draft: EmailContent, footer: EmailFooter, fill: EmailFill = fillFor({}), counting?: EmailCounting): { subject: string; html: string; text: string } {
+  const presses = emailPresses(draft.body);
+  const press = (href: string) => (counting ? counting.press(presses.indexOf(href)) : href);
   const why = 'You’re getting this because you joined Harvous or its newsletter.';
   const keep = 'If you have an account, it and your notes stay as they are.';
   // Blanks after the preview line stop an inbox from filling the space with the first words of the email.
@@ -218,8 +250,9 @@ ${hidden}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
 <tr><td><img class="pic" src="${esc(emailPictureUrl(draft.picture))}" alt="Harvous" width="600" style="display:block;width:100%;height:auto;border:0;border-radius:12px 12px 0 0"></td></tr>
 <tr><td class="in" align="left" style="padding:20px 40px 0">
-${stack((draft.body.content ?? []).map((n) => blockHtml(n, fill)), 18)}
+${stack((draft.body.content ?? []).map((n) => blockHtml(n, fill, press)), 18)}
 <div style="padding-top:32px"><div style="border-top:1px solid #ecebe8;padding-top:20px;font-family:${FONT};font-size:13px;line-height:1.55;color:${SOFT}">${why} <a href="${esc(footer.unsubscribeUrl)}" style="color:#0063e6;text-decoration:underline">Unsubscribe</a>. ${keep}<br>${esc(footer.address)}</div></div>
+${counting ? `<img src="${esc(counting.pixel)}" alt="" width="1" height="1" style="display:block;border:0">` : ''}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

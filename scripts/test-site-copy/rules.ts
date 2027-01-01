@@ -82,7 +82,6 @@ export const LEFT_BEHIND: Record<string, readonly string[]> = {
     'ChurchAdminNotes', 'ChurchApplications', 'ChurchContentSubmissions', 'ChurchInvoices', 'ChurchReviewExercises', 'LibraryItemSuggestions', 'SpaceStudySuggestions',
     'GatheringAgendas', 'SupportTickets', 'SupportTicketNotes', 'DiagnosticEvents', 'DiagnosticIssueTriage', 'DiscoverInstalls',
     'SearchEvents', 'MonthlyAnalytics', 'AdminMonthlyReports', 'AppSyncCursors', 'Emails', 'SyncDeletedEntities',
-    'ChurchAdminNotes', 'ChurchInvoices',
   ],
   'Needs files, which aren’t copied': ['ResourceLibraries', 'LibraryItems', 'LibraryItemScopes', 'LibraryItemSpacePins', 'ChurchServiceLibraryItems', 'StudyPlanLibraryItems'],
   'Of no use to a tester': ['ImportSessions', 'ImportSessionItems', 'NoteChatOrigins', 'StudyPlanCopyBaselines'],
