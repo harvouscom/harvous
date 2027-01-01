@@ -26,6 +26,7 @@ import { rateLimit } from '@/utils/rate-limit';
 import { hasConnectorAccess } from '../connector/access';
 import { appIcon, isKnownApp } from '../connector/app-icons';
 import { connectorResourceUrl, DAILY_CALLS } from '../connector/config';
+import { provenApps } from '../connector/proven-app';
 import { listConnectorClients, setClientRevoked, usageToday } from '../connector/usage';
 import { createPersonalToken, getActivePersonalToken, revokePersonalToken } from '../connector/tokens';
 import { getConnectorPreferences, setConnectorPreferences } from '../connector/preferences';
@@ -73,12 +74,16 @@ route.get('/api/user/connector', requireAuth, rateLimit('read'), async (c) => {
       if (!isConnectorSchemaMissing(error)) throw error;
     }
 
+    const apps = await provenApps(clients.map((client) => client.clientId));
+
     return c.json(
       {
         mcpUrl: connectorResourceUrl(),
         clients: clients.map((client) => ({
           clientId: client.clientId,
           name: connectedAppName(client.clientId, client.clientName),
+          /** Set only when we can tell it really is that app, so its own icon can be shown. */
+          app: apps.get(client.clientId) ?? null,
           firstUsedAt: client.firstUsedAt,
           lastUsedAt: client.lastUsedAt,
           disconnected: Boolean(client.revokedAt),

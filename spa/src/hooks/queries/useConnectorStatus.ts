@@ -3,6 +3,8 @@ import { api } from '../../lib/api';
 import { useAuthReady } from '../useAuthReady';
 
 export type ConnectorClient = {
+  /** Set only when the server could prove which app this is; its own icon may be shown. */
+  app?: string | null;
   clientId: string;
   /** What the app calls itself on connect ("Claude", "ChatGPT", "Cursor"…). */
   name: string;

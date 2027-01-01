@@ -11,6 +11,7 @@ import {
   useRevokeConnectorToken,
   type CreatedConnectorToken,
 } from '../../../hooks/mutations/useConnectorToken';
+import { apiUrl } from '../../../lib/api';
 import { connectorSetupMessage } from '../../../lib/connector-setup-copy';
 import { connectorAppFromClientName } from '@/utils/connector-app-name';
 import Icon from '@/components/react/Icon';
@@ -132,14 +133,34 @@ export function appsStillToSetUp(clients: readonly Pick<ConnectorClient, 'name' 
   return APP_ORDER.filter((app) => !connected.has(app));
 }
 
-/** The app's mark on its Connected row; a generic puzzle piece for apps without one. */
-function ClientMark({ client }: { client: ConnectorClient }) {
-  const app = setupAppForClient(client.name);
+/** The app's own icon, from its website; `children` (its one-color mark) stands in when it won't load. */
+function RealAppIcon({ app, size, children }: { app: string; size: number; children: ReactNode }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <>{children}</>;
   return (
-    <span className="proto-connector-client-mark" aria-hidden="true">
-      {app ? <AiAppMark app={app} size={16} /> : <Icon name={client.clientId.startsWith('token:') ? 'key' : 'puzzle-piece'} size={14} />}
+    <img
+      className="proto-connector-app-icon"
+      src={apiUrl(`/api/user/connector/app-icon/${app}`)}
+      alt=""
+      width={size}
+      height={size}
+      onError={() => setMissing(true)}
+    />
+  );
+}
+
+/**
+ * The picture on a Connected row: the app's real icon when the server could prove which app it is,
+ * its one-color mark when it only says so, and a puzzle piece for the rest.
+ */
+function ClientMark({ client }: { client: ConnectorClient }) {
+  const named = setupAppForClient(client.name);
+  const mark = (
+    <span className="proto-connector-client-mark">
+      {named ? <AiAppMark app={named} size={16} /> : <Icon name={client.clientId.startsWith('token:') ? 'key' : 'puzzle-piece'} size={14} />}
     </span>
   );
+  return <span aria-hidden="true">{client.app ? <RealAppIcon app={client.app} size={30}>{mark}</RealAppIcon> : mark}</span>;
 }
 
 function StepNumber({ n }: { n: number }) {
@@ -174,7 +195,9 @@ function AppPicker({
             onClick={() => onChange(app)}
           >
             <span className="proto-connector-app-tab">
-              <AiAppMark app={app} />
+              <RealAppIcon app={app} size={18}>
+                <AiAppMark app={app} />
+              </RealAppIcon>
               {SETUP[app].label}
             </span>
           </button>
