@@ -1,5 +1,4 @@
 /** The cover a page lies on: the top edge of its notebook, which opens it. */
-import { useLayoutEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo } from '@/lib/prototype-path';
 import { useNavigation } from '../../hooks/queries/useNavigation';
@@ -10,16 +9,11 @@ import { parentForSpace } from '../../layouts/proto-location';
 import { normalizePrototypeApiSpaceId } from '../../utils/prototype-space-api-id';
 import { NotebookGlyph, paint } from './Notebook';
 import { NOTEBOOK_PARAM } from './open-notebook';
+import { setPageToolsHost } from './page-tools';
 import { notebookOfPage } from './shelf';
 import './harvous-4.css';
 
-const ROUTE_CLASS = 'harvous-4-writing';
-
 export default function PageCover({ noteId, spaceId }: { noteId: string | null; spaceId: string | null }) {
-  useLayoutEffect(() => {
-    document.documentElement.classList.add(ROUTE_CLASS);
-    return () => document.documentElement.classList.remove(ROUTE_CLASS);
-  }, []);
   const navigate = useNavigate();
   const switchToSpace = useSwitchToSpace();
   const { homeSpaceId } = usePrototypeHomeSpaceId();
@@ -41,9 +35,12 @@ export default function PageCover({ noteId, spaceId }: { noteId: string | null; 
   };
 
   return (
-    <button type="button" className="h4-page-cover" style={paint(notebook.cover)} onClick={open}>
-      <NotebookGlyph glyph={notebook.glyph} />
-      <span>{notebook.title}</span>
-    </button>
+    <div className="h4-page-cover" style={paint(notebook.cover)}>
+      <button type="button" className="h4-page-cover__open" onClick={open}>
+        <NotebookGlyph glyph={notebook.glyph} />
+        <span>{notebook.title}</span>
+      </button>
+      <div className="h4-page-cover__tools" ref={setPageToolsHost} />
+    </div>
   );
 }

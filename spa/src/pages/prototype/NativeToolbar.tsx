@@ -12,6 +12,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useToolbarAnchoredPopover } from '../../hooks/useToolbarAnchoredPopover';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { SHELL_SWITCH_STATE, useInAppBackTarget } from '../../lib/in-app-back';
 import { toast } from '@/utils/toast';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
@@ -69,6 +70,8 @@ import {
 import { useNavigationSharedSpaceAccess } from '../../hooks/queries/useNavigation';
 import { useSpaceSwitcherUnseen } from './use-space-switcher-unseen';
 import { canComposeInSpace } from '../../lib/shared-space-capabilities';
+
+const ShellBar = HARVOUS_4 ? lazy(() => import('../harvous4/ShellBar')) : null;
 
 export type NativeToolbarVariant = 'detail' | 'unified';
 
@@ -467,19 +470,22 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
     }
   }, [showNoteDetailsOrb, inspectorOpen, inspectorExiting, closeInspector]);
 
+  /** Find and Share are in the page's menu where the bar has no room, and always in Harvous 4. */
+  const toolsInMenu = HARVOUS_4 || isMobileSidebar;
+
   const openFindPopover = useCallback(() => {
-    const anchor = isMobileSidebar ? overflowMenuButtonRef.current : findButtonRef.current;
+    const anchor = toolsInMenu ? overflowMenuButtonRef.current : findButtonRef.current;
     findPopover.openFrom(anchor);
-  }, [isMobileSidebar, findPopover.openFrom]);
+  }, [toolsInMenu, findPopover.openFrom]);
 
   const openSharePopover = useCallback(() => {
     if (noteLocked) {
       toast.info('Remove the lock first to share it.');
       return;
     }
-    const anchor = isMobileSidebar ? overflowMenuButtonRef.current : shareButtonRef.current;
+    const anchor = toolsInMenu ? overflowMenuButtonRef.current : shareButtonRef.current;
     sharePopover.openFrom(anchor);
-  }, [isMobileSidebar, noteLocked, sharePopover.openFrom]);
+  }, [toolsInMenu, noteLocked, sharePopover.openFrom]);
 
   useEffect(() => {
     if (!contextualCapabilities.canShare && sharePopover.isOpen) {
@@ -512,6 +518,195 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
 
   const showCollapsedSidebarControls =
     hasRail && !isUnified && (desktopSidebarCollapsed || sidebarExiting);
+
+  const noteActions = isOnNotePage && toolbarNoteId ? (
+    <div className="proto-toolbar-orb-group" aria-label="Note actions">
+      {!toolsInMenu ? (
+        <PrototypeToolbarShortcutItem shortcut="F" showShortcut={showShiftHints}>
+          <button
+            ref={findButtonRef}
+            type="button"
+            className="proto-toolbar-icon-btn"
+            title="Find in note (Shift+F)"
+            aria-label="Find in note"
+            aria-haspopup="dialog"
+            aria-expanded={findPopover.isOpen && !findPopover.exiting}
+            onClick={() => findPopover.toggleFrom(findButtonRef.current)}
+          >
+            <Icon name="magnifying-glass" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
+          </button>
+        </PrototypeToolbarShortcutItem>
+      ) : null}
+      {findPopover.isOpen ? (
+        <PrototypeFindInNotePopover
+          noteId={toolbarNoteId}
+          anchorRect={findPopover.anchorRect}
+          exiting={findPopover.exiting}
+          onDismiss={findPopover.dismiss}
+        />
+      ) : null}
+
+      {/*
+        * Reserve the orb rather than letting it pop in.
+        *
+        * `useNote` paints instantly from a sessionStorage snapshot, so a note opened
+        * in this session looks fine — but a hard refresh onto a note URL, or a tap on
+        * a Bible-reader margin bar, has no snapshot, and Share and ⋯ were simply
+        * absent for the whole fetch and then appeared, shoving the row. Holding their
+        * width keeps the toolbar still while the answer arrives.
+        */}
+      {isOnNotePage && toolbarNoteId && !toolsInMenu && toolbarNoteLoading ? (
+        <span className="proto-toolbar-icon-btn proto-toolbar-icon-btn--placeholder" aria-hidden />
+      ) : null}
+      {toolbarNote && toolbarNoteId && !toolsInMenu && !readOnlyForeignNote && contextualCapabilities.canShare ? (
+        <>
+          <button
+            ref={shareButtonRef}
+            type="button"
+            className="proto-toolbar-icon-btn"
+            title={
+              noteLocked
+                ? 'Locked notes can’t be shared'
+                : toolbarNote.isPublic
+                  ? 'This note has a share link'
+                  : 'Share note'
+            }
+            aria-label={toolbarNote.isPublic ? 'Manage share link' : 'Share note'}
+            aria-haspopup="dialog"
+            aria-expanded={sharePopover.isOpen && !sharePopover.exiting}
+            onClick={() =>
+              noteLocked
+                ? toast.info('Remove the lock first to share it.')
+                : sharePopover.toggleFrom(shareButtonRef.current)
+            }
+          >
+            <Icon name="share" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
+            {toolbarNote.isPublic ? (
+              <span className="proto-toolbar-icon-btn__share-dot" aria-hidden />
+            ) : null}
+          </button>
+        </>
+      ) : null}
+      {sharePopover.isOpen && toolbarNote && toolbarNoteId && contextualCapabilities.canShare ? (
+        <PrototypeSharePopover
+          noteId={toolbarNoteId}
+          noteTitle={toolbarNote.title ?? null}
+          isPublic={!!toolbarNote.isPublic}
+          shareToken={toolbarNote.shareToken ?? null}
+          sharedSpaceNames={sharedSpaceNames}
+          anchorRect={sharePopover.anchorRect}
+          exiting={sharePopover.exiting}
+          onDismiss={sharePopover.dismiss}
+        />
+      ) : null}
+
+      {/* The menu genuinely cannot render without a space id — every action it offers is
+          addressed by one — so hold its place until navigation has produced one. */}
+      {!noteSpaceId ? (
+        <span className="proto-toolbar-icon-btn proto-toolbar-icon-btn--placeholder" aria-hidden />
+      ) : null}
+      {noteSpaceId ? (
+        <PrototypeNoteMoreMenu
+          noteId={toolbarNoteId}
+          spaceId={noteSpaceId}
+          homeSpaceId={homeSpaceId ?? undefined}
+          currentSharedSpaceId={currentSharedSpaceId ?? undefined}
+          currentSharedSpaceTitle={
+            toolbarNote?.spaces?.find((space) => space.id === currentSharedSpaceId)?.title ??
+            contextualSpaceAccess?.space.title
+          }
+          canRemoveFromCurrentSpace={contextualCapabilities.canRemove}
+          canPin={contextualCapabilities.canPin}
+          overflowActions={toolsInMenu}
+          isPublic={!!toolbarNote?.isPublic}
+          readOnlyForeign={readOnlyForeignNote}
+          lockState={canLockNote ? (noteLocked ? 'locked' : 'unlocked') : undefined}
+          menuButtonRef={overflowMenuButtonRef}
+          onHistory={
+            canShowHistory && toolbarNoteId
+              ? () => {
+                  setHistoryNoteId(toolbarNoteId);
+                  setHistoryOpen(true);
+                }
+              : undefined
+          }
+          onFind={toolsInMenu && !readOnlyForeignNote ? openFindPopover : undefined}
+          onShare={
+            toolsInMenu && toolbarNote && !readOnlyForeignNote && contextualCapabilities.canShare
+              ? openSharePopover
+              : undefined
+          }
+        />
+      ) : null}
+      {historyNoteId ? (
+        <Suspense fallback={null}>
+          <PrototypeNoteHistorySheet
+            open={historyOpen}
+            noteId={historyNoteId}
+            onOpenChange={setHistoryOpen}
+          />
+        </Suspense>
+      ) : null}
+    </div>
+  ) : null;
+
+  const detailsOrb = showNoteDetailsOrb ? (
+      <PrototypeToolbarShortcutItem shortcut="D" showShortcut={showShiftHints}>
+        <button
+          type="button"
+          className="proto-toolbar-icon-btn"
+          data-active={inspectorOpen ? 'true' : 'false'}
+          title={
+            isOnReadPage
+              ? inspectorOpen
+                ? 'Hide reading details'
+                : 'Show reading details'
+              : inspectorOpen
+                ? 'Hide note details'
+                : 'Show note details'
+          }
+          aria-label={
+            isOnReadPage
+              ? inspectorOpen
+                ? 'Hide reading details'
+                : 'Show reading details'
+              : inspectorOpen
+                ? 'Hide note details'
+                : 'Show note details'
+          }
+          onClick={toggleInspector}
+        >
+          <SplitColumnToggleIcon
+            side="right"
+            open={inspectorOpen && !inspectorExiting}
+            size={PROTO_TOOLBAR_ORB_ICON_SIZE}
+          />
+        </button>
+      </PrototypeToolbarShortcutItem>
+    ) : null;
+
+  if (ShellBar && !isGuest && !isPrototypeAdminPath(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <ShellBar
+          mode={mode}
+          pathname={pathname}
+          onHome={openActivity}
+          onRead={openReader}
+          onWrite={() => openNote(onCompose)}
+          pageTools={
+            <>
+              {detailsOrb}
+              {noteActions}
+            </>
+          }
+        >
+          {isOnReadPage ? detailsOrb : null}
+          <PrototypeSyncStatusButton />
+        </ShellBar>
+      </Suspense>
+    );
+  }
 
   return (
     <div className="proto-toolbar-inner">
@@ -651,172 +846,10 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
       </div>
 
       <div className="proto-toolbar-right">
-        {isOnNotePage && toolbarNoteId ? (
-          <div className="proto-toolbar-orb-group" aria-label="Note actions">
-            {!isMobileSidebar ? (
-              <PrototypeToolbarShortcutItem shortcut="F" showShortcut={showShiftHints}>
-                <button
-                  ref={findButtonRef}
-                  type="button"
-                  className="proto-toolbar-icon-btn"
-                  title="Find in note (Shift+F)"
-                  aria-label="Find in note"
-                  aria-haspopup="dialog"
-                  aria-expanded={findPopover.isOpen && !findPopover.exiting}
-                  onClick={() => findPopover.toggleFrom(findButtonRef.current)}
-                >
-                  <Icon name="magnifying-glass" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
-                </button>
-              </PrototypeToolbarShortcutItem>
-            ) : null}
-            {findPopover.isOpen ? (
-              <PrototypeFindInNotePopover
-                noteId={toolbarNoteId}
-                anchorRect={findPopover.anchorRect}
-                exiting={findPopover.exiting}
-                onDismiss={findPopover.dismiss}
-              />
-            ) : null}
-
-            {/*
-              * Reserve the orb rather than letting it pop in.
-              *
-              * `useNote` paints instantly from a sessionStorage snapshot, so a note opened
-              * in this session looks fine — but a hard refresh onto a note URL, or a tap on
-              * a Bible-reader margin bar, has no snapshot, and Share and ⋯ were simply
-              * absent for the whole fetch and then appeared, shoving the row. Holding their
-              * width keeps the toolbar still while the answer arrives.
-              */}
-            {isOnNotePage && toolbarNoteId && !isMobileSidebar && toolbarNoteLoading ? (
-              <span className="proto-toolbar-icon-btn proto-toolbar-icon-btn--placeholder" aria-hidden />
-            ) : null}
-            {toolbarNote && toolbarNoteId && !isMobileSidebar && !readOnlyForeignNote && contextualCapabilities.canShare ? (
-              <>
-                <button
-                  ref={shareButtonRef}
-                  type="button"
-                  className="proto-toolbar-icon-btn"
-                  title={
-                    noteLocked
-                      ? 'Locked notes can’t be shared'
-                      : toolbarNote.isPublic
-                        ? 'This note has a share link'
-                        : 'Share note'
-                  }
-                  aria-label={toolbarNote.isPublic ? 'Manage share link' : 'Share note'}
-                  aria-haspopup="dialog"
-                  aria-expanded={sharePopover.isOpen && !sharePopover.exiting}
-                  onClick={() =>
-                    noteLocked
-                      ? toast.info('Remove the lock first to share it.')
-                      : sharePopover.toggleFrom(shareButtonRef.current)
-                  }
-                >
-                  <Icon name="share" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
-                  {toolbarNote.isPublic ? (
-                    <span className="proto-toolbar-icon-btn__share-dot" aria-hidden />
-                  ) : null}
-                </button>
-              </>
-            ) : null}
-            {sharePopover.isOpen && toolbarNote && toolbarNoteId && contextualCapabilities.canShare ? (
-              <PrototypeSharePopover
-                noteId={toolbarNoteId}
-                noteTitle={toolbarNote.title ?? null}
-                isPublic={!!toolbarNote.isPublic}
-                shareToken={toolbarNote.shareToken ?? null}
-                sharedSpaceNames={sharedSpaceNames}
-                anchorRect={sharePopover.anchorRect}
-                exiting={sharePopover.exiting}
-                onDismiss={sharePopover.dismiss}
-              />
-            ) : null}
-
-            {/* The menu genuinely cannot render without a space id — every action it offers is
-                addressed by one — so hold its place until navigation has produced one. */}
-            {!noteSpaceId ? (
-              <span className="proto-toolbar-icon-btn proto-toolbar-icon-btn--placeholder" aria-hidden />
-            ) : null}
-            {noteSpaceId ? (
-              <PrototypeNoteMoreMenu
-                noteId={toolbarNoteId}
-                spaceId={noteSpaceId}
-                homeSpaceId={homeSpaceId ?? undefined}
-                currentSharedSpaceId={currentSharedSpaceId ?? undefined}
-                currentSharedSpaceTitle={
-                  toolbarNote?.spaces?.find((space) => space.id === currentSharedSpaceId)?.title ??
-                  contextualSpaceAccess?.space.title
-                }
-                canRemoveFromCurrentSpace={contextualCapabilities.canRemove}
-                canPin={contextualCapabilities.canPin}
-                overflowActions={isMobileSidebar}
-                isPublic={!!toolbarNote?.isPublic}
-                readOnlyForeign={readOnlyForeignNote}
-                lockState={canLockNote ? (noteLocked ? 'locked' : 'unlocked') : undefined}
-                menuButtonRef={overflowMenuButtonRef}
-                onHistory={
-                  canShowHistory && toolbarNoteId
-                    ? () => {
-                        setHistoryNoteId(toolbarNoteId);
-                        setHistoryOpen(true);
-                      }
-                    : undefined
-                }
-                onFind={isMobileSidebar && !readOnlyForeignNote ? openFindPopover : undefined}
-                onShare={
-                  isMobileSidebar && toolbarNote && !readOnlyForeignNote && contextualCapabilities.canShare
-                    ? openSharePopover
-                    : undefined
-                }
-              />
-            ) : null}
-            {historyNoteId ? (
-              <Suspense fallback={null}>
-                <PrototypeNoteHistorySheet
-                  open={historyOpen}
-                  noteId={historyNoteId}
-                  onOpenChange={setHistoryOpen}
-                />
-              </Suspense>
-            ) : null}
-          </div>
-        ) : null}
+        {noteActions}
 
         <div className="proto-toolbar-orb-group proto-toolbar-orb-group--trailing" aria-label="Toolbar">
-          {showNoteDetailsOrb ? (
-            <PrototypeToolbarShortcutItem shortcut="D" showShortcut={showShiftHints}>
-              <button
-                type="button"
-                className="proto-toolbar-icon-btn"
-                data-active={inspectorOpen ? 'true' : 'false'}
-                title={
-                  isOnReadPage
-                    ? inspectorOpen
-                      ? 'Hide reading details'
-                      : 'Show reading details'
-                    : inspectorOpen
-                      ? 'Hide note details'
-                      : 'Show note details'
-                }
-                aria-label={
-                  isOnReadPage
-                    ? inspectorOpen
-                      ? 'Hide reading details'
-                      : 'Show reading details'
-                    : inspectorOpen
-                      ? 'Hide note details'
-                      : 'Show note details'
-                }
-                onClick={toggleInspector}
-              >
-                <SplitColumnToggleIcon
-                  side="right"
-                  open={inspectorOpen && !inspectorExiting}
-                  size={PROTO_TOOLBAR_ORB_ICON_SIZE}
-                />
-              </button>
-            </PrototypeToolbarShortcutItem>
-          ) : null}
+          {detailsOrb}
 
           {/*
             The checklist, from wherever you are.
