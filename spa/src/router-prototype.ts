@@ -37,7 +37,7 @@ export function enterSpaceSearch(spaceId: string): Record<string, string> {
   return { [ENTER_SPACE_PARAM]: bare };
 }
 
-export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
+export function buildPrototypeRouteBranch(rootRoute: AnyRoute): AnyRoute[] {
   const onDedicatedHost = isDedicatedPrototypeHost();
 
   const simplifiedPrototypeRoute = createRoute({
@@ -341,90 +341,104 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/prototype/settings/PrototypeKeyboardShortcutsPage')),
   });
 
+  /*
+   * Harvous HQ, the admin, is its own app at the same addresses: a layout beside the Harvous
+   * shell, not inside it, so neither one loads or mounts the other's furniture.
+   */
+  const hqRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: 'hq-shell',
+    component: lazyRouteComponent(() => import('./layouts/HqLayout')),
+  });
+  /* Typed as the longer one, as the prototypeAdmin*RouteTo helpers are. */
+  const adminPath = (onDedicatedHost ? 'admin' : 'prototype/admin') as 'prototype/admin';
+
   const prototypeAdminHomeRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin',
+    getParentRoute: () => hqRoute,
+    path: adminPath,
+    /* The open item is `?item=`, so a link (from Slack, say) opens that exact one. */
+    validateSearch: (search: Record<string, unknown>): { item?: string } => (typeof search.item === 'string' ? { item: search.item } : {}),
     component: lazyRouteComponent(() => import('./pages/AdminHomePage')),
   });
 
   const prototypeAdminUsageRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/usage',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/usage`,
     component: lazyRouteComponent(() => import('./pages/AdminUsagePage')),
   });
 
   const prototypeAdminPulseRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/pulse',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/pulse`,
     component: lazyRouteComponent(() => import('./pages/AdminPulsePage')),
   });
 
   const prototypeAdminReportsRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/reports',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/reports`,
     component: lazyRouteComponent(() => import('./pages/AdminReportsPage')),
   });
 
   const prototypeAdminPublishRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/publish',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/publish`,
     component: lazyRouteComponent(() => import('./pages/AdminPublishPage')),
   });
 
   const prototypeAdminMaintenanceRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/maintenance',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/maintenance`,
     component: lazyRouteComponent(() => import('./pages/AdminMaintenancePage')),
   });
 
   const prototypeAdminSupportRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/support',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/support`,
     component: lazyRouteComponent(() => import('./pages/AdminSupportPage')),
   });
 
   const prototypeAdminDiscoverRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/discover',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/discover`,
     component: lazyRouteComponent(() => import('./pages/AdminDiscoverPage')),
   });
 
   const prototypeAdminVotdRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/votd',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/votd`,
     component: lazyRouteComponent(() => import('./pages/AdminVotdPage')),
   });
 
   const prototypeAdminChurchesRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/churches',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/churches`,
     component: lazyRouteComponent(() => import('./pages/AdminChurchesPage')),
   });
 
   /* The open person is `?person=`, so Back closes the panel and a link opens it. */
   const prototypeAdminPeopleRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/people',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/people`,
     validateSearch: (search: Record<string, unknown>): { person?: string } => (typeof search.person === 'string' ? { person: search.person } : {}),
     component: lazyRouteComponent(() => import('./pages/AdminPeoplePage')),
   });
 
   const prototypeAdminChurchRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/churches/$churchId',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/churches/$churchId`,
     component: lazyRouteComponent(() => import('./pages/AdminChurchesPage')),
   });
 
   const prototypeAdminFamiliesRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/families',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/families`,
     component: lazyRouteComponent(() => import('./pages/AdminFamiliesPage')),
   });
 
   /* An escalated request's support ticket links here. */
   const prototypeAdminFamilyRoute = createRoute({
-    getParentRoute: () => simplifiedPrototypeRoute,
-    path: 'admin/families/$familyId',
+    getParentRoute: () => hqRoute,
+    path: `${adminPath}/families/$familyId`,
     component: lazyRouteComponent(() => import('./pages/AdminFamiliesPage')),
   });
 
@@ -444,13 +458,7 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
       })
     : null;
 
-  return simplifiedPrototypeRoute.addChildren([
-    ...(childNotebookPreviewRoute ? [childNotebookPreviewRoute] : []),
-    prototypeLegacySpaceNoteRedirectRoute,
-    prototypeLegacySpaceRedirectRoute,
-    prototypeNoteNestedRoute,
-    prototypeHomeRoute,
-    prototypeSearchRedirectRoute,
+  const hqBranch = hqRoute.addChildren([
     prototypeAdminHomeRoute,
     prototypeAdminUsageRoute,
     prototypeAdminPulseRoute,
@@ -465,6 +473,15 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     prototypeAdminChurchRoute,
     prototypeAdminFamiliesRoute,
     prototypeAdminFamilyRoute,
+  ]);
+
+  const appBranch = simplifiedPrototypeRoute.addChildren([
+    ...(childNotebookPreviewRoute ? [childNotebookPreviewRoute] : []),
+    prototypeLegacySpaceNoteRedirectRoute,
+    prototypeLegacySpaceRedirectRoute,
+    prototypeNoteNestedRoute,
+    prototypeHomeRoute,
+    prototypeSearchRedirectRoute,
     ...(prototypeDevRouteErrorPreviewRoute ? [prototypeDevRouteErrorPreviewRoute] : []),
     prototypeReadTodayRoute,
     prototypeFamilyBibleRoute,
@@ -495,4 +512,6 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
       prototypeSettingsKeyboardShortcutsRoute,
     ]),
   ]);
+
+  return [hqBranch, appBranch];
 }

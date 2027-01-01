@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAdminChurchApplications, useAdminChurches } from './useAdminChurches';
 import { useAdminSupportTickets } from './useAdminSupport';
+import { useAdminDiagnosticIssues } from './useAdminDiagnostics';
 import { useAdminFamilies } from './useAdminFamilies';
 import { useDiscoverSubmissionsForReview } from '../../../spa/src/hooks/queries/useDiscoverListings';
 import { buildInbox, inboxCounts } from '@/components/react/admin-inbox/inbox-model';
@@ -12,6 +13,7 @@ export function useAdminInbox() {
   const tickets = useAdminSupportTickets('open');
   const submissions = useDiscoverSubmissionsForReview('submitted');
   const families = useAdminFamilies('');
+  const problems = useAdminDiagnosticIssues(7);
 
   const items = useMemo(
     () =>
@@ -22,11 +24,12 @@ export function useAdminInbox() {
         tickets: tickets.data?.tickets ?? [],
         submissions: submissions.data?.submissions ?? [],
         families: families.data?.families ?? [],
+        problems: problems.data?.issues ?? [],
       }),
-    [applications.data, churches.data, tickets.data, submissions.data, families.data],
+    [applications.data, churches.data, tickets.data, submissions.data, families.data, problems.data],
   );
 
-  const sources = [churches, applications, tickets, submissions, families];
+  const sources = [churches, applications, tickets, submissions, families, problems];
   return {
     items,
     counts: inboxCounts(items),
@@ -37,6 +40,7 @@ export function useAdminInbox() {
       tickets.isError ? 'Support' : null,
       submissions.isError ? 'Discover' : null,
       families.isError ? 'Families' : null,
+      problems.isError ? 'System' : null,
     ].filter((name): name is string => Boolean(name)),
     churches: churches.data?.churches ?? [],
     applications: applications.data?.applications ?? [],

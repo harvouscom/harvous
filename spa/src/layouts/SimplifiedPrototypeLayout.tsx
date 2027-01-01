@@ -36,10 +36,7 @@ import { useAuthReady } from '../hooks/useAuthReady';
 import { useStandaloneEdgeSwipeBack } from '../lib/in-app-back';
 import { api } from '../lib/api';
 import NativeToolbar from '../pages/prototype/NativeToolbar';
-import PrototypeSidebarToolbar from '../pages/prototype/PrototypeSidebarToolbar';
 import { playSound } from '@/utils/sounds';
-/* Admins only, so its inbox counts and Go to stay out of everyone's first download. */
-const PrototypeAdminSidebar = lazy(() => import('../pages/prototype/PrototypeAdminSidebar'));
 /*
  * The Library panel and everything it browses — off the critical path.
  *
@@ -62,7 +59,6 @@ import PrototypeExpandedSidebarHost from '../pages/prototype/PrototypeExpandedSi
 
 import { cycleLibraryTab } from '../pages/prototype/library-panel/library-panel-view';
 import { clearLibraryChipRect } from '../pages/prototype/library-panel/library-chip-rect';
-import AdminToolbar from '@/components/react/AdminToolbar';
 import PrototypeEditorChromeBar from '../pages/prototype/PrototypeEditorChromeBar';
 /*
  * Lazy because it is what pulls TipTap and the editor into the bundle: imported statically
@@ -154,7 +150,6 @@ import {
   isPrototypeHomePath,
   isPrototypeNotePath,
   isPrototypeReadPath,
-  isPrototypeAdminPath,
   isPrototypeSettingsPath,
   isPrototypeShellPath,
   matchPrototypeNoteId,
@@ -901,7 +896,6 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
       });
     }
   }, [paperStack, pathname, spaceSearchParam, setStackSheetOpen, chromeRouter]);
-  const isAdminRoute = isPrototypeAdminPath(pathname);
   const isSettingsRoute = isPrototypeSettingsPath(pathname);
   /** Desktop modal: keep last main paint under the settings portal. Mobile sheet keeps current Outlet. */
   const desktopSettingsKeepAlive = isSettingsRoute && !isMobileSidebar;
@@ -1093,34 +1087,11 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
 
   const useSplitDesktopToolbar = !hideSidebar && !isMobileSidebar;
 
-  /*
-   * Whether this route has a rail at all — admin's, the only one left.
-   *
-   * `hideSidebar` says "this route suppresses the rail" and is still right about the routes it
-   * names; it is just no longer the whole answer, because every non-admin route now has no rail
-   * either. Both the grid column and the `<aside>` read this one predicate, so the column
-   * cannot be reserved for something that will not render — which is what left the day sheet
-   * pushed right against an empty gutter for one commit.
-   */
-  const showRail = !hideSidebar && isAdminRoute;
-  const useAdminFullWidthToolbar = isAdminRoute && useSplitDesktopToolbar;
-  /*
-   * The rail's own toolbar, which only makes sense above a rail.
-   *
-   * It carries the space switcher and the list-view menu, and both now have somewhere better to
-   * be: the switcher lives in the shell's Activity segment, and the list menu chose between the
-   * rail's six list modes, which the search panel's tabs replaced. Left ungated it rendered
-   * beside the segmented control on every route — a second space switcher, one row above the
-   * real one, both claiming to say where you are.
-   */
-  const showSidebarToolbar =
-    showRail && useSplitDesktopToolbar && !useAdminFullWidthToolbar && !desktopSidebarCollapsed && !sidebarExiting;
-
   const shellMods = [
     'proto-shell',
     'proto-theme',
-    !showRail ? 'proto-shell--no-sidebar' : '',
-    isAdminRoute ? 'proto-shell--admin' : '',
+    /* The admin's was the last rail, and it lives in its own layout now (HqLayout). */
+    'proto-shell--no-sidebar',
     'proto-shell--no-footer',
     isNoteRoute ? 'proto-shell--note-chrome' : '',
     isMobileSidebar && drawerOpen && !hideSidebar ? 'proto-shell--drawer-open' : '',
@@ -1159,9 +1130,8 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
           <PrototypeWelcome3 enabled={Boolean(userId) && !isGuest} />
         )}
         {/* One feature callout at a time, in the window's corner on desktop (phones get it
-            inline on Home instead). Steps aside for the welcome above. Never over admin
-            screens: "Where you've been in Scripture" covered the church registry's buttons. */}
-        {userId && !isGuest && !isAdminRoute ? (
+            inline on Home instead). Steps aside for the welcome above. */}
+        {userId && !isGuest ? (
           <OptionalChunkBoundary>
             <Suspense fallback={null}>
               <PrototypeFeatureCalloutCorner />
@@ -1174,31 +1144,16 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
         <PrototypePinPanels />
         <ReferralCreditInit userId={userId} />
 
-        {useAdminFullWidthToolbar ? (
-          <header className="proto-shell__toolbar-cell">
+        {useSplitDesktopToolbar ? (
+          <header className="proto-shell__detail-toolbar-cell">
             <div className="proto-shell__toolbar-stack">
-              <AdminToolbar variant="split" />
+              <NativeToolbar variant="detail" />
             </div>
           </header>
-        ) : useSplitDesktopToolbar ? (
-          <>
-            {showSidebarToolbar ? (
-              <header className="proto-shell__sidebar-toolbar-cell">
-                <div className="proto-shell__toolbar-stack">
-                  <PrototypeSidebarToolbar admin={isAdminRoute} />
-                </div>
-              </header>
-            ) : null}
-            <header className="proto-shell__detail-toolbar-cell">
-              <div className="proto-shell__toolbar-stack">
-                {isAdminRoute ? <AdminToolbar variant="detail" /> : <NativeToolbar variant="detail" />}
-              </div>
-            </header>
-          </>
         ) : (
           <header className="proto-shell__toolbar-cell">
             <div className="proto-shell__toolbar-stack">
-              {isAdminRoute ? <AdminToolbar variant="unified" /> : <NativeToolbar variant="unified" />}
+              <NativeToolbar variant="unified" />
             </div>
           </header>
         )}
@@ -1207,33 +1162,6 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
           <DrawerOverlay onClose={closeDrawer} />
         ) : null}
 
-        {/*
-          The rail is an admin surface now, so the cell that holds it is gated on the route
-          rather than on `hideSidebar` alone. That flag used to mean "this route has no rail";
-          with only one rail left it would have meant "every other route gets the admin nav",
-          which is exactly what it did for one commit.
-        */}
-        {showRail ? (
-          <aside
-            className={[
-              'proto-shell__sidebar-cell',
-              'proto-shell-drawer-sidebar',
-              sidebarExiting ? 'proto-shell-drawer-sidebar--exiting' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            {/*
-              Admin only. The rail's last job was browsing, and the search panel does that now
-              across seven kinds with the shell's own selection — so a second list beside the
-              canvas is a second answer to a question already answered. Admin keeps its own,
-              which was never part of this migration.
-            */}
-            <Suspense fallback={null}>
-              <PrototypeAdminSidebar />
-            </Suspense>
-          </aside>
-        ) : null}
         {!hideSidebar &&
         !isMobileSidebar &&
         !desktopSidebarCollapsed &&

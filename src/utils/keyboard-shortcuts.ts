@@ -513,6 +513,8 @@ function handleKeyboardShortcut(event: KeyboardEvent): void {
   const path = typeof window !== 'undefined' ? window.location.pathname : '';
 
   if (isPrototypeRoute(path)) {
+    // Harvous HQ isn't the app: no note, list or navigation shortcuts there, only ⌘K (Go to).
+    if (isPrototypeAdminPath(path) && !(modifier && key === 'k')) return;
     if (handlePrototypeKeyboardShortcut(event)) return;
     // Prototype uses Shift+key shortcuts; suppress production Cmd+Shift chords here.
     if (isModifierPressed(event) && event.shiftKey) return;

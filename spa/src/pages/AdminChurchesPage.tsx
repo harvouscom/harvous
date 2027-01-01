@@ -48,7 +48,7 @@ export default function AdminChurchesPage() {
   }
 
   return (
-    <AdminShell title="Churches" subtitle="What needs you first, then every church by where it is.">
+    <AdminShell title="Churches">
       <AdminChurchesPanel
         churchHref={churchHref}
         onOpenChurch={(churchId) => navigate({ to: churchHref(churchId) as never })}

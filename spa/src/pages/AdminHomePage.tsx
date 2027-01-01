@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import AdminShell from '@/components/react/AdminShell';
 import AdminInbox from '@/components/react/admin-inbox/AdminInbox';
 import ProtoStatusChip from '@/components/react/ProtoStatusChip';
 import { useHarvousAdminCheck } from '@/hooks/queries/useVotdPreview';
 
-/** /admin: the inbox, everything waiting on you from every section (canvas "The whole admin", B). */
+/** /admin: the inbox, everything waiting on you from every section (canvas "What if the admin were its own app?", A). */
 export default function AdminHomePage() {
   const navigate = useNavigate();
   const admin = useHarvousAdminCheck();
@@ -24,9 +23,5 @@ export default function AdminHomePage() {
     return null;
   }
 
-  return (
-    <AdminShell title="Inbox" subtitle="What’s waiting on you, from every section, oldest first.">
-      <AdminInbox />
-    </AdminShell>
-  );
+  return <AdminInbox />;
 }

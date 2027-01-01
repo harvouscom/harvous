@@ -12,7 +12,7 @@ import ProtoStatusChip from '@/components/react/ProtoStatusChip';
 function formatWhen(iso: string): string {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }
@@ -87,7 +87,7 @@ function IssueRow({ issue }: { issue: DiagnosticIssueSummary }) {
         }}
         aria-expanded={expanded}
       >
-        <span className={`admin-diagnostics__status admin-diagnostics__status--${issue.status}`}>
+        <span className={`hq-chip admin-diagnostics__status--${issue.status}`}>
           {statusLabel(issue.status)}
         </span>
         <span className="admin-diagnostics__issue-message">{issue.message}</span>
@@ -176,7 +176,7 @@ export default function AdminDiagnosticsPanel() {
 
   const sectionHeader = (
     <>
-      <h2 className="admin-maintenance__job-title">Issue signals</h2>
+      <h2 className="admin-maintenance__job-title">Problems</h2>
       <p className="admin-maintenance__job-desc">
         Anonymous client errors and manual reports. No user IDs are stored — only scrubbed messages, routes, and
         stack snippets.
@@ -231,35 +231,34 @@ export default function AdminDiagnosticsPanel() {
       </div>
 
       <div className="admin-diagnostics__filters">
-        <button
-          type="button"
-          className={`admin-action-btn${days === 7 ? ' admin-action-btn--emphasis' : ''}`}
-          onClick={() => setDays(7)}
-        >
-          7 days
-        </button>
-        <button
-          type="button"
-          className={`admin-action-btn${days === 30 ? ' admin-action-btn--emphasis' : ''}`}
-          onClick={() => setDays(30)}
-        >
-          30 days
-        </button>
-        <span className="admin-diagnostics__filter-divider" aria-hidden="true" />
-        <button
-          type="button"
-          className={`admin-action-btn${listFilter === 'open' ? ' admin-action-btn--emphasis' : ''}`}
-          onClick={() => setListFilter('open')}
-        >
-          Open
-        </button>
-        <button
-          type="button"
-          className={`admin-action-btn${listFilter === 'all' ? ' admin-action-btn--emphasis' : ''}`}
-          onClick={() => setListFilter('all')}
-        >
-          All
-        </button>
+        <div className="hq-seg" role="group" aria-label="Show">
+          {(['open', 'all'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="hq-seg__item"
+              data-active={listFilter === key}
+              aria-pressed={listFilter === key}
+              onClick={() => setListFilter(key)}
+            >
+              {key === 'open' ? 'Open' : 'All'}
+            </button>
+          ))}
+        </div>
+        <div className="hq-seg" role="group" aria-label="Time window">
+          {([7, 30] as const).map((count) => (
+            <button
+              key={count}
+              type="button"
+              className="hq-seg__item"
+              data-active={days === count}
+              aria-pressed={days === count}
+              onClick={() => setDays(count)}
+            >
+              {count} days
+            </button>
+          ))}
+        </div>
         {openIssues.length > 0 ? (
           <button
             type="button"
@@ -267,7 +266,7 @@ export default function AdminDiagnosticsPanel() {
             onClick={resolveAllOpen}
             disabled={bulkTriage.isPending}
           >
-            {bulkTriage.isPending ? 'Resolving…' : `Resolve all open (${openIssues.length})`}
+            {bulkTriage.isPending ? 'Resolving…' : `Resolve all ${openIssues.length}`}
           </button>
         ) : null}
       </div>

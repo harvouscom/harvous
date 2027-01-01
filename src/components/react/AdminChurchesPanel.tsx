@@ -1,24 +1,22 @@
 /**
- * /admin/churches, the front page (Derek, 2026-12-17, canvas "How the church admin should work":
- * A's to-do and stages, and each church opens its own page as in C).
- *
- * Top to bottom: what needs you, oldest first, with one action each; then every church by where
- * it is (leads, requests, pilots, paid, ended); then decided requests. Search reaches across all
- * of them. A church opens its own page (AdminChurchDetail), which the page component routes to.
+ * /admin/churches (Derek, 2027-01-01, canvas "What if the admin were its own app?": A). Every
+ * church in one table, whatever stage it is in, with the stages as counts on top that narrow it.
+ * What needs doing waits in the inbox, and a request opens there; a church opens its own page.
  */
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   useAdminChurches,
   useAdminHmcInterest,
   useAdminChurchApplications,
   type AdminChurch,
-  type AdminChurchApplication,
   type AdminHmcInterestRow,
 } from '@/hooks/queries/useAdminChurches';
+import { prototypeAdminRouteTo } from '@/lib/prototype-path';
 import type { HmcChurchPick } from './HmcChurchPicker';
 import AdminDialog from './AdminDialog';
+import HqIcon from './hq/HqIcon';
 import { RegisterChurchForm } from './admin-churches/forms';
-import { useRequestDecisions } from './admin-churches/request-decisions';
 import {
   ATTENTION_LABEL,
   applicationMatches,
@@ -27,28 +25,37 @@ import {
   churchStage,
   daysAgo,
   formatDay,
-  healthLine,
   leadMatches,
-  needsYouItems,
   pilotDaysLeft,
-  planLabel,
-  requestWhyLine,
   type ChurchStage,
-  type NeedsYouItem,
 } from './admin-churches/church-admin-view';
 import '@/styles/admin-usage.css';
 import '@/styles/admin-publish.css';
 import '@/styles/admin-churches.css';
 
-type Stage = 'leads' | 'requests' | ChurchStage;
+type Stage = ChurchStage | 'requests' | 'leads';
 
-const STAGES: Array<{ key: Stage; label: string }> = [
-  { key: 'leads', label: 'Leads' },
-  { key: 'requests', label: 'Requests' },
-  { key: 'pilot', label: 'In a pilot' },
-  { key: 'paid', label: 'Paid' },
-  { key: 'ended', label: 'Ended' },
+/** In the order the table lists them: who is using it, who is asking, who might. */
+const STAGES: Array<{ key: Stage; label: string; one: string }> = [
+  { key: 'pilot', label: 'In a pilot', one: 'In a pilot' },
+  { key: 'paid', label: 'Paid', one: 'Paid' },
+  { key: 'requests', label: 'Requests', one: 'Request' },
+  { key: 'leads', label: 'Leads', one: 'Lead' },
+  { key: 'ended', label: 'Ended', one: 'Ended' },
 ];
+
+type Row = {
+  key: string;
+  stage: Stage;
+  name: string;
+  place: string;
+  people: string;
+  next: string;
+  matches: (q: string) => boolean;
+  /** What a click on the name does, and the row's one button. */
+  nameCell: (children: ReactNode) => ReactNode;
+  action: ReactNode;
+};
 
 export type AdminChurchesPanelProps = {
   /** The church page's address, for a real link (open in a new tab works). */
@@ -63,14 +70,13 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
   const interest = useAdminHmcInterest();
 
   const [query, setQuery] = useState('');
-  const [stage, setStage] = useState<Stage>('pilot');
+  const [stage, setStage] = useState<Stage | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addPick, setAddPick] = useState<HmcChurchPick | null>(null);
   const [decidedOpen, setDecidedOpen] = useState(false);
 
   const churchList = useMemo(() => churches.data?.churches ?? [], [churches.data]);
-  const billingReady = churches.data?.billingReady ?? true;
-  const pending = applications.data?.applications ?? [];
+  const pending = useMemo(() => applications.data?.applications ?? [], [applications.data]);
   const leads = useMemo(
     () =>
       (interest.data?.interest ?? [])
@@ -78,27 +84,6 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
         .sort((a, b) => b.userCount - a.userCount),
     [interest.data],
   );
-
-  const now = Date.now();
-  const byStage = useMemo(() => {
-    const at = Date.now();
-    const out: Record<ChurchStage, AdminChurch[]> = { pilot: [], paid: [], ended: [] };
-    for (const church of churchList) out[churchStage(church, at)].push(church);
-    out.pilot.sort((a, b) => (pilotDaysLeft(a, at) ?? 0) - (pilotDaysLeft(b, at) ?? 0));
-    return out;
-  }, [churchList]);
-
-  const counts: Record<Stage, number> = {
-    leads: leads.length,
-    requests: pending.length,
-    pilot: byStage.pilot.length,
-    paid: byStage.paid.length,
-    ended: byStage.ended.length,
-  };
-
-  const todo = needsYouItems({ applications: pending, churches: churchList, billingReady, now });
-  const searching = query.trim().length > 0;
-  const loading = churches.isLoading || applications.isLoading;
 
   const openChurch = (churchId: string) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -117,310 +102,189 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
     setAddOpen(true);
   };
 
-  const { actions: requestActions, dialogs: requestDialogs } = useRequestDecisions();
-
-  const requestWhy = (row: AdminChurchApplication) => requestWhyLine(row, now);
-
-  const requestMore = (row: AdminChurchApplication) => {
-    const parts = [
-      row.contactEmail,
-      row.startWith ? `Starting with ${row.startWith}` : null,
-      row.startWhen,
-      row.sundaySize ? `${row.sundaySize} on a Sunday` : null,
-    ].filter(Boolean);
-    return (
-      <>
-        {parts.length ? <span className="admin-churches__meta">{parts.join(' · ')}</span> : null}
-        {row.notes ? <span className="admin-churches__note">{row.notes}</span> : null}
-      </>
-    );
+  const now = Date.now();
+  const nextFor = (church: AdminChurch): string => {
+    const reasons = (church.attention ?? []).map((r) => ATTENTION_LABEL[r]);
+    if (reasons.length) return reasons.join(', ');
+    const left = pilotDaysLeft(church, now);
+    if (left !== null) return `${left} ${left === 1 ? 'day' : 'days'} left`;
+    return church.health?.lastPostAt ? `Last post ${daysAgo(church.health.lastPostAt, now)}` : '';
   };
 
-  const requestTitle = (row: AdminChurchApplication) => (
-    <span className="admin-churches__todo-title">
-      {row.name}
-      {churchLocation(row) ? <span className="admin-churches__muted"> · {churchLocation(row)}</span> : null}
-    </span>
-  );
-
-  const renderTodo = (item: NeedsYouItem) => {
-    if (item.kind === 'request') {
-      const row = item.application;
-      return (
-        <li key={item.key} className="admin-churches__todo">
-          <span className="admin-churches__kind">Request</span>
-          <div className="admin-churches__todo-main">
-            {requestTitle(row)}
-            <span className="admin-churches__meta">{requestWhy(row)}</span>
-            {requestMore(row)}
-          </div>
-          {requestActions(row)}
-        </li>
+  const rows: Row[] = [
+    ...churchList.map((church): Row => {
+      const link = (className: string, children: ReactNode) => (
+        <a className={className} href={churchHref(church.id)} onClick={openChurch(church.id)}>
+          {children}
+        </a>
       );
-    }
-    if (item.kind === 'church') {
-      const { church, reasons } = item;
-      const left = pilotDaysLeft(church, now);
-      const why = [
-        reasons.map((r) => ATTENTION_LABEL[r]).join(', '),
-        church.health?.lastPostAt ? `last post ${daysAgo(church.health.lastPostAt, now)}` : null,
-        church.health ? `${church.health.connectedCount} connected` : null,
-        left !== null ? `pilot ends ${formatDay(church.pilotUntil, { year: undefined })}, ${left} days left` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      const planReason = reasons.includes('lapsed') || reasons.includes('pilot_ending');
-      return (
-        <li key={item.key} className="admin-churches__todo">
-          <span className="admin-churches__kind">{planReason ? 'Plan' : 'Check in'}</span>
-          <div className="admin-churches__todo-main">
-            <span className="admin-churches__todo-title">{church.name}</span>
-            <span className="admin-churches__meta">{why}</span>
-          </div>
-          <div className="admin-churches__actions">
-            <a
-              className="admin-action-btn admin-action-btn--primary"
-              href={churchHref(church.id)}
-              onClick={openChurch(church.id)}
-            >
-              Open church
-            </a>
-          </div>
-        </li>
+      return {
+        key: church.id,
+        stage: churchStage(church, now),
+        name: church.name,
+        place: churchLocation(church),
+        people: church.health ? `${church.health.connectedCount} connected, ${church.health.staffCount} staff` : '',
+        next: nextFor(church),
+        matches: (q) => churchMatches(q, church),
+        nameCell: (children) => link('admin-churches__name', children),
+        action: link('admin-action-btn', 'Open'),
+      };
+    }),
+    ...pending.map((row): Row => {
+      const link = (className: string, children: ReactNode) => (
+        <Link className={className} to={prototypeAdminRouteTo()} search={{ item: `r:${row.id}` } as never}>
+          {children}
+        </Link>
       );
-    }
-    return (
-      <li key={item.key} className="admin-churches__todo">
-        <span className="admin-churches__kind">Billing</span>
-        <div className="admin-churches__todo-main">
-          <span className="admin-churches__todo-title">Church plan checkout</span>
-          <span className="admin-churches__meta">
-            Polar has no church products yet, so{' '}
-            {item.pilotCount === 1 ? 'the church in a pilot' : `the ${item.pilotCount} churches in a pilot`} can’t pay
-            when the pilot ends. Until then, record invoices on the church’s page.
-          </span>
-        </div>
-        <div className="admin-churches__actions">
-          <a
-            className="admin-action-btn admin-action-btn--primary"
-            href="https://polar.sh/dashboard"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Set up in Polar
-          </a>
-        </div>
-      </li>
-    );
-  };
-
-  const churchRow = (church: AdminChurch) => (
-    <li key={church.id}>
-      <a className="admin-churches__row-link" href={churchHref(church.id)} onClick={openChurch(church.id)}>
-        <span className="admin-churches__todo-main">
-          <span className="admin-churches__todo-title">{church.name}</span>
-          <span className="admin-churches__meta">{healthLine(church, now)}</span>
-        </span>
-        <span className="admin-churches__chips">
-          <span className="admin-publish__badge">{planLabel(church, now)}</span>
-          {(church.attention ?? []).map((reason) => (
-            <span key={reason} className="admin-publish__badge">
-              {ATTENTION_LABEL[reason]}
-            </span>
-          ))}
-        </span>
-        <span className="admin-churches__chevron" aria-hidden>
-          ›
-        </span>
-      </a>
-    </li>
-  );
-
-  const requestRow = (row: AdminChurchApplication) => (
-    <li key={row.id} className="admin-churches__todo">
-      <div className="admin-churches__todo-main">
-        {requestTitle(row)}
-        <span className="admin-churches__meta">{requestWhy(row)}</span>
-        {requestMore(row)}
-      </div>
-      {requestActions(row)}
-    </li>
-  );
-
-  const leadRow = (row: AdminHmcInterestRow) => {
-    const place = [row.churchCity, row.churchState].filter(Boolean).join(', ');
-    return (
-      <li key={row.hmcChurchId} className="admin-churches__todo">
-        <div className="admin-churches__todo-main">
-          <span className="admin-churches__todo-title">{row.churchName || row.hmcChurchId}</span>
-          <span className="admin-churches__meta">
-            {row.userCount === 1 ? '1 person picked it' : `${row.userCount} people picked it`}
-            {place ? ` · ${place}` : ''}
-          </span>
-        </div>
-        <div className="admin-churches__actions">
+      return {
+        key: row.id,
+        stage: 'requests',
+        name: row.name,
+        place: churchLocation(row),
+        people: row.applicantUserId ? 'Has an account' : 'No account yet',
+        next: `Asked ${daysAgo(row.createdAt, now)}`,
+        matches: (q) => applicationMatches(q, row),
+        nameCell: (children) => link('admin-churches__name', children),
+        action: link('admin-action-btn', 'Review'),
+      };
+    }),
+    ...leads.map(
+      (row): Row => ({
+        key: row.hmcChurchId,
+        stage: 'leads',
+        name: row.churchName || row.hmcChurchId,
+        place: [row.churchCity, row.churchState].filter(Boolean).join(', '),
+        people: `${row.userCount} picked it`,
+        next: 'Not on Harvous',
+        matches: (q) => leadMatches(q, row),
+        nameCell: (children) => <span className="admin-churches__name">{children}</span>,
+        action: (
           <button type="button" className="admin-action-btn" onClick={() => registerLead(row)}>
             Register
           </button>
-        </div>
-      </li>
-    );
-  };
+        ),
+      }),
+    ),
+  ];
+  const order = (row: Row) => STAGES.findIndex((s) => s.key === row.stage);
+  rows.sort((a, b) => order(a) - order(b));
 
-  const stageList = () => {
-    if (stage === 'leads') {
-      return leads.length ? (
-        <>
-          <p className="admin-churches__intro">
-            Churches people picked in Settings › My Church that aren’t on Harvous yet, most picked first. Everyone who
-            picked one is connected the moment it’s registered.
-          </p>
-          <ul className="admin-churches__list">{leads.map(leadRow)}</ul>
-        </>
-      ) : (
-        <p className="admin-publish__empty">No leads yet.</p>
-      );
-    }
-    if (stage === 'requests') {
-      return pending.length ? (
-        <ul className="admin-churches__list">{pending.map(requestRow)}</ul>
-      ) : (
-        <p className="admin-publish__empty">No requests waiting.</p>
-      );
-    }
-    const list = byStage[stage];
-    if (list.length) return <ul className="admin-churches__list">{list.map(churchRow)}</ul>;
-    return (
-      <p className="admin-publish__empty">
-        {stage === 'pilot' ? 'No church is in a pilot.' : stage === 'paid' ? 'No church has paid yet.' : 'No church has ended.'}
-      </p>
-    );
-  };
-
-  const searchResults = () => {
-    const q = query.trim();
-    const foundChurches = churchList.filter((c) => churchMatches(q, c));
-    const foundRequests = pending.filter((r) => applicationMatches(q, r));
-    const foundLeads = leads.filter((r) => leadMatches(q, r));
-    if (!foundChurches.length && !foundRequests.length && !foundLeads.length) {
-      return <p className="admin-publish__empty">Nothing matches “{q}”.</p>;
-    }
-    return (
-      <div className="admin-churches__stack">
-        {foundChurches.length ? (
-          <>
-            <h3 className="admin-churches__h3">Churches</h3>
-            <ul className="admin-churches__list">{foundChurches.map(churchRow)}</ul>
-          </>
-        ) : null}
-        {foundRequests.length ? (
-          <>
-            <h3 className="admin-churches__h3">Requests</h3>
-            <ul className="admin-churches__list">{foundRequests.map(requestRow)}</ul>
-          </>
-        ) : null}
-        {foundLeads.length ? (
-          <>
-            <h3 className="admin-churches__h3">Leads</h3>
-            <ul className="admin-churches__list">{foundLeads.map(leadRow)}</ul>
-          </>
-        ) : null}
-      </div>
-    );
-  };
+  const q = query.trim();
+  const shown = rows.filter((row) => (!stage || row.stage === stage) && (!q || row.matches(q)));
+  const loading = churches.isLoading || applications.isLoading || interest.isLoading;
+  const failed = churches.isError || applications.isError || interest.isError;
 
   return (
     <div className="admin-churches">
-      <div className="admin-churches__toolbar">
-        <label className="admin-churches__search">
-          <span className="sr-only">Search churches</span>
+      <div className="hq-page__tools">
+        <label className="hq-find">
+          <HqIcon name="search" size={16} />
           <input
             type="search"
-            className="admin-publish__input"
-            placeholder="Search church, city, or email"
+            placeholder="A church, a town, a person"
+            aria-label="Find a church"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         <button
           type="button"
-          className="admin-action-btn"
+          className="admin-action-btn admin-action-btn--primary"
           onClick={() => {
             setAddPick(null);
             setAddOpen(true);
           }}
         >
-          Add a church
+          <HqIcon name="plus" size={16} />
+          Add church
         </button>
       </div>
 
-      {searching ? (
-        <section aria-label="Search results">{searchResults()}</section>
-      ) : (
-        <>
-          <section className="admin-churches__panel" aria-labelledby="admin-churches-needs-you">
-            <header className="admin-churches__panel-head">
-              <h2 id="admin-churches-needs-you" className="admin-churches__h2">
-                Needs you
-              </h2>
-              <span className="admin-churches__muted">
-                {loading
-                  ? 'Loading…'
-                  : todo.length === 0
-                    ? 'All clear'
-                    : `${todo.length} ${todo.length === 1 ? 'thing' : 'things'}, oldest first`}
-              </span>
-            </header>
-            {churches.isError || applications.isError ? (
-              <p className="admin-publish__message admin-publish__message--error admin-churches__pad">
-                Some of this didn’t load. Try again in a moment.
-              </p>
-            ) : null}
-            {!loading && todo.length === 0 ? (
-              <p className="admin-churches__pad admin-churches__muted">
-                Nothing is waiting on you. A note on a church’s page clears its check-in for two weeks.
-              </p>
-            ) : (
-              <ul className="admin-churches__list admin-churches__list--ruled">{todo.map(renderTodo)}</ul>
-            )}
-          </section>
-
-          <section className="admin-churches__stack" aria-labelledby="admin-churches-every">
-            <h2 id="admin-churches-every" className="admin-churches__h2">
-              Every church, by where it is
-            </h2>
-            <div className="admin-churches__stages" role="tablist" aria-label="Stage">
-              {STAGES.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={stage === s.key}
-                  className="admin-churches__stage"
-                  data-active={stage === s.key ? 'true' : 'false'}
-                  onClick={() => setStage(s.key)}
-                >
-                  <span className="admin-churches__stage-count">{counts[s.key]}</span>
-                  <span className="admin-churches__stage-label">{s.label}</span>
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel">{stageList()}</div>
-          </section>
-
-          <details
-            className="admin-churches__register"
-            open={decidedOpen}
-            onToggle={(e) => setDecidedOpen((e.target as HTMLDetailsElement).open)}
+      <div className="admin-churches__stages" role="group" aria-label="Where they are">
+        {STAGES.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            className="admin-churches__stage"
+            aria-pressed={stage === s.key}
+            data-active={stage === s.key}
+            onClick={() => setStage((was) => (was === s.key ? null : s.key))}
           >
-            <summary>
-              <span className="admin-publish__space-title">Decided requests</span>
-              <span className="admin-publish__space-meta">Approved and declined, newest first.</span>
-            </summary>
-            {decidedOpen ? <DecidedRequests /> : null}
-          </details>
-        </>
+            <span className="admin-churches__stage-count">{rows.filter((row) => row.stage === s.key).length}</span>
+            <span className="admin-churches__stage-label">
+              <span className="hq-dot" data-stage={s.key} aria-hidden="true" />
+              {s.label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {failed ? (
+        <p className="admin-publish__message admin-publish__message--error" role="alert">
+          Some of this didn’t load. Try again in a moment.
+        </p>
+      ) : null}
+
+      {shown.length ? (
+        <table className="hq-table admin-churches__every">
+          <thead>
+            <tr>
+              <th scope="col">Church</th>
+              <th scope="col">Where it is</th>
+              <th scope="col">People</th>
+              <th scope="col">Next</th>
+              <th scope="col">
+                <span className="sr-only">Action</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">
+                  {row.nameCell(
+                    <>
+                      <span className="hq-tile" aria-hidden="true">
+                        {row.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="admin-churches__name-text">
+                        <strong>{row.name}</strong>
+                        {row.place ? <span>{row.place}</span> : null}
+                      </span>
+                    </>,
+                  )}
+                </th>
+                <td>
+                  <span className="hq-chip">
+                    <span className="hq-dot" data-stage={row.stage} aria-hidden="true" />
+                    {STAGES[order(row)].one}
+                  </span>
+                </td>
+                <td>{row.people}</td>
+                <td>{row.next}</td>
+                <td>{row.action}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="admin-publish__empty">
+          {loading ? 'Loading…' : q ? `Nothing matches “${q}”.` : stage ? 'None right now.' : 'No churches yet.'}
+        </p>
       )}
+
+      {!q && !stage ? (
+        <details
+          className="admin-churches__register"
+          open={decidedOpen}
+          onToggle={(e) => setDecidedOpen((e.target as HTMLDetailsElement).open)}
+        >
+          <summary>
+            <span className="admin-publish__space-title">Decided requests</span>
+          </summary>
+          {decidedOpen ? <DecidedRequests /> : null}
+        </details>
+      ) : null}
 
       <AdminDialog
         open={addOpen}
@@ -439,8 +303,6 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
           }}
         />
       </AdminDialog>
-
-      {requestDialogs}
     </div>
   );
 }

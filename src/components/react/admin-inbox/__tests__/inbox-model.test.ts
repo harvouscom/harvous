@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildInbox, goToResults, inboxCounts, ticketTitle, waitedShort } from '../inbox-model';
+import { buildInbox, goToResults, inboxCounts, openItem, ticketTitle, waitedShort } from '../inbox-model';
 import type { AdminChurch, AdminChurchApplication } from '@/hooks/queries/useAdminChurches';
 import type { SupportTicketListItem } from '@/hooks/queries/useAdminSupport';
+import type { DiagnosticIssueSummary } from '@/hooks/queries/useAdminDiagnostics';
 import type { AdminFamilyListItem } from '@/hooks/queries/useAdminFamilies';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z');
@@ -85,6 +86,20 @@ function family(over: Partial<AdminFamilyListItem> = {}): AdminFamilyListItem {
   };
 }
 
+function problem(over: Partial<DiagnosticIssueSummary> = {}): DiagnosticIssueSummary {
+  return {
+    issueSignature: 'sig_1',
+    message: 'Autosave failed (conflict 409)',
+    count: 1,
+    lastSeen: day(-2),
+    topRoute: '/note/1',
+    sources: ['client_api'],
+    status: 'open',
+    adminNotes: null,
+    ...over,
+  };
+}
+
 const submission = { id: 'dl_1', title: 'Advent in four weeks', kind: 'template', authorDisplayName: 'Ana', createdAt: day(-5), staffReadAt: null };
 
 describe('buildInbox', () => {
@@ -95,20 +110,22 @@ describe('buildInbox', () => {
     tickets: [ticket(), ticket({ id: 'fb_2', status: 'closed' })],
     submissions: [submission],
     families: [family(), family({ id: 'fam_2', escalated: false })],
+    problems: [problem(), problem({ issueSignature: 'sig_2', status: 'resolved' })],
     now: NOW,
   });
 
   it('puts everything waiting in one list, oldest first, with billing last', () => {
-    expect(items.map((i) => i.key)).toEqual(['c:chur_1', 'r:capp_1', 't:fb_1', 'f:fam_1', 'd:dl_1', 'billing']);
+    expect(items.map((i) => i.key)).toEqual(['c:chur_1', 'r:capp_1', 't:fb_1', 'f:fam_1', 'd:dl_1', 'p:sig_1', 'billing']);
   });
 
-  it('leaves out closed tickets and families nobody escalated', () => {
+  it('leaves out closed tickets, families nobody escalated and fixed problems', () => {
     expect(items.some((i) => i.key === 't:fb_2')).toBe(false);
     expect(items.some((i) => i.key === 'f:fam_2')).toBe(false);
+    expect(items.some((i) => i.key === 'p:sig_2')).toBe(false);
   });
 
   it('counts each filter', () => {
-    expect(inboxCounts(items)).toEqual({ all: 6, churches: 3, support: 1, discover: 1, families: 1 });
+    expect(inboxCounts(items)).toEqual({ all: 7, churches: 3, support: 2, content: 1, system: 1 });
   });
 
   it('says why each one is waiting', () => {
@@ -144,8 +161,7 @@ describe('goToResults', () => {
     tickets: [ticket()],
     families: [family()],
     churchTo: (id: string) => `/admin/churches/${id}`,
-    requestsTo: '/admin/churches',
-    ticketTo: '/admin/support',
+    inboxTo: '/admin',
     familyTo: (id: string) => `/admin/families/${id}`,
   };
 
@@ -160,7 +176,42 @@ describe('goToResults', () => {
   });
 
   it('finds a ticket by number and a request by its applicant’s email', () => {
-    expect(goToResults('#6', sources).some((r) => r.key === 't:fb_1')).toBe(true);
-    expect(goToResults('someone@example', sources).some((r) => r.key === 'r:capp_1')).toBe(true);
+    expect(goToResults('#6', sources)).toContainEqual(expect.objectContaining({ to: '/admin', item: 't:fb_1' }));
+    expect(goToResults('someone@example', sources)).toContainEqual(expect.objectContaining({ to: '/admin', item: 'r:capp_1' }));
+  });
+});
+
+describe('openItem', () => {
+  const items = buildInbox({
+    applications: [request()],
+    churches: [],
+    billingReady: true,
+    tickets: [ticket(), ticket({ id: 'fb_2', createdAt: day(-1) })],
+    submissions: [],
+    families: [],
+    now: NOW,
+  });
+  const none = new Map<string, number>();
+  const wide = { narrow: false, seen: none };
+
+  it('opens the oldest on a computer and the list on a phone', () => {
+    expect(openItem(items, null, wide).item?.key).toBe('r:capp_1');
+    expect(openItem(items, null, { narrow: true, seen: none }).item).toBeNull();
+  });
+
+  it('opens the one the address names', () => {
+    expect(openItem(items, 't:fb_2', wide)).toMatchObject({ item: { key: 't:fb_2' }, missing: false });
+  });
+
+  it('moves on to the next one when the open one was just handled', () => {
+    const seen = new Map([['r:capp_1', 0], ['t:gone', 1], ['t:last', 3]]);
+    expect(openItem(items, 't:gone', { narrow: false, seen }).item?.key).toBe('t:fb_1');
+    expect(openItem(items, 't:last', { narrow: false, seen }).item?.key).toBe('t:fb_2');
+    expect(openItem(items, 't:gone', { narrow: true, seen })).toEqual({ item: null, missing: false });
+    expect(openItem([], 't:gone', { narrow: false, seen })).toEqual({ item: null, missing: false });
+  });
+
+  it('says so when a link names something that is not waiting', () => {
+    expect(openItem(items, 't:old', wide)).toEqual({ item: null, missing: true });
   });
 });

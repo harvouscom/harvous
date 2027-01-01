@@ -1,6 +1,6 @@
 /**
- * Approve and decline for a church's request, shared by the Churches page and the admin inbox:
- * the buttons for one request, and the two confirm dialogs they open.
+ * Approve and decline for a church's request, the buttons for one request in the inbox,
+ * the main one first, and the two confirm dialogs they open.
  */
 import { useState, type ReactNode } from 'react';
 import {
@@ -56,9 +56,6 @@ export function useRequestDecisions(): {
 
   const actions = (row: AdminChurchApplication) => (
     <div className="admin-churches__actions">
-      <button type="button" className="admin-action-btn" disabled={decide.isPending} onClick={() => setDeclining(row)}>
-        Decline
-      </button>
       {row.applicantUserId ? (
         <button
           type="button"
@@ -75,6 +72,9 @@ export function useRequestDecisions(): {
           Email setup link
         </a>
       ) : null}
+      <button type="button" className="admin-action-btn" disabled={decide.isPending} onClick={() => setDeclining(row)}>
+        Decline
+      </button>
     </div>
   );
 

@@ -32,7 +32,7 @@ function PrototypeAdminPublishPage() {
   }
 
   return (
-    <AdminShell title="Publish" subtitle="Curated spaces, threads, and share links." variant="report">
+    <AdminShell title="Publish" subtitle="Curated spaces, threads, and share links.">
       <AdminPublishPanel />
     </AdminShell>
   );

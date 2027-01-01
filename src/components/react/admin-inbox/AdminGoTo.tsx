@@ -12,12 +12,16 @@ import { useAdminFamilies } from '@/hooks/queries/useAdminFamilies';
 import {
   prototypeAdminChurchesRouteTo,
   prototypeAdminFamiliesRouteTo,
-  prototypeAdminSupportRouteTo,
+  prototypeAdminRouteTo,
 } from '@/lib/prototype-path';
-import { ADMIN_SECTIONS } from './admin-sections';
+import { HQ_PLACES, hqPageName } from '../hq/hq-places';
 import { goToResults, type GoToResult } from './inbox-model';
 import '@/styles/admin-churches.css';
 import '@/styles/admin-inbox.css';
+
+const SECTIONS = HQ_PLACES.flatMap((place) =>
+  place.pages.map((page) => ({ ...page, label: hqPageName(place, page), words: `${place.label} ${page.label} ${page.words ?? ''}` })),
+);
 
 export default function AdminGoTo({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -39,14 +43,13 @@ export default function AdminGoTo({ onClose }: { onClose: () => void }) {
   const results = useMemo(
     () =>
       goToResults(deferred, {
-        sections: ADMIN_SECTIONS,
+        sections: SECTIONS,
         churches: churches.data?.churches ?? [],
         applications: applications.data?.applications ?? [],
         tickets: tickets.data?.tickets ?? [],
         families: deferred.trim() ? (families.data?.families ?? []) : [],
         churchTo: (id) => `${prototypeAdminChurchesRouteTo()}/${id}`,
-        requestsTo: prototypeAdminChurchesRouteTo(),
-        ticketTo: prototypeAdminSupportRouteTo(),
+        inboxTo: prototypeAdminRouteTo(),
         familyTo: (id) => `${prototypeAdminFamiliesRouteTo()}/${id}`,
       }),
     [deferred, churches.data, applications.data, tickets.data, families.data],
@@ -57,7 +60,7 @@ export default function AdminGoTo({ onClose }: { onClose: () => void }) {
   const go = (result: GoToResult | undefined) => {
     if (!result) return;
     onClose();
-    navigate({ to: result.to as never });
+    navigate({ to: result.to, search: result.item ? { item: result.item } : {} } as never);
   };
 
   const searching = churches.isFetching || applications.isFetching || tickets.isFetching || families.isFetching;

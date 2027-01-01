@@ -6,6 +6,7 @@
 import type { AdminChurch, AdminChurchApplication, AdminChurchAttention } from '@/hooks/queries/useAdminChurches';
 import type { SupportTicketListItem } from '@/hooks/queries/useAdminSupport';
 import type { AdminFamilyListItem } from '@/hooks/queries/useAdminFamilies';
+import type { DiagnosticIssueSummary } from '@/hooks/queries/useAdminDiagnostics';
 import {
   ATTENTION_LABEL,
   churchLocation,
@@ -25,14 +26,15 @@ export type InboxSubmission = {
   staffReadAt: string | Date | null;
 };
 
-export type InboxFilter = 'all' | 'churches' | 'support' | 'discover' | 'families';
+/** A family that escalated to Harvous is somebody asking for help, so it waits under Support. */
+export type InboxFilter = 'all' | 'churches' | 'support' | 'content' | 'system';
 
 export const INBOX_FILTERS: Array<{ key: InboxFilter; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'churches', label: 'Churches' },
   { key: 'support', label: 'Support' },
-  { key: 'discover', label: 'Discover' },
-  { key: 'families', label: 'Families' },
+  { key: 'content', label: 'Content' },
+  { key: 'system', label: 'System' },
 ];
 
 type Base = { key: string; since: string; title: string; why: string; label: string };
@@ -42,8 +44,9 @@ export type InboxItem =
   | (Base & { kind: 'church'; filter: 'churches'; church: AdminChurch; reasons: AdminChurchAttention[] })
   | (Base & { kind: 'billing'; filter: 'churches'; pilotCount: number })
   | (Base & { kind: 'support'; filter: 'support'; ticket: SupportTicketListItem })
-  | (Base & { kind: 'discover'; filter: 'discover'; submissionId: string })
-  | (Base & { kind: 'family'; filter: 'families'; family: AdminFamilyListItem });
+  | (Base & { kind: 'discover'; filter: 'content'; submissionId: string })
+  | (Base & { kind: 'family'; filter: 'support'; family: AdminFamilyListItem })
+  | (Base & { kind: 'problem'; filter: 'system'; issue: DiagnosticIssueSummary });
 
 const iso = (at: string | Date) => (typeof at === 'string' ? at : at.toISOString());
 
@@ -55,7 +58,8 @@ export function ticketTitle(ticket: Pick<SupportTicketListItem, 'message' | 'tic
 }
 
 /**
- * Open support tickets, Discover submissions waiting for review, families a member escalated, and
+ * Open support tickets, Discover submissions waiting for review, families a member escalated, open
+ * problems (dated by when they were last seen), and
  * the Churches page's own "Needs you" (requests, churches to check on, billing), oldest first.
  * Billing has no date of its own, so it stays at the end, as it does on the Churches page.
  */
@@ -66,6 +70,8 @@ export function buildInbox(input: {
   tickets: SupportTicketListItem[];
   submissions: InboxSubmission[];
   families: AdminFamilyListItem[];
+  /** Errors people ran into, from System. Only open ones wait here. */
+  problems?: DiagnosticIssueSummary[];
   now?: number;
 }): InboxItem[] {
   const now = input.now ?? Date.now();
@@ -150,7 +156,7 @@ export function buildInbox(input: {
   for (const row of input.submissions) {
     dated.push({
       kind: 'discover',
-      filter: 'discover',
+      filter: 'content',
       key: `d:${row.id}`,
       since: iso(row.createdAt),
       label: 'Discover',
@@ -170,7 +176,7 @@ export function buildInbox(input: {
     if (!family.escalated) continue;
     dated.push({
       kind: 'family',
-      filter: 'families',
+      filter: 'support',
       key: `f:${family.id}`,
       since: family.createdAt,
       label: 'Family',
@@ -187,12 +193,26 @@ export function buildInbox(input: {
     });
   }
 
+  for (const issue of input.problems ?? []) {
+    if (issue.status !== 'open') continue;
+    dated.push({
+      kind: 'problem',
+      filter: 'system',
+      key: `p:${issue.issueSignature}`,
+      since: issue.lastSeen,
+      label: 'Problem',
+      title: issue.message.trim().split('\n')[0] || 'Unnamed problem',
+      why: [`Seen ${issue.count === 1 ? 'once' : `${issue.count} times`}`, issue.topRoute].filter(Boolean).join(' · '),
+      issue,
+    });
+  }
+
   dated.sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
   return billing ? [...dated, billing] : dated;
 }
 
 export function inboxCounts(items: InboxItem[]): Record<InboxFilter, number> {
-  const counts: Record<InboxFilter, number> = { all: items.length, churches: 0, support: 0, discover: 0, families: 0 };
+  const counts: Record<InboxFilter, number> = { all: items.length, churches: 0, support: 0, content: 0, system: 0 };
   for (const item of items) counts[item.filter] += 1;
   return counts;
 }
@@ -214,6 +234,8 @@ export type GoToResult = {
   label: string;
   detail?: string;
   to: string;
+  /** The inbox item to open there. */
+  item?: string;
 };
 
 /**
@@ -230,8 +252,8 @@ export function goToResults(
     tickets: SupportTicketListItem[];
     families: AdminFamilyListItem[];
     churchTo: (churchId: string) => string;
-    requestsTo: string;
-    ticketTo: string;
+    /** Requests and tickets open as items in the inbox. */
+    inboxTo: string;
     familyTo: (familyId: string) => string;
   },
   limitPerGroup = 6,
@@ -260,7 +282,8 @@ export function goToResults(
       group: 'Requests' as const,
       label: r.name,
       detail: [churchLocation(r), r.applicantName].filter(Boolean).join(' · ') || undefined,
-      to: sources.requestsTo,
+      to: sources.inboxTo,
+      item: `r:${r.id}`,
     }));
   const tickets = sources.tickets
     .filter((t) =>
@@ -272,7 +295,8 @@ export function goToResults(
       group: 'Support' as const,
       label: ticketTitle(t),
       detail: [t.userName || t.userEmail, t.status === 'closed' ? 'closed' : null].filter(Boolean).join(' · ') || undefined,
-      to: sources.ticketTo,
+      to: sources.inboxTo,
+      item: `t:${t.id}`,
     }));
   // The server already searched these (by member email, user id or family id), so they are
   // taken as found rather than matched again on a name the query may not contain.
@@ -286,4 +310,23 @@ export function goToResults(
       to: sources.familyTo(f.id),
     }));
   return [...pages, ...churches, ...requests, ...tickets, ...families];
+}
+
+/**
+ * What is open beside the list. The address may name an item that is gone: one that was here a
+ * moment ago was just handled, so the next one takes its place; one that never was (an old link)
+ * is reported as `missing`, so the page can say so instead of showing something else.
+ */
+export function openItem(
+  shown: InboxItem[],
+  wanted: string | null,
+  opts: { narrow: boolean; seen: ReadonlyMap<string, number> },
+): { item: InboxItem | null; missing: boolean } {
+  const first = opts.narrow ? null : (shown[0] ?? null);
+  if (!wanted) return { item: first, missing: false };
+  const found = shown.find((item) => item.key === wanted);
+  if (found) return { item: found, missing: false };
+  const was = opts.seen.get(wanted);
+  if (was === undefined) return { item: null, missing: true };
+  return { item: opts.narrow ? null : (shown[Math.min(was, shown.length - 1)] ?? null), missing: false };
 }

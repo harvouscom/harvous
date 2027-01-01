@@ -80,7 +80,7 @@ export function SubmissionCard({ row }: { row: DiscoverSubmissionForReview }) {
   };
 
   return (
-    <article className="proto-glass-surface proto-glass-surface--panel admin-discover-card">
+    <article className="admin-discover-card">
       <header className="admin-discover-card__head">
         <span className="admin-discover-card__glyph" aria-hidden>
           <Icon name={kind.icon} size={15} />
@@ -204,22 +204,17 @@ export function SubmissionCard({ row }: { row: DiscoverSubmissionForReview }) {
         </p>
       ) : null}
 
-      <footer className="admin-discover-card__footer">
+      <footer className="hq-foot">
         <button
           type="button"
-          className="proto-sheet-quiet-action"
-          disabled={review.isPending}
-          onClick={() => act('decline')}
-        >
-          Decline
-        </button>
-        <button
-          type="button"
-          className="proto-share-popover__primary proto-ink-on-accent"
+          className="admin-action-btn admin-action-btn--primary"
           disabled={review.isPending}
           onClick={() => act('approve')}
         >
           {review.isPending ? 'Saving…' : 'Approve and list'}
+        </button>
+        <button type="button" className="admin-action-btn" disabled={review.isPending} onClick={() => act('decline')}>
+          Decline
         </button>
       </footer>
     </article>
@@ -282,7 +277,7 @@ export default function AdminDiscoverPage() {
           status === 'submitted' ? (
             <SubmissionCard key={row.id} row={row} />
           ) : (
-            <article key={row.id} className="proto-glass-surface proto-glass-surface--panel admin-discover-card">
+            <article key={row.id} className="admin-discover-card">
               <header className="admin-discover-card__head">
                 <span className="admin-discover-card__glyph" aria-hidden>
                   <Icon name={(KIND[row.kind] ?? KIND.note).icon} size={15} />

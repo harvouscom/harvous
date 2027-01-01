@@ -174,39 +174,6 @@
   color: var(--pds-text-primary);
 }
 
-.admin-churches__pad {
-  padding: 0 18px 16px;
-}
-
-.admin-churches__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-
-.admin-churches__search {
-  flex: 1 1 260px;
-  max-width: 420px;
-}
-
-/* The "Needs you" card: a paper panel, rows ruled between. */
-.admin-churches__panel {
-  border-radius: 14px;
-  border: 1px solid var(--pds-border-soft, color-mix(in srgb, var(--pds-text-primary) 10%, transparent));
-  background: var(--pds-paper-sheet);
-  box-shadow: var(--pds-paper-shadow-subtle);
-  overflow: hidden;
-}
-
-.admin-churches__panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  padding: 16px 18px 12px;
-}
-
 .admin-churches__list {
   list-style: none;
   margin: 0;
@@ -324,81 +291,120 @@ a.admin-action-btn {
   color: var(--pds-on-accent) !important;
 }
 
-/* Stage strip: five counts, one selected. */
+/* The stages on top: a count each, and a press narrows the table to it. */
 .admin-churches__stages {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .admin-churches__stage {
-  appearance: none;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
   padding: 14px 16px;
+  border: 0;
   border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
-  background: var(--pds-paper-sheet);
-  cursor: pointer;
-  text-align: left;
+  background: var(--hq-soft);
   font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .admin-churches__stage:hover {
-  background: var(--pds-bg-control-hover, var(--pds-bg-control));
+  background: var(--hq-track);
 }
 
 .admin-churches__stage[data-active='true'] {
-  border-color: var(--pds-text-primary);
-  box-shadow: inset 0 0 0 1px var(--pds-text-primary);
+  background: var(--hq-sheet);
+  box-shadow: inset 0 0 0 1.5px var(--hq-blue);
 }
 
-.admin-churches__stage .admin-churches__stage-count {
-  font-size: 26px;
-  font-weight: 600;
+.admin-churches__stage-count {
+  font-size: 24px;
+  font-weight: 700;
   line-height: 1;
-  color: var(--pds-text-primary) !important;
+  font-variant-numeric: tabular-nums;
 }
 
-.admin-churches__stage .admin-churches__stage-label {
-  font-size: 13px;
-  color: var(--pds-text-secondary) !important;
-}
-
-@media (max-width: 640px) {
-  .admin-churches__stages {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* A church row in a stage list: the whole row opens its page. */
-.admin-churches__row-link {
+.hq .admin-churches__stage-label {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--pds-text-primary) 10%, transparent);
-  background: var(--pds-paper-sheet);
+  gap: 7px;
+  color: var(--hq-muted) !important;
+  font-size: 14px;
+}
+
+.admin-churches__name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: inherit;
   text-decoration: none;
 }
 
-.admin-churches__row-link:hover {
-  background: var(--pds-bg-control-hover, var(--pds-bg-control));
+.admin-churches__name-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.admin-churches__row-link:focus-visible {
-  outline: 2px solid var(--pds-text-primary);
-  outline-offset: 2px;
+.admin-churches__name-text > strong {
+  font-weight: 620;
 }
 
-.admin-churches__chevron {
-  font-size: 20px;
-  color: var(--pds-text-secondary);
+.admin-churches__name-text > span {
+  color: var(--hq-muted);
+  font-size: 13.5px;
+}
+
+a.admin-churches__name:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Phone: the church, where it is, and its button; the rest is on its page. */
+@media (max-width: 899px) {
+  .admin-churches__stages {
+    display: flex;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .admin-churches__stage {
+    flex: none;
+    min-width: 104px;
+  }
+
+  .admin-churches__every thead {
+    display: none;
+  }
+
+  .admin-churches__every tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hq-line);
+  }
+
+  .admin-churches__every :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-churches__every td:nth-child(2) {
+    grid-row: 2;
+    padding-left: 46px;
+  }
+
+  .admin-churches__every td:is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
 }
 
 /* ─── One church's page ───────────────────────────────────────────────────────────────── */
@@ -586,11 +592,11 @@ a.admin-action-btn {
   /* Opaque: the paper sheet token is see-through, and a dialog over the page must not be. */
   background: var(--pds-bg-popover-solid, var(--pds-bg-page));
   color: var(--pds-text-primary);
-  box-shadow: 0 18px 48px rgba(20, 20, 18, 0.18);
+  box-shadow: 0 24px 60px -16px rgba(20, 22, 30, 0.28);
 }
 
 .admin-dialog::backdrop {
-  background: rgba(20, 20, 18, 0.32);
+  background: rgba(40, 43, 52, 0.16);
 }
 
 .admin-dialog__body {
