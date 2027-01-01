@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import Icon from '@/components/react/Icon';
 import {
   BG_PRESETS,
@@ -35,6 +35,9 @@ import {
   writeFontPrefs,
   type FontPrefs,
 } from '../../../lib/proto-font-prefs';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+
+const More = HARVOUS_4 ? lazy(() => import('../../harvous4/settings/More')) : null;
 
 /**
  * What the carousel below the toggle is showing.
@@ -176,6 +179,7 @@ export default function PrototypeAppearancePage() {
           onPickImage={onPickImagePreset}
         />
       )}
+      {More ? <Suspense fallback={null}><More place="look" /></Suspense> : null}
     </SettingsShell>
   );
 }

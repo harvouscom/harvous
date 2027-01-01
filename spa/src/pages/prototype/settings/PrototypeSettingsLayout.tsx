@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
@@ -10,6 +10,11 @@ import { prefetchSettingsCategoryChunks } from './prefetch-settings-chunks';
 import { isSettingsCloseBlocked } from './settings-close-guard';
 import { useSettingsCategories } from './settingsCategories';
 import { playSound } from '@/utils/sounds';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+import { PLACES, PLACE_PARAM, placeAt } from '../../harvous4/settings/places';
+import { useGoToPlace } from '../../harvous4/settings/useGoToPlace';
+
+const PlaceBack = HARVOUS_4 ? lazy(() => import('../../harvous4/settings/PlaceBack')) : null;
 
 function isSettingsIndexPath(pathname: string) {
   const settingsRoot = prototypeSettingsRouteTo();
@@ -30,6 +35,9 @@ export default function PrototypeSettingsLayout() {
   const { isMobileSidebar } = useProtoShell();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const placeParam = useRouterState({ select: (s) => (s.location.search as Record<string, unknown>)[PLACE_PARAM] });
+  const here = HARVOUS_4 ? placeAt(pathname, placeParam) : null;
+  const goTo = useGoToPlace();
   const isChildAccountsPage = pathname === prototypeHref('settings/child-accounts');
   const categoryPath = isChildAccountsPage ? prototypeHref('settings/family') : pathname;
 
@@ -45,8 +53,12 @@ export default function PrototypeSettingsLayout() {
 
   const goToSettingsList = useCallback(() => {
     playSound('nav.drillOut');
+    if (here?.inside && !isChildAccountsPage) {
+      goTo.toPlace(here.place);
+      return;
+    }
     navigate({ to: isChildAccountsPage ? prototypeHref('settings/family') : prototypeSettingsRouteTo(), replace: true });
-  }, [isChildAccountsPage, navigate]);
+  }, [goTo, here, isChildAccountsPage, navigate]);
 
   useEffect(() => {
     prefetchSettingsCategoryChunks();
@@ -63,13 +75,36 @@ export default function PrototypeSettingsLayout() {
 
   const categories = useSettingsCategories();
   const activeCategory = categories.find((cat) => categoryPath === cat.route);
-  const isSettingsSubpage = !isSettingsIndexPath(pathname);
-  const sheetTitle = isChildAccountsPage ? 'Child notebooks' : (activeCategory?.title ?? 'Settings');
+  const isSettingsSubpage = !isSettingsIndexPath(pathname) || Boolean(here);
+  const sheetTitle = isChildAccountsPage ? 'Child notebooks' : ((here && !here.inside ? here.place.title : activeCategory?.title) ?? 'Settings');
 
   const categoryNav = (
     <nav className="proto-settings__nav proto-settings__nav--desktop" aria-label="Settings categories">
       <div className="proto-settings__nav-list">
-        {categories.map((cat, i) => {
+        {HARVOUS_4
+          ? PLACES.map((place) => {
+              const active = here?.place.id === place.id;
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  className="proto-settings__nav-item"
+                  data-active={active ? 'true' : 'false'}
+                  data-group-start={place.id === 'help' ? 'true' : undefined}
+                  aria-current={active ? (here?.inside ? 'location' : 'page') : undefined}
+                  onClick={() => {
+                    if (!active) playSound('nav.select');
+                    goTo.toPlace(place);
+                  }}
+                >
+                  <span className="proto-settings__nav-icon" aria-hidden>
+                    <Icon name={place.icon} size={15} />
+                  </span>
+                  <span className="proto-settings__nav-title">{place.title}</span>
+                </button>
+              );
+            })
+          : categories.map((cat, i) => {
           const active = categoryPath === cat.route;
           // A small gap where one run ends and the next begins (settingsCategories `group`).
           const startsGroup = i > 0 && categories[i - 1]!.group !== cat.group;
@@ -103,7 +138,7 @@ export default function PrototypeSettingsLayout() {
     return createPortal(
       <div className="proto-settings-modal-overlay proto-settings-modal-overlay--motion" role="presentation" onClick={closeSettings}>
         <div
-          className="proto-settings-modal proto-settings-modal--motion"
+          className={`proto-settings-modal proto-settings-modal--motion${HARVOUS_4 ? ' h4-settings' : ''}`}
           role="dialog"
           aria-label="Settings"
           aria-modal="true"
@@ -124,6 +159,11 @@ export default function PrototypeSettingsLayout() {
             <div className="proto-settings">
               {categoryNav}
               <div className="proto-settings__detail">
+                {PlaceBack ? (
+                  <Suspense fallback={null}>
+                    <PlaceBack place={here?.inside ? here.place : null} />
+                  </Suspense>
+                ) : null}
                 <Outlet />
               </div>
             </div>
@@ -144,7 +184,7 @@ export default function PrototypeSettingsLayout() {
       <DrawerContent
         onOverlayClick={closeSettings}
         overlayClassName="proto-settings-sheet-overlay"
-        className="proto-settings-sheet"
+        className={`proto-settings-sheet${HARVOUS_4 ? ' h4-settings' : ''}`}
       >
         <header className="proto-settings-sheet__header">
           <div className="proto-settings-sheet__header-left">
@@ -170,6 +210,11 @@ export default function PrototypeSettingsLayout() {
           </button>
         </header>
         <div className="proto-settings-sheet__body">
+          {PlaceBack ? (
+            <Suspense fallback={null}>
+              <PlaceBack place={null} />
+            </Suspense>
+          ) : null}
           <Outlet />
         </div>
       </DrawerContent>

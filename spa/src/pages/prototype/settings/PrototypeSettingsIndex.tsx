@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { prototypeSettingsAccountRouteTo } from '@/lib/prototype-path';
 import { useProtoShell } from '../../../layouts/proto-shell-context';
@@ -8,6 +9,9 @@ import { useSettingsCategories } from './settingsCategories';
 import { SettingsShell, SettingsGroup, SettingsRow } from './SettingsShell';
 import SettingsAdminShortcut from './SettingsAdminShortcut';
 import { playSound } from '@/utils/sounds';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+
+const PlacesIndex = HARVOUS_4 ? lazy(() => import('../../harvous4/settings/PlacesIndex')) : null;
 
 /**
  * Index for /prototype/settings.
@@ -17,6 +21,10 @@ import { playSound } from '@/utils/sounds';
  * into that category's detail route.
  */
 export default function PrototypeSettingsIndex() {
+  return PlacesIndex ? <Suspense fallback={null}><PlacesIndex /></Suspense> : <SettingsIndex />;
+}
+
+function SettingsIndex() {
   const { isMobileSidebar } = useProtoShell();
   const navigate = useNavigate();
   const { data: profile } = useProfile();
