@@ -12,6 +12,7 @@ import {
   useThreadNotes,
   type SharedThreadNote,
 } from '../../hooks/queries/useThreadNotes';
+import { localTodayIso } from '../../lib/church-services';
 import { currentLessonId, isMissedLesson, lessonDateLabel } from '../../lib/class-lessons';
 import { useMarkStepOpened } from '../../hooks/useMarkStepOpened';
 import type { SpaceGroupStudyThread } from '../../hooks/queries/useSpaceGroupThreads';
@@ -467,7 +468,8 @@ export default function PrototypeSharedThreadDrilldown({
               {sequenceLabel ? ` · ${sequenceLabel}` : ''}
               {/* Your own standing, as one more clause — it used to be a row of its own
                   with a pill, competing with the actions below. */}
-              {planStatus ? ` · ${planStatus}` : ''}
+              {/* A dated class says it on the lessons themselves, so only finishing is said here. */}
+              {planStatus && (!currentLesson || viewerCompletedAt) ? ` · ${planStatus}` : ''}
               {/* Leaders only: what goes with the whole plan. Shown on the church's plan (where
                   resources are attached) and on a copy that arrived with some. */}
               {isSequence && canManageSequence &&
@@ -764,7 +766,11 @@ export default function PrototypeSharedThreadDrilldown({
                   currentStepId,
                 );
                 const stepNumber = step.stepNumber;
-                const stepPulse = isSequence ? pulseLabel(pulse, note.id) : null;
+                /* A lesson nobody has opened yet, before its day, is not news. */
+                const stepPulse =
+                  isSequence && !(lessonDate && lessonDate >= localTodayIso() && !pulse?.openedCountByNoteId[note.id])
+                    ? pulseLabel(pulse, note.id)
+                    : null;
                 const isCurrentStep = isSequence && step.isCurrent;
                 const isAhead =
                   isSequence &&
@@ -812,6 +818,15 @@ export default function PrototypeSharedThreadDrilldown({
                         </span>
                       </div>
                       {preview ? <div className="pds-list-preview proto-note-row__preview">{preview}</div> : null}
+                      {lessonDate ? (
+                        /* One quiet line: the day, then the one thing worth knowing about it.
+                           No author, since a class is written by whoever leads it. */
+                        <div className="proto-shared-thread-note-row__meta">
+                          <span>
+                            {[date, stepPulse ?? (missed ? 'Not opened yet' : null)].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      ) : (
                       <div className="proto-shared-thread-note-row__meta">
                         <SharedSpaceNoteAuthorChip
                           displayName={note.authorDisplayName}
@@ -831,10 +846,9 @@ export default function PrototypeSharedThreadDrilldown({
                             not a measurement of anything. */}
                         {isSequence && viewerOpened.has(note.id) ? (
                           <span className="proto-shared-thread-step__opened">Opened</span>
-                        ) : missed ? (
-                          <span>Not opened yet</span>
                         ) : null}
                       </div>
+                      )}
                     </button>
                     {/* The up/down carets are gone: two clicks per position on a
                         list you can now simply drag, and they were the only

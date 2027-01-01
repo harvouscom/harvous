@@ -112,6 +112,12 @@ describe('a week that is a lesson of the class', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('says the passage once, in its own row, and does not repeat the class name', () => {
+    const { container } = withPlan({ lesson: { threadId: 't', noteId: 'n' } });
+    expect(container.querySelector('.proto-home-section__eyebrow')?.textContent).toBe('Coming up');
+    expect(container.textContent?.match(/Romans 8:14-16/g)).toHaveLength(1);
+  });
+
   it('keeps note-taking as its own row, and only then', () => {
     expect(withPlan({ lesson: { threadId: 't', noteId: 'n' } }).getByText('Take notes')).toBeTruthy();
     expect(withPlan().container.textContent).not.toContain('Take notes');

@@ -204,7 +204,8 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
         nothing to name but the section.
       */}
       <p className="proto-caption proto-home-section__eyebrow">
-        {gathering.seriesTitle || 'Coming up'}
+        {/* A lesson's run is the room's current Thread, already named by the card above. */}
+        {(!lesson && gathering.seriesTitle) || 'Coming up'}
       </p>
       <div className="proto-glass-surface proto-glass-surface--panel proto-church-tools proto-home-cascade">
         <button
@@ -236,8 +237,10 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
             {/* Passage, then day. The series has moved up to the eyebrow, so
                 repeating it here would say the same thing twice in one card. */}
             <span className="proto-caption proto-church-tools__row-meta proto-marquee-self">
-              {gathering.reference || 'No passage yet'}
-              {` · ${whenLabel}`}
+              {/* A lesson's passage has its own row below, and a phone has no room for both. */}
+              {lesson && readableReference
+                ? whenLabel
+                : `${gathering.reference || 'No passage yet'} · ${whenLabel}`}
             </span>
           </span>
           <span className="proto-church-tools__row-chevron" aria-hidden>
