@@ -6,7 +6,9 @@ import {
   fetchAndValidateUserExport,
   triggerAuthenticatedExportDownload,
   downloadUserBackupZip,
+  downloadUserLeaf,
 } from '@/utils/download-user-export';
+import { describeLeafDownload } from '@/utils/leaf-summary';
 import { prototypeHomeRouteTo } from '@/lib/prototype-path';
 import ProtoChipBar from '../components/ProtoChipBar';
 import ImportWorkspace from '../import/ImportWorkspace';
@@ -17,7 +19,7 @@ import { clearAllRecentOpens } from '../library-panel/proto-recent-opens';
 import { clearServerSearchHistory } from '../proto-search-events';
 
 type ExportFormat = 'markdown' | 'csv-threads';
-type Busy = null | 'export-md' | 'export-csv' | 'export-backup' | 'clear' | 'delete';
+type Busy = null | 'export-md' | 'export-csv' | 'export-backup' | 'export-leaf' | 'clear' | 'delete';
 /**
  * Only the two that are peers. Import and export are the same errand in opposite
  * directions, so toggling between them makes sense; clearing your library or
@@ -84,6 +86,19 @@ export default function PrototypeDataPage() {
       setMessage(`Backup downloaded (${filename}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create your backup. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleLeafExport = async () => {
+    resetStatus();
+    setBusy('export-leaf');
+    try {
+      const { filename, summary } = await downloadUserLeaf(import.meta.env.VITE_API_BASE_URL || '');
+      setMessage(describeLeafDownload(filename, summary));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't create your .leaf file. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -169,6 +184,13 @@ export default function PrototypeDataPage() {
           trailing="none"
           onClick={() => handleExport('markdown')}
           value={busy === 'export-md' ? '…' : undefined}
+        />
+        <SettingsRow
+          label="Interleaf (.leaf)"
+          sublabel="Notes, verse highlights, and reading dates in an open Bible notes format. Not a full backup."
+          trailing="none"
+          onClick={handleLeafExport}
+          value={busy === 'export-leaf' ? '…' : undefined}
         />
         <SettingsRow
           label="CSV spreadsheet"

@@ -2,7 +2,8 @@
 #
 # Two stages: the builder holds the full dependency tree only long enough for
 # esbuild to produce one self-contained bundle, so the runtime image carries no
-# node_modules at all — just Node, Chromium, and dist-server/api.cjs.
+# node_modules at all — just Node, Chromium, dist-server/api.cjs, and the one WASM
+# binary it reads (server/utils/leaf-engine.ts).
 
 # ── builder ───────────────────────────────────────────────────────────────────
 FROM node:22-slim AS builder
@@ -43,6 +44,7 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 COPY --from=builder /build/dist-server/api.cjs ./api.cjs
+COPY --from=builder /build/dist-server/interleaf_wasm.wasm ./interleaf_wasm.wasm
 
 USER node
 EXPOSE 8080

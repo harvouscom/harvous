@@ -3,8 +3,9 @@
  *
  * Text exports use a hidden iframe so Clerk session cookies reach GET /api/user/export
  * and the server's Content-Disposition drives the download without blob URLs or lost gestures.
- * Zip backups use fetch + Bearer (same cold-start contract as spa/src/lib/api.ts).
+ * Zip backups and .leaf files use fetch + Bearer (same cold-start contract as spa/src/lib/api.ts).
  */
+import { LEAF_SUMMARY_HEADER, type LeafSummary } from './leaf-summary';
 
 export type UserExportFormat = 'csv-threads' | 'markdown' | 'text';
 
@@ -76,14 +77,11 @@ export function parseExportFilename(response: Response, format: UserExportFormat
   return `harvous-export-${date}.${ext}`;
 }
 
-function parseBackupFilename(response: Response): string {
-  const contentDisposition = response.headers.get('Content-Disposition');
-  if (contentDisposition) {
-    const match = contentDisposition.match(/filename="?([^"]+)"?/);
-    if (match?.[1]) return match[1];
-  }
+function parseAttachmentFilename(response: Response, prefix: string, extension: string): string {
+  const match = response.headers.get('Content-Disposition')?.match(/filename="?([^"]+)"?/);
+  if (match?.[1]) return match[1];
   const date = new Date().toISOString().split('T')[0];
-  return `harvous-backup-${date}.zip`;
+  return `${prefix}-${date}.${extension}`;
 }
 
 async function readErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -123,30 +121,35 @@ export async function fetchAndValidateUserExport(
   return { response, filename };
 }
 
-/**
- * Download the full backup (.zip). The text/iframe path can't handle binary, so
- * fetch the zip as a blob (Clerk Bearer + cookies) and save it via an object URL.
- */
-export async function downloadUserBackupZip(baseUrl?: string): Promise<string> {
-  const url = joinApiUrl('/api/user/export?format=backup', baseUrl);
+/** Fetch an export with the reader's session (Clerk Bearer + cookies), or throw a line worth showing. */
+async function fetchExportFile(
+  format: 'backup' | 'leaf',
+  label: string,
+  contentTypes: readonly string[],
+  baseUrl?: string,
+): Promise<Response> {
   const headers = new Headers();
   const token = await getClerkBearerToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(url, { method: 'GET', credentials: 'include', headers });
+  const response = await fetch(joinApiUrl(`/api/user/export?format=${format}`, baseUrl), {
+    method: 'GET',
+    credentials: 'include',
+    headers,
+  });
   if (!response.ok) {
-    const message = await readErrorMessage(
-      response,
-      `Backup failed: ${response.statusText || String(response.status)}`,
+    throw new Error(
+      await readErrorMessage(response, `${label} failed: ${response.statusText || String(response.status)}`),
     );
-    throw new Error(message);
   }
   const contentType = (response.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
-  if (contentType && contentType !== 'application/zip' && contentType !== 'application/octet-stream') {
-    throw new Error('Backup returned an unexpected content type');
+  if (contentType && !contentTypes.includes(contentType)) {
+    throw new Error(`${label} returned an unexpected content type`);
   }
-  const filename = parseBackupFilename(response);
-  const blob = await response.blob();
+  return response;
+}
+
+function saveBlob(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = objectUrl;
@@ -155,5 +158,34 @@ export async function downloadUserBackupZip(baseUrl?: string): Promise<string> {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), IFRAME_CLEANUP_MS);
+}
+
+/**
+ * Download the full backup (.zip). The text/iframe path can't handle binary, so
+ * fetch the zip as a blob and save it via an object URL.
+ */
+export async function downloadUserBackupZip(baseUrl?: string): Promise<string> {
+  const response = await fetchExportFile('backup', 'Backup', ['application/zip', 'application/octet-stream'], baseUrl);
+  const filename = parseAttachmentFilename(response, 'harvous-backup', 'zip');
+  saveBlob(await response.blob(), filename);
   return filename;
+}
+
+/**
+ * Download notes and highlights as a `.leaf` file. Fetched rather than handed to an iframe because
+ * the response says what it left out, and the reader has to be told.
+ */
+export async function downloadUserLeaf(
+  baseUrl?: string,
+): Promise<{ filename: string; summary: LeafSummary | null }> {
+  const response = await fetchExportFile('leaf', 'Download', ['text/plain'], baseUrl);
+  const filename = parseAttachmentFilename(response, 'harvous-notes', 'leaf');
+  let summary: LeafSummary | null = null;
+  try {
+    summary = JSON.parse(response.headers.get(LEAF_SUMMARY_HEADER) ?? 'null') as LeafSummary | null;
+  } catch {
+    /* A proxy mangled the header. The file is still good. */
+  }
+  saveBlob(await response.blob(), filename);
+  return { filename, summary };
 }
