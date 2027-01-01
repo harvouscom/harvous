@@ -1,5 +1,5 @@
 /** What an app is asking for when it sends someone to `/connect`, and passing on their answer. */
-import { connectorAppFromAddress, connectorAppFromClientName } from '@/utils/connector-app-name';
+import { connectorAppFromAddress, connectorAppFromClientName, type ConnectorApp } from '@/utils/connector-app-name';
 import { apiUrl } from '../api';
 import { SignInProblem } from './requests';
 
@@ -10,7 +10,7 @@ export interface Asking {
   /** Where a yes leads, in words: a website's name, or null for something on this device. */
   site: string | null;
   /** The app, when that address proves which one it is. */
-  known: { name: string; icon: string } | null;
+  known: (ConnectorApp & { icon: string }) | null;
 }
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -31,7 +31,7 @@ export function readAsking(search: string): Asking | null {
       question,
       clientId,
       site: onTheWeb ? back.hostname.replace(/^www\./, '') : null,
-      known: app && { name: app.name, icon: apiUrl(`/api/user/connector/app-icon/${app.slug}`) },
+      known: app && { ...app, icon: apiUrl(`/api/user/connector/app-icon/${app.slug}`) },
     };
   } catch {
     return null;

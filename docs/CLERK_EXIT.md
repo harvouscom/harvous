@@ -127,7 +127,7 @@ days. `/connect` is `spa/src/pages/paper-sign-in/ConnectApp.tsx`, in builds with
 
 - **Apps already connected through Clerk may ask to connect once more.** Their token is still taken, but
   when it runs out most apps look up who signs people in and find us, where their renewal isn't known.
-- The page shows an app's real icon (`server/connector/app-icons.ts`, from the App Store or the app's
+- The page shows an app's real icon (`server/connector/app-icons.ts`, from the app's own
   website) only when the address it returns to proves which app it is. A name proves nothing.
 - The person is asked every time an app connects. An app on a computer can't prove which app it is.
 - Signing out of Harvous doesn't disconnect an app. Settings › Connector does, as it does today.

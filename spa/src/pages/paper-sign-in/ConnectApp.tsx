@@ -6,8 +6,9 @@
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { answer, appName, readAsking } from '../../lib/own-sign-in/connect-app';
+import { answer, appName, readAsking, type Asking } from '../../lib/own-sign-in/connect-app';
 import { clearPendingAuthRedirect, writePendingAuthRedirect } from '../../lib/pending-auth-redirect';
+import { AiAppMark } from '../prototype/settings/ai-app-marks';
 import PaperStage from './PaperStage';
 import { Button, Heading, Lead, Marked, Trouble, line, problemWords } from './parts';
 import { SAMPLE_PAGES } from './pages';
@@ -18,12 +19,15 @@ const CanIcon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-/** The app's real icon when we know which app it is; otherwise a plain tile, whatever it calls itself. */
-function AppIcon({ src }: { src?: string }) {
-  const [missing, setMissing] = useState(!src);
+/** The app's real icon when we know which app it is, or its mark if that won't load; otherwise a plain tile, whatever it calls itself. */
+function AppIcon({ app }: { app: Asking['known'] }) {
+  const [missing, setMissing] = useState(!app);
+  const mark = app && app.slug !== 'app' && app.slug !== 'cursor' ? app.slug : null;
   return (
     <span className={`paper-app${missing ? ' paper-app--plain' : ''}`} aria-hidden>
-      {missing ? (
+      {missing && mark ? (
+        <AiAppMark app={mark} size={32} />
+      ) : missing ? (
         <svg width="30" height="30" viewBox="0 0 24 24" {...line}>
           <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
           <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
@@ -31,7 +35,7 @@ function AppIcon({ src }: { src?: string }) {
           <path d="M16.75 13.5v6.5M13.5 16.75H20" />
         </svg>
       ) : (
-        <img src={src} alt="" width={60} height={60} onError={() => setMissing(true)} />
+        <img src={app?.icon} alt="" width={60} height={60} onError={() => setMissing(true)} />
       )}
     </span>
   );
@@ -151,7 +155,7 @@ export default function ConnectApp() {
     >
       <div className="paper-step">
         <div className="paper-step__top">
-          <AppIcon src={asking.known?.icon} />
+          <AppIcon app={asking.known} />
           <Heading>
             Connect <Marked>{name}</Marked>?
           </Heading>
