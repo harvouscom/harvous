@@ -9,10 +9,8 @@ import {
 export type AdminBoardSection = AdminSectionNavItem;
 
 export function resolveAdminScrollRoot(): HTMLElement | Window {
-  const adminInner = document.querySelector('.proto-shell--admin .proto-shell__main-inner');
-  if (adminInner instanceof HTMLElement) return adminInner;
-  const paper = document.querySelector('.admin-page__paper');
-  if (paper instanceof HTMLElement && paper.scrollHeight > paper.clientHeight) return paper;
+  const main = document.querySelector('.hq-main');
+  if (main instanceof HTMLElement) return main;
   return window;
 }
 

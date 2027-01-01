@@ -35,7 +35,7 @@ function PrototypeAdminUsagePage() {
     <AdminShell
       title="Usage"
       subtitle="Accounts, engagement, recall, and rewards."
-      variant="report"
+     
     >
       <AdminUsagePanel />
     </AdminShell>

@@ -368,7 +368,7 @@ function buildRouteTree() {
     ...(importDesignGalleryRoute ? [importDesignGalleryRoute] : []),
     ...(connectorDesignRoute ? [connectorDesignRoute] : []),
     ...(familyDesignRoute ? [familyDesignRoute] : []),
-    buildPrototypeRouteBranch(rootRoute),
+    ...buildPrototypeRouteBranch(rootRoute),
     notFoundRoute,
   ]);
 }

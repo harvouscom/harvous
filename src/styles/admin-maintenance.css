@@ -41,6 +41,7 @@
 
 .admin-maintenance__month-row {
   display: flex;
+  margin-bottom: 10px;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
@@ -119,13 +120,6 @@
   margin-bottom: 14px;
 }
 
-.admin-diagnostics__filter-divider {
-  width: 1px;
-  height: 24px;
-  background: color-mix(in srgb, var(--pds-text-primary) 12%, transparent);
-  margin: 0 2px;
-}
-
 .admin-diagnostics__bulk-resolve {
   margin-left: auto;
 }
@@ -168,20 +162,17 @@
   color: var(--pds-text-secondary);
 }
 
-.admin-diagnostics__status {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pds-text-primary) 8%, transparent);
+.admin-diagnostics__status--open::before,
+.admin-diagnostics__status--resolved::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hq-amber);
 }
 
-.admin-diagnostics__status--open {
-  background: color-mix(in srgb, var(--color-orange, #e67e22) 15%, transparent);
-}
-
-.admin-diagnostics__status--resolved {
-  background: color-mix(in srgb, var(--color-green, #2d6a4f) 12%, transparent);
+.admin-diagnostics__status--resolved::before {
+  background: var(--hq-green);
 }
 
 .admin-diagnostics__issue-body {

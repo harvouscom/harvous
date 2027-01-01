@@ -19,6 +19,10 @@
  *   POST /api/admin/churches/:churchId/reactivate     — flip isActive on
  *   POST /api/admin/churches/:churchId/spaces         — create an org-owned broadcast space (type='public' + orgId)
  *   POST /api/admin/churches/:churchId/sync-staff     — sync Clerk org members → 'leader' rows on org spaces
+ *   GET  /api/admin/churches/:churchId                — one church's page: health, plan, staff, channels, notes, invoices
+ *   POST /api/admin/churches/:churchId/notes          — add a concierge note
+ *   POST /api/admin/churches/:churchId/invoices       — record an invoice sent (and maybe paid)
+ *   POST /api/admin/churches/:churchId/invoices/:invoiceId/paid — set or clear its paid date
  *
  * This file contains the first code paths that write Churches rows and set
  * Spaces.orgId. Org-owned spaces are already handled by the groundwork:
@@ -55,6 +59,22 @@ import {
 import { listHmcChurchInterest } from '../utils/hmc-church-interest';
 import { churchAttention, loadChurchHealth } from '../utils/church-admin-health';
 import { CHURCH_PLAN_SLUG, churchSponsorship, extendedPilotUntil } from '../utils/church-entitlement';
+import {
+  RecordsNotReadyError,
+  addChurchInvoice,
+  addChurchNote,
+  cleanInvoiceInput,
+  cleanNoteInput,
+  lastNoteAtByChurch,
+  listChurchInvoices,
+  listChurchNotes,
+  needsYouReasons,
+  setChurchInvoicePaid,
+} from '../utils/church-admin-records';
+import { churchJoinUrl, findLiveJoinLink } from '../utils/church-join-link';
+import { getPublicAppOrigin } from '../utils/public-app-origin';
+import { churchPlans } from '@/lib/billing-plans';
+import { ChurchApplications, UserMetadata, inArray, desc } from '../db';
 
 const app = new Hono();
 
@@ -101,11 +121,16 @@ app.get('/api/admin/churches', async (c) => {
     ]);
 
     const now = new Date();
+    const lastNotes = await lastNoteAtByChurch(churches.map((church) => church.id));
     return c.json({
       success: true,
+      /** False until Polar has the church products, so a church cannot pay when its pilot ends. */
+      billingReady: churchPlans().length > 0,
       churches: rows.reverse().map((church) => {
         const h = health.get(church.id) ?? null;
-        return { ...church, health: h, attention: h ? churchAttention(church, h, now) : [] };
+        const attention = h ? churchAttention(church, h, now) : [];
+        const lastNoteAt = lastNotes.get(church.id) ?? null;
+        return { ...church, health: h, attention, lastNoteAt, needsYou: needsYouReasons(attention, lastNoteAt, now) };
       }),
     });
   } catch (error: any) {
@@ -772,6 +797,164 @@ app.post('/api/admin/churches/:churchId/sync-staff', async (c) => {
   } catch (error: any) {
     const standardError = handleAPIError(error, { endpoint: '/api/admin/churches/[churchId]/sync-staff', action: 'sync_church_staff' });
     return c.json({ error: standardError.message, code: standardError.code }, 500);
+  }
+});
+
+// ─── GET /api/admin/churches/:churchId ──────────────────────────────────────
+/**
+ * Everything the admin's page for one church shows. Staff come from the Clerk org (names and
+ * emails from UserMetadata, so a concierge can write to them); a Clerk outage leaves the list
+ * empty with `staffError` rather than failing the page.
+ */
+app.get('/api/admin/churches/:churchId', async (c) => {
+  const gate = await requireHarvousAdmin(c);
+  if (gate) return gate;
+
+  try {
+    const churchId = c.req.param('churchId');
+    const church = first(await db.select().from(Churches).where(eq(Churches.id, churchId)).limit(1));
+    if (!church) return c.json({ error: 'Church not found', code: 'CHURCH_NOT_FOUND' }, 404);
+
+    const now = new Date();
+    const [healthMap, channels, notes, invoices, joinLink, approvedRows] = await Promise.all([
+      loadChurchHealth([church]),
+      db
+        .select({ id: Spaces.id, title: Spaces.title, type: Spaces.type, createdAt: Spaces.createdAt })
+        .from(Spaces)
+        .where(and(eq(Spaces.orgId, church.orgId), isNull(Spaces.deletedAt))),
+      listChurchNotes(church.id),
+      listChurchInvoices(church.id),
+      findLiveJoinLink(church.id).catch(() => null),
+      db
+        .select()
+        .from(ChurchApplications)
+        .where(eq(ChurchApplications.churchId, church.id))
+        .orderBy(desc(ChurchApplications.createdAt))
+        .limit(5)
+        .catch(() => []),
+    ]);
+    const health = healthMap.get(church.id) ?? null;
+    const attention = health ? churchAttention(church, health, now) : [];
+
+    let staffError: string | null = null;
+    let staff: Array<{ userId: string; role: string; name: string | null; email: string | null }> = [];
+    try {
+      const members = await fetchClerkOrgMemberships(church.orgId);
+      const ids = members.map((m) => m.userId);
+      const meta = ids.length
+        ? await db
+            .select({
+              userId: UserMetadata.userId,
+              firstName: UserMetadata.firstName,
+              lastName: UserMetadata.lastName,
+              email: UserMetadata.email,
+            })
+            .from(UserMetadata)
+            .where(inArray(UserMetadata.userId, ids))
+        : [];
+      const byId = new Map(meta.map((m) => [m.userId, m]));
+      staff = members.map((m) => {
+        const row = byId.get(m.userId);
+        const name = [row?.firstName, row?.lastName].filter(Boolean).join(' ').trim() || null;
+        return { userId: m.userId, role: m.role, name, email: row?.email ?? null };
+      });
+    } catch (error) {
+      staffError = error instanceof ClerkOrgError ? 'Clerk is unavailable, so staff could not load.' : 'Staff could not load.';
+    }
+
+    return c.json({
+      success: true,
+      church: {
+        ...church,
+        health,
+        attention,
+        lastNoteAt: notes[0]?.createdAt ?? null,
+        needsYou: needsYouReasons(attention, notes[0]?.createdAt ?? null, now),
+      },
+      sponsorship: churchSponsorship(church, now),
+      billingReady: churchPlans().length > 0,
+      joinUrl: joinLink ? churchJoinUrl(getPublicAppOrigin(c), joinLink.token) : null,
+      channels: channels.filter((s) => s.type === 'public'),
+      groups: channels.filter((s) => s.type !== 'public').length,
+      staff,
+      staffError,
+      notes,
+      invoices,
+      applications: approvedRows,
+    });
+  } catch (error: any) {
+    const standardError = handleAPIError(error, { endpoint: '/api/admin/churches/[churchId]', action: 'get_church' });
+    return c.json({ error: standardError.message, code: standardError.code }, 500);
+  }
+});
+
+function recordsNotReady(c: any, error: unknown) {
+  if (error instanceof RecordsNotReadyError) return c.json({ error: error.message, code: error.code }, 503);
+  return null;
+}
+
+async function churchExists(churchId: string): Promise<boolean> {
+  return Boolean(first(await db.select({ id: Churches.id }).from(Churches).where(eq(Churches.id, churchId)).limit(1)));
+}
+
+app.post('/api/admin/churches/:churchId/notes', async (c) => {
+  const gate = await requireHarvousAdmin(c);
+  if (gate) return gate;
+  try {
+    const churchId = c.req.param('churchId');
+    const body = await c.req.json().catch(() => ({} as any));
+    const input = cleanNoteInput(body.body);
+    if (!input.ok) return c.json({ error: input.error, code: 'BAD_REQUEST' }, 400);
+    if (!(await churchExists(churchId))) return c.json({ error: 'Church not found', code: 'CHURCH_NOT_FOUND' }, 404);
+    const userId = getAuth(c)?.userId ?? getHarvousSystemUserId();
+    const note = await addChurchNote({ churchId, body: input.body, userId });
+    return c.json({ success: true, note });
+  } catch (error) {
+    const resp = recordsNotReady(c, error);
+    if (resp) return resp;
+    const e = handleAPIError(error, { endpoint: '/api/admin/churches/[churchId]/notes', action: 'add_church_note' });
+    return c.json({ error: e.message, code: e.code }, 500);
+  }
+});
+
+app.post('/api/admin/churches/:churchId/invoices', async (c) => {
+  const gate = await requireHarvousAdmin(c);
+  if (gate) return gate;
+  try {
+    const churchId = c.req.param('churchId');
+    const body = await c.req.json().catch(() => ({} as any));
+    const input = cleanInvoiceInput(body);
+    if (!input.ok) return c.json({ error: input.error, code: 'BAD_REQUEST' }, 400);
+    if (!(await churchExists(churchId))) return c.json({ error: 'Church not found', code: 'CHURCH_NOT_FOUND' }, 404);
+    const userId = getAuth(c)?.userId ?? getHarvousSystemUserId();
+    const invoice = await addChurchInvoice({ churchId, userId, value: input.value });
+    return c.json({ success: true, invoice });
+  } catch (error) {
+    const resp = recordsNotReady(c, error);
+    if (resp) return resp;
+    const e = handleAPIError(error, { endpoint: '/api/admin/churches/[churchId]/invoices', action: 'add_church_invoice' });
+    return c.json({ error: e.message, code: e.code }, 500);
+  }
+});
+
+app.post('/api/admin/churches/:churchId/invoices/:invoiceId/paid', async (c) => {
+  const gate = await requireHarvousAdmin(c);
+  if (gate) return gate;
+  try {
+    const body = await c.req.json().catch(() => ({} as any));
+    const paidAt = body.paid === false ? null : new Date();
+    const invoice = await setChurchInvoicePaid({
+      churchId: c.req.param('churchId'),
+      invoiceId: c.req.param('invoiceId'),
+      paidAt,
+    });
+    if (!invoice) return c.json({ error: 'Invoice not found', code: 'INVOICE_NOT_FOUND' }, 404);
+    return c.json({ success: true, invoice });
+  } catch (error) {
+    const resp = recordsNotReady(c, error);
+    if (resp) return resp;
+    const e = handleAPIError(error, { endpoint: '/api/admin/churches/[churchId]/invoices/[id]/paid', action: 'set_invoice_paid' });
+    return c.json({ error: e.message, code: e.code }, 500);
   }
 });
 
