@@ -4,12 +4,10 @@
  * The same account, read by the same hooks as today's Home. Only built for the private test site;
  * see `src/lib/harvous-4.ts`.
  */
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { useNavigate } from '@tanstack/react-router';
-import Icon from '@/components/react/Icon';
-import { prototypeNoteRouteTo, prototypeReadRouteTo, prototypeSettingsRouteTo } from '@/lib/prototype-path';
-import { resolveClerkProfileImageUrl } from '@/utils/clerk-profile-image';
+import { prototypeHomeRouteTo, prototypeNoteRouteTo, prototypeReadRouteTo } from '@/lib/prototype-path';
 import { greetingForHour } from '@/utils/prototype-home-trends';
 import { PROTOTYPE_NOTE_LIST_NAV_SEARCH } from '@/utils/prototype-sidebar-highlight-active';
 import { stripServerAutoUntitledNoteTitleForDisplay } from '@/utils/server-auto-untitled-note-display';
@@ -17,7 +15,6 @@ import { buildStudyFeedDays, studyFeedItemNoteId, type StudyFeedItem } from '@/u
 import { bookSlug } from '@/utils/bible-book-chapters';
 import { useLocalDay } from '../../hooks/useLocalDay';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
-import { useShellModeNav } from '../../hooks/useShellModeNav';
 import { useSwitchToSpace } from '../../hooks/useSwitchToSpace';
 import { useChurchSermons } from '../../hooks/queries/useChurchSermons';
 import { useNavigation } from '../../hooks/queries/useNavigation';
@@ -38,58 +35,14 @@ import ProtoSpaceLoading from '../prototype/ProtoSpaceLoading';
 import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useHomeSurfaceData } from '../prototype/use-home-surface-data';
 import { useServiceNote } from '../prototype/use-service-note';
+import { Screen, TopBar } from './Screen';
 import Shelf from './Shelf';
 import Today, { type TodayGathering, type TodayLine } from './Today';
 import { buildNotebooks, coverFor, whenLabel, type Notebook } from './shelf';
+import { NOTEBOOK_PARAM } from './open-notebook';
 import { groupNews, MAX_LINES, newsTitle, questionsLeft } from './today';
-import './harvous-4.css';
-
-const ROUTE_CLASS = 'harvous-4-home';
-const shortcut = (name: string) => window.dispatchEvent(new CustomEvent(name));
-
-function TopBar({ name, photo }: { name: string; photo: string | null }) {
-  const navigate = useNavigate();
-  const { openReader } = useShellModeNav();
-  const search = () => shortcut('prototypeShortcutOpenCommandPalette');
-  return (
-    <header className="h4-bar">
-      <nav className="h4-places" aria-label="Harvous">
-        <span className="h4-places__here" aria-current="page" title="Home">
-          <Icon name="house" size={16} />
-        </span>
-        <button type="button" onClick={openReader} aria-label="Bible" title="Bible">
-          <Icon name="book-open" size={16} />
-        </button>
-        <button type="button" onClick={() => shortcut('prototypeShortcutNewNote')} aria-label="Write" title="Write">
-          <Icon name="pen-to-square" size={16} />
-        </button>
-      </nav>
-      <div className="h4-bar__end">
-        <button type="button" className="h4-search" onClick={search} aria-label="Search">
-          <Icon name="magnifying-glass" size={14} />
-          <span>Search</span>
-        </button>
-        <button
-          type="button"
-          className="h4-you"
-          aria-label="Settings"
-          style={photo ? { backgroundImage: `url("${photo}")` } : undefined}
-          onClick={() => void navigate({ to: prototypeSettingsRouteTo() })}
-        >
-          {photo ? null : name.charAt(0).toUpperCase() || '?'}
-        </button>
-      </div>
-    </header>
-  );
-}
 
 export default function Harvous4Home() {
-  /* The page brings its own bar, so the shell's steps aside while it is up. */
-  useLayoutEffect(() => {
-    document.documentElement.classList.add(ROUTE_CLASS);
-    return () => document.documentElement.classList.remove(ROUTE_CLASS);
-  }, []);
-
   const navigate = useNavigate();
   const { user } = useUser();
   const { homeSpaceId } = usePrototypeHomeSpaceId();
@@ -169,10 +122,12 @@ export default function Harvous4Home() {
     ({ target }: Notebook) => {
       if (target.kind === 'space') openSpace(target.space);
       else if (target.kind === 'page') openNote(target.noteId);
-      else if (target.kind === 'thread') libraryNav.openThread(target.threadId);
-      else libraryNav.openList('notes');
+      else {
+        const notebook = target.kind === 'thread' ? target.threadId : 'year';
+        void navigate({ to: prototypeHomeRouteTo(), search: { [NOTEBOOK_PARAM]: notebook } } as any);
+      }
     },
-    [libraryNav, openNote, openSpace],
+    [navigate, openNote, openSpace],
   );
 
   /* The next group to meet, within the week. A church's Sunday is a line below, not the strip. */
@@ -265,68 +220,66 @@ export default function Harvous4Home() {
   const ready = home.contentReady && !feed.isPending;
 
   return (
-    <div className="h4">
-      <div className="h4-scroll">
-        <TopBar name={firstName} photo={resolveClerkProfileImageUrl(user)} />
-        {!ready || !days[at] ? (
-          <ProtoSpaceLoading />
-        ) : (
-          <div className="h4-home">
-            <div className="h4-home__today">
-              <h1 className="h4-hello">
-                {greetingForHour(now.getHours())}
-                {firstName ? `, ${firstName}` : ''}.
-              </h1>
-              <Today
-                day={days[at]}
-                behind={days.slice(at + 1, at + 3)}
-                isToday={at === 0}
-                onTurn={(back) => turnTo(at + back)}
-                onToday={() => setIndex(0)}
-                endEdge={
-                  feed.hasNextPage ? (
-                    <button
-                      type="button"
-                      className="h4-today__edge h4-today__edge--1"
-                      onClick={() => void feed.fetchNextPage()}
-                    >
-                      Earlier
-                    </button>
-                  ) : feed.lockedBefore ? (
-                    <button
-                      type="button"
-                      className="h4-today__edge h4-today__edge--1"
-                      onClick={() => void navigate({ to: '/upgrade' })}
-                    >
-                      Earlier days are in Plus
-                    </button>
-                  ) : null
-                }
-                gathering={gathering}
-                votd={home.votd ?? null}
-                homeSpaceId={homeSpaceId}
-                notes={notes.notes}
-                lines={lines.slice(0, MAX_LINES)}
-                onOpenMoment={openMoment}
-              />
-            </div>
-            <div className="h4-home__shelf">
-              <Shelf
-                notebooks={notebooks}
-                scriptureBooks={scripture.data ?? []}
-                now={now}
-                onOpen={openNotebook}
-                onNew={() => organize?.openCreateThread()}
-              />
-              <footer className="h4-foot">
-                <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
-                <button type="button" onClick={() => libraryNav.openList('highlights')}>Highlights</button>
-                <button type="button" onClick={() => libraryNav.openList('resources')}>Resources</button>
-              </footer>
-            </div>
+    <Screen>
+      <TopBar />
+      {!ready || !days[at] ? (
+        <ProtoSpaceLoading />
+      ) : (
+        <div className="h4-home">
+          <div className="h4-home__today">
+            <h1 className="h4-hello">
+              {greetingForHour(now.getHours())}
+              {firstName ? `, ${firstName}` : ''}.
+            </h1>
+            <Today
+              day={days[at]}
+              behind={days.slice(at + 1, at + 3)}
+              isToday={at === 0}
+              onTurn={(back) => turnTo(at + back)}
+              onToday={() => setIndex(0)}
+              endEdge={
+                feed.hasNextPage ? (
+                  <button
+                    type="button"
+                    className="h4-today__edge h4-today__edge--1"
+                    onClick={() => void feed.fetchNextPage()}
+                  >
+                    Earlier
+                  </button>
+                ) : feed.lockedBefore ? (
+                  <button
+                    type="button"
+                    className="h4-today__edge h4-today__edge--1"
+                    onClick={() => void navigate({ to: '/upgrade' })}
+                  >
+                    Earlier days are in Plus
+                  </button>
+                ) : null
+              }
+              gathering={gathering}
+              votd={home.votd ?? null}
+              homeSpaceId={homeSpaceId}
+              notes={notes.notes}
+              lines={lines.slice(0, MAX_LINES)}
+              onOpenMoment={openMoment}
+            />
           </div>
-        )}
-      </div>
-    </div>
+          <div className="h4-home__shelf">
+            <Shelf
+              notebooks={notebooks}
+              scriptureBooks={scripture.data ?? []}
+              now={now}
+              onOpen={openNotebook}
+              onNew={() => organize?.openCreateThread()}
+            />
+            <footer className="h4-foot">
+              <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
+              <button type="button" onClick={() => libraryNav.openList('highlights')}>Highlights</button>
+              <button type="button" onClick={() => libraryNav.openList('resources')}>Resources</button>
+            </footer>
+          </div>
+        </div>
+      )}
+    </Screen>
   );
 }
