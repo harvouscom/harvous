@@ -67,3 +67,11 @@ gets them with "Database change" when a piece is released.
 
 Check on a real phone, installed to the Home Screen: coming in through the door, and coming back after
 the month is up (revoke the session in Access to see it).
+
+## The Harvous 4 screens
+
+They live in `spa/src/pages/harvous4/` on `main`, behind `HARVOUS_4` (`src/lib/harvous-4.ts`). It is set when
+the app is built with `VITE_HARVOUS_4=on`, which only `scripts/build-test-site.mjs` does, so a live build has
+none of their code. To see them locally: `VITE_HARVOUS_4=on npm run dev:all`.
+
+The font is set once, as `--h4-font` in `harvous-4.css`.

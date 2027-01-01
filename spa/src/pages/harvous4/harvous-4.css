@@ -1,0 +1,959 @@
+/*
+ * Harvous 4. Loaded with its screens and nowhere else.
+ *
+ * The font is chosen once, in --h4-font.
+ *
+ * The app's older styles force one ink and one font on everything inside a button, with !important,
+ * through --pds-text-primary, --color-deep-grey, --pds-font-body and --font-sans. So a color here is
+ * given by setting those on the element, which its children inherit, rather than by outranking them.
+ */
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-latin-ext.woff2') format('woff2-variations');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-latin.woff2') format('woff2-variations');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+.h4 {
+  --h4-font: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --h4-ground: #f1f0eb;
+  --h4-page: #fdfcfa;
+  --h4-behind: #f8f7f3;
+  --h4-ink: #1f1f24;
+  --h4-muted: #66666c;
+  --h4-faint: #9a9aa0;
+  --h4-blue: #035ede;
+  --h4-track: rgba(31, 31, 36, 0.07);
+  --h4-raised: #ffffff;
+  --h4-tile: #f1f0ec;
+  --h4-pill: #ffffff;
+  --h4-line: rgba(0, 0, 0, 0.08);
+  --h4-edge: rgba(0, 0, 0, 0.1);
+  --h4-page-shadow: 0 10px 26px -14px rgba(40, 30, 20, 0.35);
+  --h4-wall: linear-gradient(180deg, rgba(31, 31, 36, 0.106), rgba(31, 31, 36, 0.047) 45%, rgba(31, 31, 36, 0.068));
+  --h4-tread: linear-gradient(180deg, #dcdad5, #f1efeb);
+  --h4-lip: linear-gradient(180deg, #ffffff, #f3f1ed);
+  --h4-lip-light: #ffffff;
+  --h4-lip-edge: rgba(0, 0, 0, 0.1);
+  --h4-under: rgba(31, 31, 36, 0.16);
+  --h4-book: rgba(31, 31, 36, 0.11);
+  --h4-leaves: #fffefb;
+  --h4-cover-w: 88px;
+  --h4-cover-h: 113px;
+
+  --font-sans: var(--h4-font);
+  --pds-font-body: var(--h4-font);
+  --pds-font-display: var(--h4-font);
+
+  height: 100%;
+  background: var(--h4-ground);
+  --pds-text-primary: var(--h4-ink);
+  --color-deep-grey: var(--h4-ink);
+  color: var(--h4-ink);
+  font-family: var(--h4-font);
+  font-variation-settings: normal;
+  line-height: 1.4;
+}
+
+:root[data-color-scheme='dark'] .h4 {
+  --h4-ground: #17171a;
+  --h4-page: #232327;
+  --h4-behind: #1e1e22;
+  --h4-ink: #ececef;
+  --h4-muted: #a5a5ad;
+  --h4-faint: #85858d;
+  --h4-blue: #6cb2ff;
+  --h4-track: rgba(255, 255, 255, 0.081);
+  --h4-raised: #4b4b54;
+  --h4-tile: #303036;
+  --h4-pill: #303036;
+  --h4-line: rgba(255, 255, 255, 0.1);
+  --h4-edge: rgba(255, 255, 255, 0.08);
+  --h4-page-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.7);
+  --h4-wall: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.055) 45%, rgba(255, 255, 255, 0.07));
+  --h4-tread: linear-gradient(180deg, #2b2d38, #3c3f4c);
+  --h4-lip: linear-gradient(180deg, #575b6a, #444857);
+  --h4-lip-light: rgba(255, 255, 255, 0.2);
+  --h4-lip-edge: rgba(0, 0, 0, 0.5);
+  --h4-under: rgba(0, 0, 0, 0.3);
+  --h4-book: rgba(255, 255, 255, 0.14);
+  --h4-leaves: #b5b4b1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme='light']) .h4 {
+    --h4-ground: #17171a;
+    --h4-page: #232327;
+    --h4-behind: #1e1e22;
+    --h4-ink: #ececef;
+    --h4-muted: #a5a5ad;
+    --h4-faint: #85858d;
+    --h4-blue: #6cb2ff;
+    --h4-track: rgba(255, 255, 255, 0.081);
+    --h4-raised: #4b4b54;
+    --h4-tile: #303036;
+  --h4-pill: #303036;
+    --h4-line: rgba(255, 255, 255, 0.1);
+    --h4-edge: rgba(255, 255, 255, 0.08);
+    --h4-page-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.7);
+    --h4-wall: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.055) 45%, rgba(255, 255, 255, 0.07));
+    --h4-tread: linear-gradient(180deg, #2b2d38, #3c3f4c);
+    --h4-lip: linear-gradient(180deg, #575b6a, #444857);
+    --h4-lip-light: rgba(255, 255, 255, 0.2);
+    --h4-lip-edge: rgba(0, 0, 0, 0.5);
+    --h4-under: rgba(0, 0, 0, 0.3);
+    --h4-book: rgba(255, 255, 255, 0.14);
+    --h4-leaves: #b5b4b1;
+  }
+}
+
+/* The page has its own bar, so the shell's makes room. It stays mounted for the menus it owns. */
+html.harvous-4-home .proto-shell__toolbar-cell,
+html.harvous-4-home .proto-shell__detail-toolbar-cell {
+  display: none;
+}
+
+html.harvous-4-home .proto-shell__main-cell {
+  grid-row: 1 / 3;
+}
+
+html.harvous-4-home .proto-shell-frame {
+  --pds-shell-frame-inset: 0px;
+  --pds-shell-frame-radius: 0px;
+}
+
+.h4-scroll {
+  height: 100%;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+
+.h4 button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.h4 h1,
+.h4 h2,
+.h4 h3,
+.h4 p,
+.h4 ul {
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+}
+
+/* ─── Bar ─────────────────────────────────────────────────────────────── */
+.h4-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 0;
+}
+
+.h4-places {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--h4-track);
+}
+
+.h4-places > * {
+  width: 40px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.h4-places > button:hover {
+  background: var(--h4-track);
+}
+
+.h4-places .h4-places__here {
+  background: var(--h4-raised);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.h4-bar__end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.h4-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--h4-track);
+  font-size: 15px;
+}
+
+.h4-search > span:last-child {
+  display: none;
+}
+
+.h4 .h4-you {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #1679ad center / cover;
+  box-shadow: 0 0 0 2px var(--h4-page);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ─── Today and the days behind it ────────────────────────────────────── */
+.h4-home {
+  display: grid;
+  gap: 16px;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+.h4-home > * {
+  min-width: 0;
+}
+
+.h4-hello {
+  display: none;
+}
+
+.h4 .h4-today__edge {
+  display: block;
+  width: calc(100% - 18px * var(--back));
+  height: 26px;
+  margin: 0 auto;
+  border-radius: 10px 10px 0 0;
+  background: var(--h4-behind);
+  box-shadow: 0 0 0 0.5px var(--h4-edge);
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 25px;
+  text-align: center;
+}
+
+.h4-today__edge--1 {
+  --back: 1;
+}
+
+.h4-today__edge--2 {
+  --back: 2;
+}
+
+.h4 .h4-today__edge:hover {
+  --pds-text-primary: var(--h4-ink);
+  --color-deep-grey: var(--h4-ink);
+  color: var(--h4-ink);
+}
+
+.h4-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 6px;
+  border-radius: 12px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow), 0 0 0 0.5px var(--h4-edge);
+}
+
+.h4-page > :last-child:not(.h4-lines) {
+  margin-bottom: 12px;
+}
+
+.h4-page__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.h4-page__head h2 {
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+}
+
+.h4-page__head p {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 15px;
+  font-weight: 520;
+}
+
+.h4 .h4-page__back {
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+  font-size: 15px;
+  font-weight: 620;
+}
+
+.h4-page .h4-page__quiet {
+  padding: 4px 0 16px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 15px;
+}
+
+.h4-page__day {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 12px;
+}
+
+.h4-gathering {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px 13px 22px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--h4-face) var(--h4-art) center / cover;
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+}
+
+.h4-gathering::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: var(--h4-spine);
+}
+
+.h4-gathering > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.h4-gathering p {
+  font-size: 14.5px;
+  font-weight: 560;
+}
+
+.h4-gathering h3 {
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.h4 .h4-gathering button {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--h4-pill);
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.45);
+  --pds-text-primary: var(--h4-ink);
+  --color-deep-grey: var(--h4-ink);
+  color: var(--h4-ink);
+  font-size: 15px;
+  font-weight: 640;
+  white-space: nowrap;
+}
+
+.h4-passage {
+  display: block;
+  text-align: left;
+}
+
+.h4-passage > span {
+  display: block;
+}
+
+.h4-passage .h4-passage__words {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.h4-passage .h4-passage__ref {
+  padding-top: 3px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14.5px;
+}
+
+.h4-lines {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-lines li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+}
+
+.h4-line__icon,
+.h4-line__ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.h4-line__icon {
+  background: var(--h4-tile);
+}
+
+.h4-line__ring {
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.h4-line__ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.h4-line__ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.h4-line__ring-track {
+  stroke: var(--h4-line);
+}
+
+.h4-line__ring-done {
+  stroke: #006eff;
+  stroke-linecap: round;
+}
+
+.h4-line__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.h4-line__text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-line__text strong {
+  font-size: 15.5px;
+  font-weight: 620;
+  line-height: 1.3;
+}
+
+.h4-line__text > span {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+.h4-line .h4-line__more {
+  flex: none;
+  --pds-text-primary: var(--h4-faint);
+  --color-deep-grey: var(--h4-faint);
+  color: var(--h4-faint);
+}
+
+/* ─── The shelf ───────────────────────────────────────────────────────── */
+.h4-shelf {
+  display: grid;
+  gap: 16px;
+}
+
+.h4-shelf__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.h4-shelf__hint {
+  display: none;
+}
+
+.h4-switch {
+  display: flex;
+  flex: 1;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--h4-track);
+}
+
+.h4 .h4-switch__option {
+  flex: 1;
+  padding: 7px 18px;
+  border-radius: 999px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14.5px;
+  font-weight: 620;
+  line-height: 1.25;
+}
+
+.h4 .h4-switch__option[aria-pressed='true'] {
+  background: var(--h4-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  --pds-text-primary: var(--h4-ink);
+  --color-deep-grey: var(--h4-ink);
+  color: var(--h4-ink);
+}
+
+.h4-shelf__group {
+  display: grid;
+  gap: 8px;
+}
+
+.h4-shelf__label {
+  padding-left: 4px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.h4-shelf__heading {
+  padding-left: 8px;
+  font-size: 17px;
+  font-weight: 660;
+}
+
+.h4-shelf__row {
+  --h4-row-top: 18px;
+  position: relative;
+  display: grid;
+  align-items: start;
+  padding: var(--h4-row-top) 8px 0;
+  isolation: isolate;
+}
+
+.h4-shelf__row--loose {
+  display: flex;
+  gap: 4px;
+  min-height: calc(var(--h4-row-top) + var(--h4-cover-h) + 32px);
+}
+
+.h4-shelf__wall {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 auto;
+  height: calc(var(--h4-row-top) + var(--h4-cover-h) - 4px);
+  border-radius: 16px 16px 0 0;
+  background: var(--h4-wall);
+  box-shadow: inset 0 1px 2px rgba(31, 31, 36, 0.09);
+}
+
+/* A board has a top you see a little of, a front edge, and a shadow under it. */
+.h4-shelf__board {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--h4-row-top) + var(--h4-cover-h) - 4px) 0 auto;
+  height: 37px;
+}
+
+.h4-shelf__board::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--h4-tread);
+  clip-path: polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%);
+}
+
+.h4-shelf__board::after {
+  content: '';
+  position: absolute;
+  inset: 10px 0 auto;
+  height: 11px;
+  border-radius: 0 0 4px 4px;
+  background: var(--h4-lip);
+  box-shadow: inset 0 1px 0 var(--h4-lip-light), inset 0 -1px 0 var(--h4-lip-edge), 0 12px 12px -9px var(--h4-under);
+}
+
+.h4-standing {
+  display: block;
+  min-width: 0;
+  text-align: center;
+}
+
+.h4-shelf__row--loose > .h4-standing {
+  flex: 0 0 108px;
+}
+
+.h4-standing > span {
+  display: block;
+}
+
+.h4-standing > .h4-standing__cover {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: var(--h4-cover-h);
+  margin-bottom: 28px;
+}
+
+.h4-standing > .h4-standing__title {
+  padding: 0 4px;
+  font-size: 14.5px;
+  font-weight: 640;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.h4-standing > .h4-standing__line,
+.h4-standing > .h4-standing__who {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.h4-standing > .h4-standing__line--now {
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+}
+
+.h4-standing > .h4-standing__who {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding-top: 4px;
+  font-size: 12.5px;
+}
+
+.h4-glyph {
+  display: flex;
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+}
+
+.h4-glyph svg {
+  width: 100%;
+  height: 100%;
+  fill: #ffffff;
+}
+
+.h4-cover {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--h4-cover-w);
+  height: var(--h4-cover-h);
+  border-radius: 3px 7px 7px 3px;
+  box-shadow: 2px 2px 0 var(--h4-leaves), 3px 5px 5px rgba(40, 30, 20, 0.22), 2px 13px 21px -6px rgba(40, 30, 20, 0.46);
+  transition: transform 0.18s ease;
+}
+
+.h4-standing:hover .h4-cover {
+  transform: translateY(-3px);
+}
+
+.h4-cover__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 8%;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--h4-face) var(--h4-art) center / cover;
+  box-shadow: inset -1px 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+}
+
+.h4-cover__face::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8%;
+  background: var(--h4-spine);
+  box-shadow: 1px 0 2px rgba(0, 0, 0, 0.22);
+}
+
+.h4-cover .h4-glyph {
+  width: 39%;
+  height: 31%;
+  transform: rotate(-4deg);
+}
+
+.h4-cover--small {
+  width: 34px;
+  height: 44px;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: 1px 1px 0 var(--h4-leaves), 1px 4px 7px -2px rgba(40, 30, 20, 0.46);
+}
+
+.h4-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: var(--h4-cover-w);
+  height: var(--h4-cover-h);
+  border: 1px dashed var(--h4-faint);
+  border-radius: 4px 8px 8px 4px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Bible: the books between your notebooks. */
+.h4-book {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 9px;
+  border-radius: 3px 3px 0 0;
+  background: var(--h4-book);
+}
+
+/* Week: the days still to come. */
+.h4-days li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-day {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 8px;
+  text-align: left;
+}
+
+.h4-day__date {
+  flex: none;
+  width: 48px;
+}
+
+.h4-day__date > *,
+.h4-day__text > * {
+  display: block;
+}
+
+.h4-day strong {
+  font-size: 15.5px;
+  font-weight: 640;
+}
+
+.h4-day__date > span,
+.h4-day__text > span {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+/* Year: the same notebooks turned to show their spines. */
+.h4-year {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.h4-year__label {
+  align-self: start;
+  padding-top: 62px;
+}
+
+.h4-year__label > * {
+  display: block;
+}
+
+.h4-year__label strong {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.h4-year__label span {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.h4-spine {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--h4-cover-h);
+  padding: 8px 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.12) 30%, rgba(0, 0, 0, 0.12)),
+    var(--h4-face) var(--h4-art) center / cover;
+  box-shadow: 0 3px 6px rgba(40, 30, 20, 0.28);
+}
+
+.h4-year .h4-shelf__row {
+  overflow: auto hidden;
+  --h4-cover-h: 160px;
+  gap: 3px;
+  padding-left: 14px;
+}
+
+.h4-spine__title {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.h4-spine .h4-glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+}
+
+.h4-foot {
+  display: flex;
+  justify-content: space-around;
+  gap: 24px;
+  padding-top: 22px;
+}
+
+.h4-foot button {
+  padding: 8px 4px;
+  font-size: 15px;
+  font-weight: 640;
+}
+
+.h4-foot button:hover {
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+}
+
+@container (min-width: 900px) {
+  .h4-bar {
+    padding: 20px 36px 0 34px;
+  }
+
+  .h4-search {
+    justify-content: flex-start;
+    width: 240px;
+    height: 36px;
+    padding: 0 14px;
+    --pds-text-primary: var(--h4-muted);
+    --color-deep-grey: var(--h4-muted);
+    color: var(--h4-muted);
+  }
+
+  .h4-search > span:last-child {
+    display: inline;
+  }
+
+  .h4-home {
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: clamp(28px, 4.4cqw, 56px);
+    align-items: start;
+    padding: 26px 36px 40px 34px;
+  }
+
+  .h4-hello {
+    display: block;
+    margin-bottom: 20px !important;
+    font-size: 34px;
+    font-weight: 680;
+    letter-spacing: -0.012em;
+    line-height: 1.08;
+  }
+
+  .h4-page {
+    padding: 18px 20px 6px;
+  }
+
+  .h4-shelf {
+    gap: 22px;
+  }
+
+  .h4-switch {
+    flex: none;
+  }
+
+  .h4-shelf__hint {
+    display: block;
+    --pds-text-primary: var(--h4-muted);
+    --color-deep-grey: var(--h4-muted);
+    color: var(--h4-muted);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .h4-foot {
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h4-cover {
+    transition: none;
+  }
+}

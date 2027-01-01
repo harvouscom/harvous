@@ -1,3 +1,6 @@
+import { Suspense, lazy } from 'react';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+import ProtoSpaceLoading from './ProtoSpaceLoading';
 import PrototypeMainPaneShell from './PrototypeMainPaneShell';
 import PrototypeInstallWebAppCard from './PrototypeInstallWebAppCard';
 import PrototypeRemindersCard from './PrototypeRemindersCard';
@@ -11,6 +14,8 @@ import { readSharedSpaceDashboardFixtureMode } from '../dev/shared-spaces-design
 import { useHarvousIdentity } from '../../hooks/useHarvousIdentity';
 import PrototypeGuestHome from './PrototypeGuestHome';
 import { useEnterSpaceParam } from './use-enter-space-param';
+
+const Harvous4Home = HARVOUS_4 ? lazy(() => import('../harvous4/Harvous4Home')) : null;
 
 /**
  * The main pane on `/`.
@@ -85,6 +90,14 @@ export default function PrototypeHomePage() {
    */
   if (isGuest) {
     return <PrototypeGuestHome />;
+  }
+
+  if (Harvous4Home) {
+    return (
+      <Suspense fallback={<ProtoSpaceLoading />}>
+        <Harvous4Home />
+      </Suspense>
+    );
   }
 
   return (
