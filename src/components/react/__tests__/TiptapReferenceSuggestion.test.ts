@@ -250,6 +250,17 @@ describe('resolvePassagePaintRanges', () => {
     expect(ranges[0]).toMatchObject({ paint: { id: 'a' }, start: 0, end: 4 });
     expect(ranges[1]).toMatchObject({ paint: { id: 'b' }, start: 10, end: 14 });
   });
+
+  it('still paints an excerpt saved while the text carried a footnote number', () => {
+    const paints = [{ id: 'a', excerpt: 'through him [4] who', accentRaw: 'warmAmber', entryKind: 'scriptureLink' }];
+    const clean = 'I am able to do all things through him who strengthens me.';
+    expect(resolvePassagePaintRanges(clean, paints)).toEqual([
+      { paint: paints[0], start: 27, end: 42 },
+    ]);
+    // Text that still has the number, such as a passage kept in an older note, paints as before.
+    const old = 'I am able to do all things through him [4] who strengthens me.';
+    expect(resolvePassagePaintRanges(old, paints)).toEqual([{ paint: paints[0], start: 27, end: 46 }]);
+  });
 });
 
 describe('decoratePassageHtmlWithSavedHighlights', () => {

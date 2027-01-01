@@ -22,6 +22,7 @@ import {
   type PassageScore,
   type PassageVerse,
 } from '@/utils/ocr/passage-match';
+import { cleanVerseText } from '@/utils/strip-footnote-markers';
 
 /** Enough rows to see every translation's copy of a phrase several times over. */
 const PROBE_ROW_LIMIT = 120;
@@ -87,7 +88,8 @@ export async function identifyPassage(params: {
     for (const row of rows) {
       if (isWithheldTranslation(row.translationId)) continue;
       const list = byTranslation.get(row.translationId) ?? [];
-      list.push(row);
+      // The note is built from this text, so it is the text a reader sees: no footnote numbers.
+      list.push({ ...row, text: cleanVerseText(row.text, row.translationId) });
       byTranslation.set(row.translationId, list);
     }
     for (const verses of byTranslation.values()) {
