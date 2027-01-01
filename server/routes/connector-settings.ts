@@ -7,6 +7,7 @@
  *   POST   /api/user/connector/token                  Create a personal token (replaces any old one); shown once
  *   DELETE /api/user/connector/token                  Revoke it
  *   PUT    /api/user/connector/preferences            { allowStartNotes } — the "Let AI apps start notes" switch
+ *   GET    /api/user/connector/app-icon/:app          A known app's real icon (public)
  *
  * Session-authenticated like the rest of /api/*. Kept apart from the deferred
  * `/api/connector/*` data API, which would be Bearer-key authenticated and read notes; this
@@ -23,6 +24,7 @@ import { featureRequiredBody } from '../middleware/require-feature';
 import { handleAPIError } from '@/utils/error-handling';
 import { rateLimit } from '@/utils/rate-limit';
 import { hasConnectorAccess } from '../connector/access';
+import { appIcon, isKnownApp } from '../connector/app-icons';
 import { connectorResourceUrl, DAILY_CALLS } from '../connector/config';
 import { listConnectorClients, setClientRevoked, usageToday } from '../connector/usage';
 import { createPersonalToken, getActivePersonalToken, revokePersonalToken } from '../connector/tokens';
@@ -43,6 +45,13 @@ export function connectedAppName(clientId: string, clientName: string | null | u
   if (name) return name;
   return clientId.startsWith('token:') ? 'Personal token' : 'Unknown app';
 }
+
+route.get('/api/user/connector/app-icon/:app', async (c) => {
+  const app = requireParam(c, 'app');
+  const png = isKnownApp(app) ? await appIcon(app) : null;
+  if (!png) return c.json({ error: 'Not found' }, 404, { 'Cache-Control': 'public, max-age=300' });
+  return c.body(new Uint8Array(png), 200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+});
 
 route.get('/api/user/connector', requireAuth, rateLimit('read'), async (c) => {
   try {

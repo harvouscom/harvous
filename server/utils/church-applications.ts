@@ -45,6 +45,7 @@ import { createClerkOrganization, deleteClerkOrganization } from './clerk-org';
 import { connectUserToChurch } from './church-selection-write';
 import { seedServiceTimesFromDirectory } from './church-service-choice';
 import { createClerkClient } from '@clerk/backend';
+import { ownPerson } from '../auth/people';
 import {
   CHURCH_APPLICATION_START_WHEN,
   CHURCH_APPLICATION_SUNDAY_SIZES,
@@ -319,8 +320,10 @@ export async function submitSiteApplication(
   }
 }
 
-/** Every verified email on a Clerk account, lowercased. Empty when Clerk can't say. */
+/** Every verified email on an account, lowercased. Empty when nobody can say. */
 async function verifiedEmailsFor(userId: string): Promise<string[]> {
+  const own = await ownPerson(userId);
+  if (own) return own.verifiedEmails;
   const secretKey = process.env.CLERK_SECRET_KEY;
   if (!secretKey) return [];
   try {

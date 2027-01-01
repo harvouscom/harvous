@@ -76,6 +76,11 @@ const CRAWLER_UA_SNIPPETS = [
   'ia_archiver',
 ];
 
+const CONNECT_DISCOVERY = new Set([
+  '/.well-known/oauth-authorization-server/api/auth',
+  '/.well-known/openid-configuration/api/auth',
+]);
+
 const SHARE_PATH = /^\/shared\/(note|thread)\/([A-Za-z0-9]{12})\/?$/;
 
 /**
@@ -333,7 +338,10 @@ export default {
     // No Netlify-style ~28s proxy ceiling and no duplicated request headers, which is
     // what let CSRF be re-enabled in server/app.ts. Both public/_redirects rules
     // (/api/og/image/* and /api/*) pointed at the same origin, so one branch covers them.
-    if (url.pathname.startsWith('/api/')) {
+    //
+    // The two /.well-known addresses are where an app connecting to Harvous looks for our sign-in
+    // (server/auth/connect.ts). Without this it would be handed the app's own page.
+    if (url.pathname.startsWith('/api/') || CONNECT_DISCOVERY.has(url.pathname)) {
       const upstream = new URL(url.pathname + url.search, env.API_ORIGIN);
       /*
        * Bounded, and the failure is spelled out.

@@ -47,6 +47,10 @@ import {
   ChurchMinistryStaff,
   AuthAccounts,
   AuthEmailAliases,
+  AuthConnectAccessTokens,
+  AuthConnectClients,
+  AuthConnectConsents,
+  AuthConnectRefreshTokens,
   AuthPasskeys,
   AuthSessions,
   AuthUsers,
@@ -334,6 +338,15 @@ async function deleteBackups(userId: string): Promise<void> {
  * the rest, and last, because an account whose subscription can't be cancelled keeps its sign-in.
  */
 export async function deleteOwnSignIn(userId: string): Promise<void> {
+  try {
+    await db.delete(AuthConnectAccessTokens).where(eq(AuthConnectAccessTokens.userId, userId));
+    await db.delete(AuthConnectRefreshTokens).where(eq(AuthConnectRefreshTokens.userId, userId));
+    await db.delete(AuthConnectConsents).where(eq(AuthConnectConsents.userId, userId));
+    await db.delete(AuthConnectClients).where(eq(AuthConnectClients.userId, userId));
+  } catch (error) {
+    // Its own step: these tables may arrive later than the ones below.
+    if (!missingTable(error)) throw error;
+  }
   try {
     const [person] = await db.select({ image: AuthUsers.image }).from(AuthUsers).where(eq(AuthUsers.id, userId)).limit(1);
     await db.delete(AuthSessions).where(eq(AuthSessions.userId, userId));

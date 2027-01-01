@@ -24,8 +24,9 @@ import { passkey } from '@better-auth/passkey';
 import { z } from 'zod';
 import { db, AuthAccounts, AuthPasskeys, AuthSessions, AuthUsers, AuthVerifications } from '../db';
 import { personJoinedOrChanged } from '../utils/email-contacts';
-import { AUTH_COOKIE_PREFIX } from './config';
+import { AUTH_COOKIE_PREFIX, isOwnConnectorSignIn } from './config';
 import { authUserIdForOtherEmail } from './clerk-people';
+import { connectPlugins, connectTables } from './connect';
 import { sendCodeEmail } from './sign-in-email';
 
 const DAY = 86_400;
@@ -119,6 +120,7 @@ const withKnownPeople = (factory: AdapterFactory): AdapterFactory => (options) =
 const appOrigin = () => (process.env.PUBLIC_APP_ORIGIN?.trim() || 'https://app.harvous.com').replace(/\/+$/, '');
 
 function build() {
+  const connecting = isOwnConnectorSignIn();
   const origin = appOrigin();
   const options = {
     appName: 'Harvous',
@@ -133,7 +135,7 @@ function build() {
     database: withKnownPeople(
       drizzleAdapter(db, {
         provider: 'pg',
-        schema: { user: AuthUsers, session: AuthSessions, account: AuthAccounts, verification: AuthVerifications, passkey: AuthPasskeys },
+        schema: { user: AuthUsers, session: AuthSessions, account: AuthAccounts, verification: AuthVerifications, passkey: AuthPasskeys, ...(connecting ? connectTables : {}) },
       }),
     ),
     user: {
@@ -212,6 +214,7 @@ function build() {
         },
       }),
       passkey({ rpID: new URL(origin).hostname, rpName: 'Harvous', origin }),
+      ...(connecting ? connectPlugins() : []),
       {
         id: 'harvous-move',
         endpoints: {

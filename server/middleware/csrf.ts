@@ -25,6 +25,10 @@ const CSRF_EXEMPT_PREFIXES = [
   '/api/webhooks/',
   '/api/admin/',
   '/api/migrations/',
+  // Apps connecting to someone's Harvous. They prove themselves; cookies are dropped (auth/connect.ts).
+  '/api/auth/oauth2/token',
+  '/api/auth/oauth2/register',
+  '/api/auth/oauth2/revoke',
 ];
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

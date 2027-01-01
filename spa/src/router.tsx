@@ -16,6 +16,7 @@ import {
   prototypeSettingsAccountRouteTo,
 } from '@/lib/prototype-path';
 import { isStatusHost } from '@/lib/status-page-host';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import AuthLayout from './layouts/AuthLayout';
 import SignInPage from './pages/SignInPage';
 import SignUpPage from './pages/SignUpPage';
@@ -135,6 +136,15 @@ const churchStartRoute = createRoute({
   path: '/churches/start',
   component: lazyRouteComponent(() => import('./pages/public/PublicStartChurchPage')),
 });
+
+// "Connect Claude?" — where an app sends someone to say yes (server/auth/connect.ts).
+const connectAppRoute = OWN_SIGN_IN
+  ? createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/connect',
+      component: lazyRouteComponent(() => import('./pages/paper-sign-in/ConnectApp')),
+    })
+  : null;
 
 // A church staff invite, from the email an admin's Invite sends. Lazy.
 const churchTeamInviteRoute = createRoute({
@@ -356,6 +366,7 @@ function buildRouteTree() {
     sharedThreadRoute,
     discoverListingRoute,
     churchJoinRoute,
+    ...(connectAppRoute ? [connectAppRoute] : []),
     churchStartRoute,
     churchTeamInviteRoute,
     familyJoinRoute,

@@ -37,11 +37,14 @@ import { intakeSecretMatches } from '../utils/site-intake';
 import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '../utils/church-applications';
 import { isChurchRequestNotifyConfigured, notifyChurchRequest } from '../utils/church-application-notify';
 import { createClerkClient } from '@clerk/backend';
+import { ownPerson } from '../auth/people';
 
 const app = new Hono();
 
-/** The applicant's name and email from Clerk, for the team's ping. Nulls when Clerk can't say. */
-async function clerkContact(userId: string): Promise<{ name: string | null; email: string | null }> {
+/** The applicant's name and email, for the team's ping. Nulls when nobody can say. */
+async function contactFor(userId: string): Promise<{ name: string | null; email: string | null }> {
+  const own = await ownPerson(userId).catch(() => null);
+  if (own) return { name: own.name, email: own.email };
   const secretKey = process.env.CLERK_SECRET_KEY;
   if (!secretKey) return { name: null, email: null };
   try {
@@ -119,7 +122,7 @@ app.post('/api/church-applications', requireAuth, rateLimit('write'), async (c) 
     }
     const row = result.application;
     pingTeam(async () => {
-      const contact = await clerkContact(auth.userId);
+      const contact = await contactFor(auth.userId);
       await notifyChurchRequest({
         source: 'app',
         churchName: row.name,

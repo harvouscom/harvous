@@ -10,7 +10,8 @@
  * derek@harvous.com (server/family/cloudflare-email.ts). Without it, nothing is sent, and the folder
  * it writes is the fallback: send those emails yourself, one per parent.
  *
- * Usage (needs the API's Supabase env and CLERK_SECRET_KEY):
+ * Usage (needs the API's Supabase env, and CLERK_SECRET_KEY until Clerk is closed. Once Harvous's own
+ * sign-in is on, also its BETTER_AUTH settings, or anyone who only has that account is listed as missing):
  *   npx tsx server/scripts/child-notice-change-email.ts --changes=changes.txt
  *       Counts only. Prints the email with no addresses.
  *   npx tsx server/scripts/child-notice-change-email.ts --changes=changes.txt --out=~/Desktop/notice-2026-12
@@ -115,13 +116,15 @@ export async function run(argv: readonly string[], env = process.env) {
   const cloudflare = cloudflareEmailConfig(env);
   if (sending && !cloudflare) throw new Error('--send needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN.');
 
-  const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY! });
+  const { ownPerson } = await import('../auth/people');
+  const clerk = env.CLERK_SECRET_KEY ? createClerkClient({ secretKey: env.CLERK_SECRET_KEY }) : null;
   const rows: string[] = ['email,notebooks,variant'];
   const resolved: NoticeRecipient[] = [];
   const missing: string[] = [];
   for (const r of recipients) {
-    const user = await clerk.users.getUser(r.parentUserId).catch(() => null);
-    const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId && e.verification?.status === 'verified')?.emailAddress;
+    const own = await ownPerson(r.parentUserId);
+    const user = own ? null : await clerk?.users.getUser(r.parentUserId).catch(() => null);
+    const email = own?.email ?? user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId && e.verification?.status === 'verified')?.emailAddress;
     if (!email) { missing.push(r.parentUserId); continue; }
     resolved.push({ email, notebookCount: r.notebookCount });
     rows.push([email, r.notebookCount, r.notebookCount > 1 ? 'several' : 'one'].map(csvCell).join(','));
@@ -135,7 +138,7 @@ export async function run(argv: readonly string[], env = process.env) {
   }
   console.log(`Wrote ${rows.length - 1} recipient(s) and the email to ${outDir}`);
   if (missing.length) {
-    console.warn(`\n${missing.length} parent(s) have no verified primary email in Clerk. Reach them another way and note how:`);
+    console.warn(`\n${missing.length} parent(s) have no verified primary email. Reach them another way and note how:`);
     for (const id of missing) console.warn(`  ${id}`);
   }
 

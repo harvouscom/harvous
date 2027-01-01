@@ -36,6 +36,9 @@
     // rather than needing removal.
     "run_worker_first": [
       "/api/*",
+      // Where an app connecting to Harvous looks for our sign-in (server/auth/connect.ts).
+      "/.well-known/oauth-authorization-server/*",
+      "/.well-known/openid-configuration/*",
       // Inline note images, from R2 (docs/STORAGE_R2_MIGRATION.md).
       "/attachments/*",
       // Live updates (docs/REALTIME_DURABLE_OBJECTS.md).

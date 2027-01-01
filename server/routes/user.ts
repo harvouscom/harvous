@@ -90,6 +90,7 @@ import { getActiveChurchByOrgId, isChurchStaffForOrg } from '../utils/church-sta
 import { churchSponsorship } from '../utils/church-entitlement';
 import { requireSpaceAccess, SpaceAccessError } from '../utils/space-access';
 import { addImportedNotesToSpace, decideImportSpaceTarget } from '../utils/import-space-target';
+import { ownPerson } from '../auth/people';
 import { fetchClerkOrgMemberships } from '../utils/clerk-org';
 import {
   capabilitiesForChurchRole,
@@ -844,6 +845,8 @@ app.post('/api/user/update-church', requireAuth, rateLimit('write'), async (c) =
 app.post('/api/user/update-credentials', requireAuth, async (c) => {
   try {
     const auth = getAuthenticatedAuth(c);
+    // Our own sign-in changes these in server/routes/own-account.ts, and asks for a code first.
+    if (auth.source === 'harvous') return c.json({ error: 'Not found' }, 404);
 
     const body = await c.req.json();
     const { newEmail, currentPassword, newPassword } = body;
@@ -1111,8 +1114,11 @@ app.get('/api/user/get-profile', requireAuth, async (c) => {
 
     let emailVerified = false;
     try {
+      const own = await ownPerson(auth.userId);
       const clerkSecretKey = process.env.CLERK_SECRET_KEY;
-      if (clerkSecretKey) {
+      if (own) {
+        emailVerified = own.email !== null;
+      } else if (clerkSecretKey) {
         const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${auth.userId}`, {
           headers: { 'Authorization': `Bearer ${clerkSecretKey}`, 'Content-Type': 'application/json' }
         });

@@ -1,5 +1,6 @@
 /**
- * Connector authentication: a Clerk-issued OAuth access token, and nothing else.
+ * Connector authentication: an OAuth access token, from our own sign-in (`hvat_…`) or from Clerk.
+ * Both are taken whichever one new connections use, so nothing stops in the middle of a conversation.
  *
  * Deliberately separate from `clerkAuth` (server/middleware/auth.ts), which accepts session
  * tokens only and refuses OAuth tokens. The isolation runs both ways: a session token is
@@ -15,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { createClerkClient } from '@clerk/backend';
 import { clerkPublishableKey, connectorResourceUrl, protectedResourceMetadataUrl } from './config';
 import { isPersonalToken, resolvePersonalToken } from './tokens';
+import { isConnectToken, resolveConnectToken } from '../auth/connect-tokens';
 
 export interface ConnectorAuth {
   userId: string;
@@ -125,6 +127,22 @@ export async function authenticateConnectorRequest(request: Request, now = Date.
       return { ok: true, auth };
     } catch (error) {
       console.warn('[connector] personal token lookup failed:', error instanceof Error ? error.message : error);
+      return { ok: false, reason: 'invalid' };
+    }
+  }
+
+  if (isConnectToken(token)) {
+    try {
+      const row = await resolveConnectToken(token, new Date(now));
+      if (!row || !audienceAllows(row.resources ?? undefined, connectorResourceUrl())) {
+        console.warn('[connector] refused token: unknown, ended or for something else');
+        return { ok: false, reason: 'invalid' };
+      }
+      const auth: ConnectorAuth = { userId: row.userId, clientId: row.clientId, scopes: row.scopes, token };
+      verified.set(key, { auth, until: Math.min(now + CACHE_TTL_MS, row.expiresAt.getTime()) });
+      return { ok: true, auth };
+    } catch (error) {
+      console.warn('[connector] token lookup failed:', error instanceof Error ? error.message : error);
       return { ok: false, reason: 'invalid' };
     }
   }

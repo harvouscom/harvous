@@ -4311,3 +4311,156 @@ export const AuthPasskeys = pgTable('AuthPasskeys', {
   index('AuthPasskeys_userIdIndex').on(table.userId),
   uniqueIndex('AuthPasskeys_credentialID_unique').on(table.credentialID),
 ]);
+
+/*
+ * Connecting an app to Harvous with our own sign-in, in place of Clerk's (server/auth/connect.ts).
+ * Shapes are `@better-auth/oauth-provider`'s. Unused until CONNECTOR_SIGN_IN=harvous.
+ */
+/** Apps that may ask to connect (Claude, ChatGPT, Cursor). Each one registers itself. */
+export const AuthConnectClients = pgTable('AuthConnectClients', {
+  id: text('id').primaryKey(),
+  clientId: text('clientId').notNull().unique('AuthConnectClients_clientId_unique'),
+  clientSecret: text('clientSecret'),
+  clientDiscoveryId: text('clientDiscoveryId'),
+  disabled: boolean('disabled').default(false),
+  skipConsent: boolean('skipConsent'),
+  enableEndSession: boolean('enableEndSession'),
+  subjectType: text('subjectType'),
+  scopes: text('scopes').array(),
+  clientCredentialsScopes: text('clientCredentialsScopes').array(),
+  userId: text('userId').references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  createdAt: ts('createdAt'),
+  updatedAt: ts('updatedAt'),
+  name: text('name'),
+  uri: text('uri'),
+  icon: text('icon'),
+  contacts: text('contacts').array(),
+  tos: text('tos'),
+  policy: text('policy'),
+  softwareId: text('softwareId'),
+  softwareVersion: text('softwareVersion'),
+  softwareStatement: text('softwareStatement'),
+  redirectUris: text('redirectUris').array().notNull(),
+  postLogoutRedirectUris: text('postLogoutRedirectUris').array(),
+  backchannelLogoutUri: text('backchannelLogoutUri'),
+  backchannelLogoutSessionRequired: boolean('backchannelLogoutSessionRequired'),
+  tokenEndpointAuthMethod: text('tokenEndpointAuthMethod'),
+  applicationType: text('applicationType'),
+  jwks: text('jwks'),
+  jwksUri: text('jwksUri'),
+  grantTypes: text('grantTypes').array(),
+  responseTypes: text('responseTypes').array(),
+  requirePKCE: boolean('requirePKCE'),
+  dpopBoundAccessTokens: boolean('dpopBoundAccessTokens'),
+  referenceId: text('referenceId'),
+  metadata: jsonb('metadata'),
+}, (table) => [
+  index('AuthConnectClients_userIdIndex').on(table.userId),
+]);
+
+/** What a token can be for. One row: the Connector. */
+export const AuthConnectResources = pgTable('AuthConnectResources', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull().unique('AuthConnectResources_identifier_unique'),
+  name: text('name').notNull(),
+  accessTokenTtl: integer('accessTokenTtl'),
+  refreshTokenTtl: integer('refreshTokenTtl'),
+  signingAlgorithm: text('signingAlgorithm'),
+  signingKeyId: text('signingKeyId'),
+  allowedScopes: text('allowedScopes').array(),
+  customClaims: jsonb('customClaims'),
+  dpopBoundAccessTokensRequired: boolean('dpopBoundAccessTokensRequired'),
+  disabled: boolean('disabled').default(false),
+  createdAt: ts('createdAt'),
+  updatedAt: ts('updatedAt'),
+  policyVersion: integer('policyVersion').default(1),
+  metadata: jsonb('metadata'),
+});
+
+export const AuthConnectClientResources = pgTable('AuthConnectClientResources', {
+  id: text('id').primaryKey(),
+  clientId: text('clientId').notNull().references(() => AuthConnectClients.clientId, { onDelete: 'cascade' }),
+  resourceId: text('resourceId').notNull().references(() => AuthConnectResources.identifier, { onDelete: 'cascade' }),
+  metadata: jsonb('metadata'),
+  createdAt: ts('createdAt'),
+}, (table) => [
+  uniqueIndex('AuthConnectClientResources_clientId_resourceId_unique').on(table.clientId, table.resourceId),
+  index('AuthConnectClientResources_resourceIdIndex').on(table.resourceId),
+]);
+
+/** Kept as hashes. */
+export const AuthConnectRefreshTokens = pgTable('AuthConnectRefreshTokens', {
+  id: text('id').primaryKey(),
+  token: text('token').notNull(),
+  clientId: text('clientId').notNull().references(() => AuthConnectClients.clientId, { onDelete: 'cascade' }),
+  sessionId: text('sessionId').references(() => AuthSessions.id, { onDelete: 'set null' }),
+  userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  referenceId: text('referenceId'),
+  authorizationCodeId: text('authorizationCodeId'),
+  resources: text('resources').array(),
+  requestedUserInfoClaims: text('requestedUserInfoClaims').array(),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  revoked: ts('revoked'),
+  rotatedAt: ts('rotatedAt'),
+  rotationReplayResponse: text('rotationReplayResponse'),
+  rotationReplayExpiresAt: ts('rotationReplayExpiresAt'),
+  authTime: ts('authTime'),
+  confirmation: jsonb('confirmation'),
+  scopes: text('scopes').array().notNull(),
+}, (table) => [
+  uniqueIndex('AuthConnectRefreshTokens_token_unique').on(table.token),
+  index('AuthConnectRefreshTokens_clientIdIndex').on(table.clientId),
+  index('AuthConnectRefreshTokens_sessionIdIndex').on(table.sessionId),
+  index('AuthConnectRefreshTokens_userIdIndex').on(table.userId),
+  index('AuthConnectRefreshTokens_authorizationCodeIdIndex').on(table.authorizationCodeId),
+]);
+
+/** Kept as hashes. server/connector/auth.ts reads these on each call. */
+export const AuthConnectAccessTokens = pgTable('AuthConnectAccessTokens', {
+  id: text('id').primaryKey(),
+  token: text('token').notNull(),
+  clientId: text('clientId').notNull().references(() => AuthConnectClients.clientId, { onDelete: 'cascade' }),
+  sessionId: text('sessionId').references(() => AuthSessions.id, { onDelete: 'set null' }),
+  userId: text('userId').references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  referenceId: text('referenceId'),
+  authorizationCodeId: text('authorizationCodeId'),
+  resources: text('resources').array(),
+  requestedUserInfoClaims: text('requestedUserInfoClaims').array(),
+  refreshId: text('refreshId').references(() => AuthConnectRefreshTokens.id, { onDelete: 'cascade' }),
+  expiresAt: ts('expiresAt').notNull(),
+  createdAt: ts('createdAt').notNull(),
+  revoked: ts('revoked'),
+  confirmation: jsonb('confirmation'),
+  scopes: text('scopes').array().notNull(),
+}, (table) => [
+  uniqueIndex('AuthConnectAccessTokens_token_unique').on(table.token),
+  index('AuthConnectAccessTokens_clientIdIndex').on(table.clientId),
+  index('AuthConnectAccessTokens_sessionIdIndex').on(table.sessionId),
+  index('AuthConnectAccessTokens_userIdIndex').on(table.userId),
+  index('AuthConnectAccessTokens_refreshIdIndex').on(table.refreshId),
+  index('AuthConnectAccessTokens_authorizationCodeIdIndex').on(table.authorizationCodeId),
+]);
+
+export const AuthConnectConsents = pgTable('AuthConnectConsents', {
+  id: text('id').primaryKey(),
+  clientId: text('clientId').notNull().references(() => AuthConnectClients.clientId, { onDelete: 'cascade' }),
+  userId: text('userId').references(() => AuthUsers.id, { onDelete: 'cascade' }),
+  referenceId: text('referenceId'),
+  resources: text('resources').array(),
+  requestedUserInfoClaims: text('requestedUserInfoClaims').array(),
+  scopes: text('scopes').array().notNull(),
+  createdAt: ts('createdAt'),
+  updatedAt: ts('updatedAt'),
+}, (table) => [
+  index('AuthConnectConsents_clientIdIndex').on(table.clientId),
+  index('AuthConnectConsents_userIdIndex').on(table.userId),
+]);
+
+/** Signed proofs an app has already used, so none works twice. */
+export const AuthConnectAssertions = pgTable('AuthConnectAssertions', {
+  id: text('id').primaryKey(),
+  expiresAt: ts('expiresAt').notNull(),
+}, (table) => [
+  index('AuthConnectAssertions_expiresAtIndex').on(table.expiresAt),
+]);

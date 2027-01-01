@@ -302,6 +302,64 @@
   display: none;
 }
 
+/* ---------- What a connected app can do ---------- */
+
+.paper-app {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--paper-line);
+}
+
+.paper-app img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.paper-app--plain {
+  color: var(--paper-quiet);
+}
+
+.paper-can {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--paper-ink);
+}
+
+.paper-can li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.paper-can svg {
+  flex: none;
+  color: var(--paper-link);
+}
+
+.paper-can--not {
+  margin-top: -4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-line);
+  color: var(--paper-quiet);
+}
+
+.paper-can--not svg {
+  color: inherit;
+}
+
 /* ---------- Fields ---------- */
 
 .paper-field {
@@ -879,6 +937,8 @@
 
   .paper-stage__stack {
     max-width: 428px;
+    /* As far down as the fanned pages reach in the middle, so they never cover the words below. */
+    min-height: 480px;
   }
 
   .paper-front {

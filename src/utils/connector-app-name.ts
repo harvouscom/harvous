@@ -8,11 +8,11 @@
  */
 
 const KNOWN_APPS = [
-  { slug: 'claude', name: 'Claude', pattern: /claude|anthropic/i },
-  { slug: 'chatgpt', name: 'ChatGPT', pattern: /chatgpt|openai/i },
-  { slug: 'grok', name: 'Grok', pattern: /grok|xai/i },
-  { slug: 'muse', name: 'Muse', pattern: /muse|meta[\s_-]?ai/i },
-  { slug: 'cursor', name: 'Cursor', pattern: /cursor/i },
+  { slug: 'claude', name: 'Claude', pattern: /claude|anthropic/i, sites: ['claude.ai', 'claude.com'] },
+  { slug: 'chatgpt', name: 'ChatGPT', pattern: /chatgpt|openai/i, sites: ['chatgpt.com', 'openai.com'] },
+  { slug: 'grok', name: 'Grok', pattern: /grok|xai/i, sites: ['grok.com', 'x.ai'] },
+  { slug: 'muse', name: 'Muse', pattern: /muse|meta[\s_-]?ai/i, sites: ['muse.ai', 'meta.ai'] },
+  { slug: 'cursor', name: 'Cursor', pattern: /cursor/i, sites: ['cursor.com'] },
 ] as const;
 
 export type ConnectorAppSlug = (typeof KNOWN_APPS)[number]['slug'] | 'app';
@@ -41,4 +41,24 @@ export function startedInFromAddedBy(addedBy: string | null | undefined): string
   const match = /^mcp-([a-z]+)$/.exec(addedBy?.trim() ?? '');
   if (!match) return null;
   return KNOWN_APPS.find((app) => app.slug === match[1])?.name ?? 'an AI app';
+}
+
+/**
+ * Which app lives at the address an app gave for coming back to. Unlike a name, which an app picks
+ * for itself, this can't be borrowed: the sign-in only ever returns to that address. Null for an app
+ * we don't know, and for one on this computer (http://localhost), which could be anything.
+ */
+export function connectorAppFromAddress(address: string): ConnectorApp | null {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return null;
+  }
+  const known = KNOWN_APPS.find(({ slug, sites }) =>
+    url.protocol === 'https:'
+      ? sites.some((site) => url.hostname === site || url.hostname.endsWith(`.${site}`))
+      : slug === 'cursor' && url.protocol === 'cursor:',
+  );
+  return known ? { slug: known.slug, name: known.name } : null;
 }

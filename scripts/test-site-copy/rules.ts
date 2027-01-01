@@ -74,6 +74,8 @@ export const LEFT_BEHIND: Record<string, readonly string[]> = {
   ],
   'Ways in, and who someone is': [
     'AuthUsers', 'AuthEmailAliases', 'AuthSessions', 'AuthAccounts', 'AuthVerifications', 'AuthPasskeys', 'ClerkUserMapping',
+    'AuthConnectClients', 'AuthConnectResources', 'AuthConnectClientResources', 'AuthConnectRefreshTokens', 'AuthConnectAccessTokens',
+    'AuthConnectConsents', 'AuthConnectAssertions',
     'ConnectorApiKeys', 'ConnectorClients', 'ConnectorPreferences', 'ConnectorUsageDays',
     'SpaceInvitations', 'SpaceInvites', 'ChurchJoinLinks', 'ChurchStaff', 'ChurchStaffInvites', 'ChurchStaffRosters',
   ],
