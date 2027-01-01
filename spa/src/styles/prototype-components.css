@@ -26590,6 +26590,17 @@ html.harvous-prototype-route button[class*='proto-'].proto-daily-passage__read {
   color: var(--pds-text-primary);
 }
 
+/* An AI app's own icon, cut to the same rounded square at any size. */
+.proto-connector-app-icon {
+  display: block;
+  flex: none;
+  border-radius: 27%;
+  object-fit: cover;
+  /* A white icon still needs an edge on a white page. */
+  outline: 1px solid var(--pds-border-soft);
+  outline-offset: -1px;
+}
+
 /* ─── Settings › Plan — the pricing card ─────────────────────────────────────
    The Plus card from harvous.com/pricing, in app tokens: a watercolour sky behind a fade
    to the page colour, the accent tile, the price large, a single list of accent checks.

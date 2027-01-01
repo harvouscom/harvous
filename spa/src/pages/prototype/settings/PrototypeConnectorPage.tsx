@@ -5,16 +5,15 @@ import { getRelativeTime } from '@/utils/date-formatting';
 import { useHasFeature } from '../../../hooks/useHasFeature';
 import { useSubscriptionStatus } from '../../../hooks/queries/useSubscriptionStatus';
 import { useConnectorStatus, type ConnectorClient } from '../../../hooks/queries/useConnectorStatus';
-import { useConnectorClientAccess } from '../../../hooks/mutations/useConnectorClientAccess';
 import {
   useCreateConnectorToken,
   useRevokeConnectorToken,
   type CreatedConnectorToken,
 } from '../../../hooks/mutations/useConnectorToken';
 import { connectorSetupMessage } from '../../../lib/connector-setup-copy';
-import { connectorAppFromClientName } from '@/utils/connector-app-name';
 import Icon from '@/components/react/Icon';
 import { AiAppMark } from './ai-app-marks';
+import { APP_ORDER, ConnectedAppsList, displayAppName, RealAppIcon, setupAppForClient } from './ConnectedApps';
 import { SettingsCopyRow, SettingsGroup, SettingsIntro, SettingsRow, SettingsShell, SettingsToggleRow } from './SettingsShell';
 import { useSetAllowStartNotes } from '../../../hooks/mutations/useConnectorPreferences';
 
@@ -101,25 +100,13 @@ const SETUP: Record<AppKey, { label: string; steps: SetupStep[] }> = {
   },
 };
 
-const APP_ORDER: AppKey[] = ['claude', 'chatgpt', 'grok', 'muse'];
-
 const TRY_ASKING = [
   'What have I written on Romans 8?',
   'Help me prepare for my group this week.',
   'Trace the theme of grace through my notes.',
 ] as const;
 
-/** Apps name themselves on connect ("Anthropic/ClaudeAI"); show the name people know. */
-export function displayAppName(raw: string): string {
-  const app = connectorAppFromClientName(raw);
-  return app.slug === 'app' && app.name === 'an AI app' ? 'Unknown app' : app.name;
-}
-
-/** The setup tab a connected app covers, or null for any other app (Cursor, a token…). */
-export function setupAppForClient(name: string): AppKey | null {
-  const slug = connectorAppFromClientName(name).slug;
-  return (APP_ORDER as readonly string[]).includes(slug) ? (slug as AppKey) : null;
-}
+export { displayAppName, setupAppForClient };
 
 /**
  * The setup tabs still worth showing: an app that is connected (and not disconnected) has
@@ -130,16 +117,6 @@ export function appsStillToSetUp(clients: readonly Pick<ConnectorClient, 'name' 
     clients.filter((c) => !c.disconnected).map((c) => setupAppForClient(c.name)).filter(Boolean),
   );
   return APP_ORDER.filter((app) => !connected.has(app));
-}
-
-/** The app's mark on its Connected row; a generic puzzle piece for apps without one. */
-function ClientMark({ client }: { client: ConnectorClient }) {
-  const app = setupAppForClient(client.name);
-  return (
-    <span className="proto-connector-client-mark" aria-hidden="true">
-      {app ? <AiAppMark app={app} size={16} /> : <Icon name={client.clientId.startsWith('token:') ? 'key' : 'puzzle-piece'} size={14} />}
-    </span>
-  );
 }
 
 function StepNumber({ n }: { n: number }) {
@@ -174,7 +151,9 @@ function AppPicker({
             onClick={() => onChange(app)}
           >
             <span className="proto-connector-app-tab">
-              <AiAppMark app={app} />
+              <RealAppIcon app={app} size={18}>
+                <AiAppMark app={app} />
+              </RealAppIcon>
               {SETUP[app].label}
             </span>
           </button>
@@ -255,11 +234,6 @@ function GrokBotToken({
   );
 }
 
-function clientSublabel(client: ConnectorClient): string {
-  if (client.disconnected) return 'Disconnected — it can no longer read your study';
-  return `Connected · last used ${getRelativeTime(new Date(client.lastUsedAt)).toLowerCase()}`;
-}
-
 export default function PrototypeConnectorPage() {
   const navigate = useNavigate();
   const connector = useHasFeature('connector');
@@ -268,7 +242,6 @@ export default function PrototypeConnectorPage() {
   // page asks the server and trusts its answer. After launch, only Plus holders ask.
   const preview = isFeatureWithheld('connector');
   const { data, isLoading, isError, isFetched } = useConnectorStatus(connector.has || preview);
-  const access = useConnectorClientAccess();
   const setAllowStartNotes = useSetAllowStartNotes();
   const [app, setApp] = useState<AppKey>('claude');
   const allowed = connector.has || (preview && Boolean(data));
@@ -334,20 +307,7 @@ export default function PrototypeConnectorPage() {
       {hasClients ? (
         <>
           <SectionLabel>Connected AI apps</SectionLabel>
-          <SettingsGroup>
-            {clients.map((client) => (
-              <SettingsRow
-                key={client.clientId}
-                leadingNode={<ClientMark client={client} />}
-                label={displayAppName(client.name)}
-                sublabel={clientSublabel(client)}
-                value={client.disconnected ? 'Allow again' : 'Disconnect'}
-                trailing="none"
-                disabled={access.isPending}
-                onClick={() => access.mutate({ clientId: client.clientId, disconnected: !client.disconnected })}
-              />
-            ))}
-          </SettingsGroup>
+          <ConnectedAppsList clients={clients} />
           {data && data.usage.today > 0 ? (
             <p className="pds-caption" style={{ color: 'var(--pds-text-secondary)', margin: '-8px 0 20px' }}>
               {data.usage.today.toLocaleString('en-US')} of {data.usage.dailyLimit.toLocaleString('en-US')} requests
