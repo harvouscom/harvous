@@ -19,12 +19,17 @@ export function databaseUrl(env: Env = process.env): string | undefined {
   return planetScaleRuntimeUrl(env.PLANETSCALE_DATABASE_URL);
 }
 
+/**
+ * An address for postgres.js, which would pass the libpq-only `sslrootcert` to the server, and the
+ * server refuses the connection. `sslmode=verify-full`, which stays, already checks the certificate.
+ */
+export function withoutRootCert(connectionUri: string): string {
+  return connectionUri.trim().replace(/([?&])sslrootcert=[^&]*(&|$)/, (_, before, after) => (after ? before : ''));
+}
+
 /** PlanetScale's own connection URI, adjusted for postgres.js and the API's pool. */
 export function planetScaleRuntimeUrl(connectionUri: string): string {
-  const url = new URL(connectionUri.trim());
-  // A libpq-only setting. postgres.js would pass it to the server, which refuses the connection.
-  // `sslmode=verify-full`, which stays, already checks the certificate against Node's own list.
-  url.searchParams.delete('sslrootcert');
+  const url = new URL(withoutRootCert(connectionUri));
   url.searchParams.set('sslmode', 'verify-full');
   // The pooler. A deploy briefly runs two API machines, and the smallest server has few connections.
   url.port = '6432';

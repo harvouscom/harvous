@@ -3,6 +3,7 @@
  * Env: SUPABASE_DIRECT_URL (direct connection, port 5432).
  */
 import { defineConfig } from 'drizzle-kit';
+import { withoutRootCert } from './server/db/url';
 
 const url = process.env.SUPABASE_DIRECT_URL;
 
@@ -15,6 +16,6 @@ export default defineConfig({
   schema: './server/db/schema.ts',
   out: './drizzle',
   dbCredentials: {
-    url,
+    url: withoutRootCert(url),
   },
 });

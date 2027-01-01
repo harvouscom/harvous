@@ -9,6 +9,7 @@
  */
 import 'dotenv/config';
 import postgres from 'postgres';
+import { withoutRootCert } from '../server/db/url';
 
 /** All public base tables and whether RLS is currently enabled. */
 const publicTablesQuery = (sql: postgres.Sql) => sql<
@@ -30,7 +31,7 @@ async function main() {
     process.exit(1);
   }
 
-  const sql = postgres(url, { max: 1, connect_timeout: 30 });
+  const sql = postgres(withoutRootCert(url), { max: 1, connect_timeout: 30 });
   try {
     const tables = await publicTablesQuery(sql);
     const needsRls = tables.filter((t) => !t.rls_enabled);

@@ -27,7 +27,8 @@ jobs:
 
       # Refuses if the address is the live database (server/utils/require-db-target.ts).
       - name: Bring the test database's tables up to date
-        run: npm run db:push -- --force
+        # Called directly because `npm run db:push -- --force` hands --force to the second command.
+        run: npx tsx server/scripts/db-push-guarded.ts --force && npm run db:rls
         env:
           SUPABASE_DIRECT_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
 
