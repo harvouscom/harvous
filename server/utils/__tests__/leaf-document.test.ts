@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { loadInterleaf, type InterleafEngine } from 'interleaf';
 import bibleChapters from '../../../src/data/bible-chapters.json';
 import deuterocanonChapters from '../../../src/data/deuterocanon-chapters.json';
@@ -12,16 +12,6 @@ import {
   type LeafLabel,
   type LeafNoteInput,
 } from '../leaf-document';
-
-// jsdom's encoder hands back another realm's Uint8Array, which the package doesn't recognize. Hoisted
-// because it makes its encoder on import.
-vi.hoisted(() => {
-  globalThis.TextEncoder = class extends TextEncoder {
-    encode(text = '') {
-      return Uint8Array.from(super.encode(text));
-    }
-  };
-});
 
 let interleaf: InterleafEngine;
 beforeAll(async () => {
@@ -303,10 +293,12 @@ describe('tags', () => {
   });
 
   it('keeps every tag the reader chose that the format can spell, and counts the rest', async () => {
-    expect(await tagsOf([mine('Romans'), mine("God's Word!"), mine('Café')])).toEqual({
-      tags: ['#cafe', '#gods-word', '#romans'], lost: 0,
-    });
-    expect(await tagsOf([mine('은혜'), mine('grace')])).toEqual({ tags: ['#grace'], lost: 1 });
+    // The second Café is decomposed, as a Mac types it.
+    const labels = [mine('Romans'), mine("God's Word!"), mine('Caf\u00e9'), mine('Cafe\u0301'), mine('은혜'), mine('हर्ष')];
+    const { tags, lost } = await tagsOf(labels);
+    expect([...tags!].sort()).toEqual(['#caf\u00e9', '#gods-word', '#romans', '#हर्ष', '#은혜'].sort());
+    expect(lost).toBe(0);
+    expect(await tagsOf([mine('🌿'), mine('grace')])).toEqual({ tags: ['#grace'], lost: 1 });
   });
 });
 
@@ -384,6 +376,9 @@ describe('who wrote it, and once', () => {
     // Decomposed, as a Mac types it.
     ['Jose\u0301', 'human:"Jos\u00e9"'],
     ['नेहा', 'human:"नेहा"'],
+    ['हर्ष', 'human:"हर्ष"'],
+    // A mark Interleaf doesn't know.
+    ['Ana\u0488', 'human:Ana'],
   ])('signs an empty file by %j', async (author, actor) => {
     expect((await build({ author })).content).toContain(`by ${actor}\n`);
   });

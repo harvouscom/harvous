@@ -17,7 +17,7 @@ export interface LeafSummary {
     highlights: number;
     /** Notes that were the same as another at that passage, and older copies of one plan or shared note. */
     duplicates: number;
-    /** Distinct tags `.leaf` can't spell: its tags are ASCII, so 은혜 has no form there. */
+    /** Distinct tags `.leaf` has no way to write, such as one that is only an emoji. */
     tags: number;
   };
 }
@@ -38,7 +38,7 @@ export function describeLeafDownload(filename: string, summary: LeafSummary | nu
     verseOnly > 0 && count(verseOnly, 'saved verse you had not written on', 'saved verses you had not written on'),
     highlights > 0 && count(highlights, 'highlight'),
     duplicates > 0 && count(duplicates, 'repeated note'),
-    tags > 0 && count(tags, 'tag the format has no letters for', 'tags the format has no letters for'),
+    tags > 0 && count(tags, 'tag the format cannot write', 'tags the format cannot write'),
   ].filter(Boolean);
 
   const held = `Downloaded ${count(summary.notes, 'note')} and ${count(summary.highlights, 'verse highlight')} (${filename}).`;

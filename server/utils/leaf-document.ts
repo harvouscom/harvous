@@ -105,8 +105,8 @@ const DANIEL_ADDITIONS: Record<number, string> = { 13: 'SUS', 14: 'BEL' };
  * Every passage a Harvous reference names, or none when Interleaf has no address for it (its canon
  * has one numbering, so Sirach 1:35 is a verse in our NABRE and an error there).
  *
- * Our detector settles the book, because it knows the names people type ("Song of Songs",
- * "I John"). `parseRef` settles everything after it, bounds included.
+ * Our detector settles the book, in the name our Bible text is stored under. `parseRef` settles
+ * everything after it, bounds included.
  */
 export function parsePassages(leaf: InterleafEngine, reference: string): LeafPassage[] {
   const parsed = parseScriptureReference(reference);
@@ -356,10 +356,11 @@ const BOOK_NAMES = new Set(
 /** Tags that name someone or somewhere, which Harvous also picks up from the verses a note links to. */
 const ENTITY_CATEGORIES = new Set(['character', 'place']);
 
-/** Null when the tag has no `.leaf` form at all (Interleaf's tags are ASCII). */
+/** Null when the tag has no `.leaf` form at all, as when it is only an emoji. */
 function leafTag(leaf: InterleafEngine, name: string): string | null {
-  // Folded first: on its own `normalizeTag` turns "Café" into `#caf` and "God's" into `#god-s`.
-  return leaf.normalizeTag(name.normalize('NFKD').replace(/[\u0300-\u036f'’]/g, ''));
+  // Composed first, as the spec asks of writers: `normalizeTag` leaves a Mac's "é" in two pieces,
+  // which reads as a different tag from the one typed anywhere else.
+  return leaf.normalizeTag(name.normalize('NFC'));
 }
 
 /** Labels that say something about the note. Books are its `@REF`; a name has to be in the reader's words. */
@@ -375,16 +376,23 @@ function meaningfulLabels(leaf: InterleafEngine, labels: LeafLabel[], prose: str
 }
 
 /**
- * A name Interleaf accepts: letters, digits and a little punctuation. Anything else in an actor
- * voids the whole file, and `serialize` writes it without complaint.
+ * A name Interleaf accepts: letters with their marks, digits and a little punctuation. Anything else
+ * in an actor voids the whole file, and `serialize` writes it without complaint.
  */
-function actorName(name: string): string | null {
-  const clean = name
-    .normalize('NFC')
-    .replace(/[^\p{Alphabetic}\p{N}\s.,&'’_-]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return /[\p{L}\p{N}]/u.test(clean) ? clean : null;
+function actorName(leaf: InterleafEngine, name: string): string | null {
+  const without = (rejected: RegExp): string =>
+    name
+      .normalize('NFC')
+      .replace(rejected, '')
+      // A mark with no letter under it, which the line above can leave behind.
+      .replace(/(?<![\p{L}\p{N}\p{M}])\p{M}+/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const clean = without(/[^\p{Alphabetic}\p{M}\p{N}\s.,&'’_-]/gu);
+  if (!/[\p{L}\p{N}]/u.test(clean)) return null;
+  // Its list of marks leaves out a few rare ones, and losing a mark beats losing the file.
+  const accepted = leaf.parse(`by human:"${clean}"\n`).diagnostics.length === 0;
+  return accepted ? clean : without(/[^\p{Alphabetic}\p{N}\s.,&'’_-]/gu);
 }
 
 const HARVOUS_ACTOR = 'source:harvous';
@@ -433,7 +441,7 @@ export async function buildLeafDocument(
     highlights: 0,
     leftOut: { noVerse: 0, locked: 0, verseOnly: 0, highlights: 0, duplicates: 0, tags: 0 },
   };
-  const reader = `human:${actorName(input.author) ?? 'me'}`;
+  const reader = `human:${actorName(leaf, input.author) ?? 'me'}`;
   const artifacts: Artifact[] = [];
   const add = (artifact: Draft<Artifact>, date: string | null, by = reader) => {
     const [actorKind, ...id] = by.split(':');
@@ -538,7 +546,7 @@ export async function buildLeafDocument(
       note.writtenBy && 'harvous' in note.writtenBy
         ? HARVOUS_ACTOR
         : note.writtenBy
-          ? `human:${actorName(note.writtenBy.name) ?? 'unknown'}`
+          ? `human:${actorName(leaf, note.writtenBy.name) ?? 'unknown'}`
           : reader;
     const linkedBody = prose.linkText(body);
     const linkedHeading = heading ? prose.linkText(`**${heading}**`) : '';

@@ -7,7 +7,7 @@ describe('describeLeafDownload', () => {
   it('says what was left out, and only that', () => {
     expect(
       describeLeafDownload('n.leaf', { notes: 12, highlights: 1, leftOut: { ...nothing, noVerse: 3, locked: 1, duplicates: 2, tags: 1 } }),
-    ).toBe('Downloaded 12 notes and 1 verse highlight (n.leaf). Left out: 3 notes with no verse, 1 locked note, 2 repeated notes, 1 tag the format has no letters for.');
+    ).toBe('Downloaded 12 notes and 1 verse highlight (n.leaf). Left out: 3 notes with no verse, 1 locked note, 2 repeated notes, 1 tag the format cannot write.');
     expect(describeLeafDownload('n.leaf', { notes: 1, highlights: 0, leftOut: nothing })).toBe(
       'Downloaded 1 note and 0 verse highlights (n.leaf).',
     );
