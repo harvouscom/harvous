@@ -1881,13 +1881,13 @@ export const EmailContacts = pgTable('EmailContacts', {
 // ─── Emails (what the admin writes to the email list) ──────────────────────────
 
 /**
- * One row per email written in Admin › Emails: drafts now, and what went out once sending is on.
+ * One row per email written in Admin › Emails: drafts, and what went out.
  * `body` is the editor's document, drawn by src/utils/email-blocks.ts.
- * On a database that predates it: server/db/manual/create-emails.sql.
+ * On a database that predates it: server/db/manual/create-emails.sql, then add-email-sending.sql.
  */
 export const Emails = pgTable('Emails', {
   id: text('id').primaryKey(),
-  /** 'draft' | 'sent'. A sent email never changes; duplicate it to use it again. */
+  /** 'draft' | 'preparing' | 'scheduled' | 'sent' (server/utils/email-sender.ts). Only a draft can change. */
   status: text('status').notNull().default('draft'),
   subject: text('subject').notNull().default(''),
   preview: text('preview').notNull().default(''),
@@ -1901,6 +1901,16 @@ export const Emails = pgTable('Emails', {
   sentAt: ts('sentAt'),
   /** How many people it went to. */
   sentTo: integer('sentTo'),
+  /** When it goes out, once approved. */
+  sendAt: ts('sendAt'),
+  /** The send under way. `quiet`: contact ids of members who had been away, dropped after a week. */
+  sending: jsonb('sending').$type<{ attempt: string; segmentId?: string; broadcastId?: string; quiet?: string[]; stopped?: boolean; problem?: string }>(),
+  /** Totals with no names, and rough: inboxes hide pictures, load them early, and check links. */
+  opens: integer('opens').notNull().default(0),
+  presses: integer('presses').notNull().default(0),
+  /** Of the members it went to who had been away a week, how many were back within a week. */
+  away: integer('away'),
+  cameBack: integer('cameBack'),
   createdAt: ts('createdAt').notNull(),
   updatedAt: ts('updatedAt').notNull(),
 }, (table) => [

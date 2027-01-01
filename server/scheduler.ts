@@ -21,6 +21,8 @@ import { createPurgeSharedSpacesHandler } from './purge-shared-spaces';
 import { runReminderTick } from './utils/push-reminders';
 import { runChurchPublishTick } from './utils/church-publish-push';
 import { runChurchContentTick } from './utils/church-content';
+import { settleEmails } from './utils/email-sender';
+import { resendKey } from './utils/resend';
 import { runChurchReviewNudgeTick } from './utils/church-content-push';
 
 /** Netlify ran both at 00:00 UTC (`schedule = "@daily"`). Keep that. */
@@ -69,7 +71,7 @@ const HOURLY_JOBS: Job[] = [
 ];
 
 /**
- * Every five minutes: scheduled church material. A pastor who sets "Sunday 8:00" means 8:00, and
+ * Every five minutes: emails that have gone out, and scheduled church material. A pastor who sets "Sunday 8:00" means 8:00, and
  * the hourly tick would make it 9:05. Cheap when idle — one indexed read of due rows.
  */
 const FREQUENT_INTERVAL_MS = 5 * 60_000;
@@ -81,6 +83,11 @@ async function runFrequent(): Promise<void> {
     if (published || failed) console.log(`[scheduler] church-content published ${published}, failed ${failed}`);
   } catch (error) {
     console.error('[scheduler] church-content failed:', error instanceof Error ? error.message : String(error));
+  }
+  try {
+    if (resendKey()) await settleEmails();
+  } catch (error) {
+    console.error('[scheduler] emails failed:', error instanceof Error ? error.message : String(error));
   }
 }
 

@@ -22,6 +22,7 @@ const LIVE_ONLY = [
   'HARVOUS_SITE_INTAKE_SECRET',
   'HERESMYCHURCH_PARTNER_API_KEY',
   'KWS_API_KEY',
+  'RESEND_API_KEY',
 ] as const;
 
 /** Why this machine must not start as the test site, or an empty list. */

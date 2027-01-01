@@ -12,8 +12,9 @@
  * import again right before the first mailing from this list.
  */
 import { randomUUID } from 'node:crypto';
-import { db, EmailContacts, UserMetadata, getTableColumns, and, eq, isNotNull, ne, or, sql } from '../db';
+import { db, EmailContacts, UserMetadata, getTableColumns, and, eq, isNotNull, lt, ne, or, sql } from '../db';
 import { isPgUndefinedRelation } from './pg-undefined-relation';
+import { forgetAtResend, welcomeBackAtResend } from './resend';
 
 export type ContactStatus = 'subscribed' | 'unconfirmed' | 'unsubscribed' | 'bounced';
 type Contact = typeof EmailContacts.$inferSelect;
@@ -101,6 +102,7 @@ export function memberContact(person: Person, mine: Contact | undefined, there: 
 export async function personJoinedOrChanged(person: Person): Promise<void> {
   const email = normalizeEmail(person.email);
   if (!person.userId || !email) return;
+  let left: string | undefined;
   try {
     await db.transaction(async (tx) => {
       // Joining and changing can arrive together. One at a time, for this person and this address.
@@ -110,6 +112,7 @@ export async function personJoinedOrChanged(person: Person): Promise<void> {
       const there = rows.find((row) => row.email === email);
       const next = memberContact(person, mine, there, new Date());
       if (mine && mine.id !== next.id) await tx.delete(EmailContacts).where(eq(EmailContacts.id, mine.id));
+      if (mine && mine.email !== next.email) left = mine.email;
       const { id, ...values } = next;
       if (rows.some((row) => row.id === id)) await tx.update(EmailContacts).set(values).where(eq(EmailContacts.id, id));
       else await tx.insert(EmailContacts).values(next);
@@ -119,6 +122,16 @@ export async function personJoinedOrChanged(person: Person): Promise<void> {
     if (isPgUndefinedRelation(error, 'EmailContacts')) return console.warn('[email-contacts] EmailContacts does not exist yet');
     throw error;
   }
+  // The address they left behind. Ours is the list, so this can't hold anybody up.
+  if (left) await forgetAtResend(left).catch((error) => console.error('[email-contacts] old address still at Resend', error));
+}
+
+/** Resend says somebody unsubscribed, or their address doesn't work. Old news never undoes a newer yes. */
+export async function personStopped(email: string, status: 'unsubscribed' | 'bounced', when: Date): Promise<void> {
+  await db
+    .update(EmailContacts)
+    .set({ status, statusChangedAt: when, updatedAt: new Date() })
+    .where(and(eq(EmailContacts.email, normalizeEmail(email)), status === 'bounced' ? eq(EmailContacts.status, 'subscribed') : ne(EmailContacts.status, 'unsubscribed'), lt(EmailContacts.statusChangedAt, when)));
 }
 
 /** The row for somebody who asked for the newsletter and confirmed it: the one way back from a stop. */
@@ -151,11 +164,13 @@ export async function personConfirmedNewsletter(email: string, page: string): Pr
     if (have) await tx.update(EmailContacts).set(values).where(eq(EmailContacts.id, id));
     else await tx.insert(EmailContacts).values({ id, ...values });
   });
+  await welcomeBackAtResend(address);
 }
 
-/** Somebody deleted their account. Their address and everything kept with it goes. */
+/** Somebody deleted their account. Their address and everything kept with it goes, here and at Resend. */
 export async function personLeft(userId: string): Promise<void> {
-  await db.delete(EmailContacts).where(eq(EmailContacts.userId, userId));
+  const gone = await db.delete(EmailContacts).where(eq(EmailContacts.userId, userId)).returning({ email: EmailContacts.email });
+  for (const { email } of gone) await forgetAtResend(email);
 }
 
 // ── Bringing the list over from Audienceful ──
