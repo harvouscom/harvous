@@ -7,12 +7,12 @@ html.harvous-prototype-route [class*='proto-'] button .proto-settings-list-row__
   fill: currentColor !important;
 }
 
-/* Account edit-photo badge — white pencil on the accent dot (beats blanket button + svg/path rules) */
+/* Account edit-photo badge — ink pencil on its grey dot (beats blanket button + svg/path rules) */
 html.harvous-prototype-route button .proto-account-photo-badge,
 html.harvous-prototype-route button .proto-account-photo-badge svg,
 html.harvous-prototype-route button .proto-account-photo-badge path {
-  color: #fff !important;
-  fill: #fff !important;
+  color: var(--pds-text-primary) !important;
+  fill: currentColor !important;
 }
 
 /* Secondary pill buttons stay theme-aware (not on-accent) */
