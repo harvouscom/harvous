@@ -4,7 +4,7 @@
  * Covers never change with the sort. Only the order does, and in Year they turn to show their spines.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import Icon from '@/components/react/Icon';
+import Icon, { type IconName } from '@/components/react/Icon';
 import type { ScriptureIndexBook } from '../../hooks/queries/usePrototypeSpaceScriptureIndex';
 import { formatServiceTime } from '../../lib/church-services';
 import { parseLocalDateInput } from '../../lib/proto-date-picker';
@@ -97,6 +97,21 @@ function Standing({ notebook, now, onOpen }: { notebook: Notebook; now: Date; on
   );
 }
 
+/** A dashed place on a new shelf, for what could stand there. */
+export type OpenPlace = { id: string; icon: IconName; title: string; line: string; onOpen: () => void };
+
+function Waiting({ place }: { place: OpenPlace }) {
+  return (
+    <button type="button" className="h4-standing" onClick={place.onOpen}>
+      <span className="h4-standing__cover">
+        <span className="h4-blank" aria-hidden><Icon name={place.icon} size={18} /></span>
+      </span>
+      <span className="h4-standing__title">{place.title}</span>
+      <span className="h4-standing__line">{place.line}</span>
+    </button>
+  );
+}
+
 function NewNotebook({ onNew }: { onNew: () => void }) {
   return (
     <button type="button" className="h4-standing" onClick={onNew}>
@@ -159,12 +174,15 @@ export default function Shelf({
   now,
   onOpen,
   onNew,
+  places = [],
 }: {
   notebooks: Notebook[];
   scriptureBooks: ScriptureIndexBook[];
   now: Date;
   onOpen: (notebook: Notebook) => void;
   onNew: () => void;
+  /** On a new shelf these stand in for the plain New. */
+  places?: OpenPlace[];
 }) {
   const ref = useRef<HTMLElement>(null);
   const columns = useColumns(ref);
@@ -180,10 +198,12 @@ export default function Shelf({
 
   const books = useMemo(() => new Map(scriptureBooks.map((b) => [b.bookOrder, b.noteCount])), [scriptureBooks]);
   const standing = (items: Notebook[], withNew = false) =>
-    rowsOf<Notebook | null>(withNew ? [...items, null] : items, columns).map((row, i) => (
+    rowsOf<Notebook | OpenPlace | null>(withNew ? [...items, ...(places.length ? places : [null])] : items, columns).map((row, i) => (
       <Board key={i} columns={columns}>
         {row.map((n) =>
-          n ? (
+          n && 'onOpen' in n ? (
+            <Waiting key={n.id} place={n} />
+          ) : n ? (
             <Standing key={n.id} notebook={n} now={now} onOpen={onOpen} />
           ) : (
             <NewNotebook key="new" onNew={onNew} />

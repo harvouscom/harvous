@@ -13,6 +13,7 @@ import { formatServiceTime, type ChurchContextCard } from '../../lib/church-serv
 import { parseLocalDateInput } from '../../lib/proto-date-picker';
 import { normalizeFolderKey } from '@/utils/note-folder-display';
 import { canonicalBookOrderMap } from '@/utils/scripture-passage-drill';
+import { starterOf } from './starters';
 
 export const COVERS = ['orange', 'pink', 'ink', 'purple', 'ochre', 'blue', 'green'] as const;
 export type Cover = (typeof COVERS)[number];
@@ -190,9 +191,12 @@ export function buildNotebooks({ navigation, threads, plans, folders, gatherings
 
   for (const folder of folders) {
     const id = folderId(folder.name);
+    const starter = starterOf(folder.name, folder.pages);
+    const started = folder.pages.length;
     notebooks.push({
-      id, title: folder.name, cover: coverFor(null, id), glyph: glyphFor(folder.name, id), next: null,
-      line: pagesLabel(folder.pages.length), who: you, pages: folder.pages.length, fresh: 0,
+      id, title: folder.name, cover: starter?.cover ?? coverFor(null, id), glyph: starter?.glyph ?? glyphFor(folder.name, id),
+      next: null,
+      line: starter?.pages.length ? `${Math.min(started, starter.pages.length)} of ${starter.pages.length}` : pagesLabel(started), who: you, pages: folder.pages.length, fresh: 0,
       year: yearOf(folder.updatedAt), book: bookIn(folder.name), target: { kind: 'folder', id, name: folder.name },
     });
   }
@@ -282,11 +286,13 @@ export function usualPages(notebooks: Notebook[]): number {
  * holds it, and on the year's when none does.
  */
 export function notebooksOfPage({
-  noteId, spaceId, navigation, threads, folders, openedFrom, now,
+  noteId, spaceId, navigation, threads, folders, openedFrom, startedIn = null, now,
 }: Pick<ShelfInput, 'navigation' | 'threads' | 'folders' | 'now'> & {
   noteId: string | null;
   spaceId: string | null;
   openedFrom: string | null;
+  /** The folder a page that is not saved yet was started in. */
+  startedIn?: string | null;
 }): { cover: Notebook; others: Notebook[] } {
   const all = buildNotebooks({ navigation, threads, folders, plans: [], gatherings: [], noteCount: 0, now });
   const bare = (id: string) => id.replace(/^space_/, '');
@@ -303,6 +309,7 @@ export function notebooksOfPage({
   const holding = all.filter(holds);
   const year = all.find((n) => n.target.kind === 'all-notes')!;
   const from = openedFrom === 'year' ? year : holding.find((n) => n.id === openedFrom);
-  const cover = shared ?? from ?? holding[0] ?? year;
+  const begun = noteId || !startedIn ? undefined : all.find((n) => n.target.kind === 'folder' && n.target.name === startedIn);
+  const cover = shared ?? begun ?? from ?? holding[0] ?? year;
   return { cover, others: holding.filter((n) => n !== cover) };
 }

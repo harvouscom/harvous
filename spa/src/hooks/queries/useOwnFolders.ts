@@ -5,7 +5,7 @@ import { normalizePrototypeApiSpaceId } from '../../utils/prototype-space-api-id
 import { useAuthReady } from '../useAuthReady';
 import { usePrototypeHomeSpaceId } from '../usePrototypeHomeSpaceId';
 
-export type OwnFolderPage = { id: string; title: string | null; content: string | null; updatedAt: string | null };
+export type OwnFolderPage = { id: string; title: string | null; content: string | null; startedFrom?: string | null; updatedAt: string | null };
 export type OwnFolder = { name: string; updatedAt: string | null; pages: OwnFolderPage[] };
 
 /** Under the home space, so whatever refreshes what is drawn from your notes refreshes this too. */

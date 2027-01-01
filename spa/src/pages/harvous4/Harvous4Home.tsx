@@ -37,7 +37,11 @@ import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useHomeSurfaceData } from '../prototype/use-home-surface-data';
 import { useServiceNote } from '../prototype/use-service-note';
 import { Screen, TopBar } from './Screen';
-import Shelf from './Shelf';
+import FirstLine from './FirstLine';
+import NewNotebook, { type StartAt } from './NewNotebook';
+import Shelf, { type OpenPlace } from './Shelf';
+import { trying } from './try';
+import { useGoToPlace } from './settings/useGoToPlace';
 import Today, { type TodayGathering, type TodayLine } from './Today';
 import { buildNotebooks, coverFor, FOLDERS_ON_SHELF, whenLabel, type Notebook } from './shelf';
 import { NOTEBOOK_PARAM } from './open-notebook';
@@ -200,6 +204,7 @@ export default function Harvous4Home() {
   }
 
   const days = useMemo(() => buildStudyFeedDays(feed.items, now), [feed.items, now]);
+  const [starting, setStarting] = useState<StartAt | null>(null);
   const [index, setIndex] = useState(0);
   const at = Math.min(index, Math.max(0, days.length - 1));
   const turnTo = (next: number) => {
@@ -222,6 +227,23 @@ export default function Harvous4Home() {
   const firstName = user?.firstName?.trim() ?? '';
   const ready = home.contentReady && !feed.isPending;
 
+  const { toPage } = useGoToPlace();
+  const tryFirst = trying('first-day');
+  const firstDay = tryFirst || (ready && notes.ready && notes.notes.length === 0 && !folders?.length);
+  const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : notebooks;
+  /* Until three notebooks stand here, the shelf shows what else could. */
+  const places: OpenPlace[] = [];
+  if (shelf.length < 3) {
+    const has = (kind: Notebook['who']['kind']) => shelf.some((n) => n.who.kind === kind);
+    if (!has('people')) {
+      places.push({ id: 'friend', icon: 'user-group', title: 'With a friend', line: 'Send one link', onOpen: () => setStarting('together') });
+    }
+    if (!has('church')) {
+      places.push({ id: 'church', icon: 'church', title: 'From church', line: 'Find yours', onOpen: () => toPage('church', false) });
+    }
+    places.push({ id: 'study', icon: 'plus', title: 'A new study', line: 'Pick a book', onOpen: () => setStarting('start') });
+  }
+
   return (
     <Screen>
       <TopBar />
@@ -230,18 +252,19 @@ export default function Harvous4Home() {
       ) : (
         <div className="h4-home">
           <div className="h4-home__today">
-            <h1 className="h4-hello">
-              {greetingForHour(now.getHours())}
+            <h1 className={`h4-hello${firstDay ? ' h4-hello--first' : ''}`}>
+              {firstDay ? 'Welcome' : greetingForHour(now.getHours())}
               {firstName ? `, ${firstName}` : ''}.
             </h1>
+            {firstDay ? <p className="h4-hello__line">Start with one line.</p> : null}
             <Today
               day={days[at]}
-              behind={days.slice(at + 1, at + 3)}
+              behind={firstDay ? [] : days.slice(at + 1, at + 3)}
               isToday={at === 0}
               onTurn={(back) => turnTo(at + back)}
               onToday={() => setIndex(0)}
               endEdge={
-                feed.hasNextPage ? (
+                firstDay ? null : feed.hasNextPage ? (
                   <button
                     type="button"
                     className="h4-today__edge h4-today__edge--1"
@@ -259,21 +282,23 @@ export default function Harvous4Home() {
                   </button>
                 ) : null
               }
-              gathering={gathering}
+              gathering={tryFirst ? null : gathering}
               votd={home.votd ?? null}
               homeSpaceId={homeSpaceId}
               notes={notes.notes}
-              lines={lines.slice(0, MAX_LINES)}
+              lines={firstDay ? [] : lines.slice(0, MAX_LINES)}
+              firstLine={firstDay ? <FirstLine homeSpaceId={homeSpaceId} reference={home.votd?.reference ?? null} /> : null}
               onOpenMoment={openMoment}
             />
           </div>
           <div className="h4-home__shelf">
             <Shelf
-              notebooks={notebooks}
+              notebooks={shelf}
+              places={places}
               scriptureBooks={scripture.data ?? []}
               now={now}
               onOpen={openNotebook}
-              onNew={() => organize?.openCreateThread()}
+              onNew={() => setStarting('start')}
             />
             <footer className="h4-foot">
               <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
@@ -286,6 +311,7 @@ export default function Harvous4Home() {
           </div>
         </div>
       )}
+      {starting ? <NewNotebook startAt={starting} onClose={() => setStarting(null)} /> : null}
     </Screen>
   );
 }

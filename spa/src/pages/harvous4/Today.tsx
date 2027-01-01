@@ -88,6 +88,7 @@ export default function Today({
   homeSpaceId,
   notes,
   lines,
+  firstLine = null,
   onOpenMoment,
 }: {
   day: StudyFeedDay;
@@ -104,6 +105,8 @@ export default function Today({
   homeSpaceId: string | null;
   notes: SpaceNoteRow[];
   lines: TodayLine[];
+  /** On the first day, the place to write, in the page itself. */
+  firstLine?: ReactNode;
   onOpenMoment: (item: StudyFeedItem) => void;
 }) {
   return (
@@ -148,6 +151,7 @@ export default function Today({
               </div>
             ) : null}
             {votd ? <Passage votd={votd} homeSpaceId={homeSpaceId} notes={notes} /> : null}
+            {firstLine}
             {lines.length ? (
               <ul className="h4-lines">
                 {lines.map((line) => (
@@ -155,7 +159,7 @@ export default function Today({
                 ))}
               </ul>
             ) : null}
-            {!gathering && !votd && lines.length === 0 ? (
+            {!gathering && !votd && !firstLine && lines.length === 0 ? (
               <p className="h4-page__quiet">Nothing waiting. Open a notebook and write.</p>
             ) : null}
           </>

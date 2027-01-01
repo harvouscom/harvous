@@ -6,6 +6,7 @@ import { useOwnFolders } from '../../hooks/queries/useOwnFolders';
 import { usePrototypeStudyThreads } from '../../hooks/queries/usePrototypeStudyThreads';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
 import { useSwitchToSpace } from '../../hooks/useSwitchToSpace';
+import { useProtoShell } from '../../layouts/proto-shell-context';
 import { parentForSpace } from '../../layouts/proto-location';
 import { normalizePrototypeApiSpaceId } from '../../utils/prototype-space-api-id';
 import { NOTEBOOK_PARAM, openedFrom } from './open-notebook';
@@ -13,11 +14,12 @@ import { notebooksOfPage, type Notebook } from './shelf';
 
 export function useNotebooksOfPage(noteId: string | null, spaceId: string | null) {
   const { homeSpaceId } = usePrototypeHomeSpaceId();
+  const { composeSeed } = useProtoShell();
   const navigation = useNavigation().data;
   const threads = usePrototypeStudyThreads(homeSpaceId ?? undefined).data ?? [];
   const folders = useOwnFolders().data ?? [];
   return {
-    ...notebooksOfPage({ noteId, spaceId, navigation, threads, folders, openedFrom: openedFrom(), now: new Date() }),
+    ...notebooksOfPage({ noteId, spaceId, navigation, threads, folders, openedFrom: openedFrom(), startedIn: composeSeed?.primaryCollection, now: new Date() }),
     threads,
     folders,
   };

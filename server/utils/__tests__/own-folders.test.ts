@@ -33,6 +33,6 @@ describe('which folders are notebooks', () => {
 
   it('reads only your own notes', () => {
     const source = readFileSync(resolve(process.cwd(), 'server/routes/notebooks.ts'), 'utf8');
-    expect(source.split('.from(').length).toBe(source.split('serId, userId)').length);
+    expect(source.split(/\.from\(|\.update\(Notes\)/).length).toBe(source.split('serId, userId)').length);
   });
 });
