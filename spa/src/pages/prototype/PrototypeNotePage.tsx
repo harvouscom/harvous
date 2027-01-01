@@ -154,6 +154,7 @@ import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
 
 const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
 const Harvous4PageFoot = HARVOUS_4 ? lazy(() => import('../harvous4/PageFoot')) : null;
+const Harvous4FacingPage = HARVOUS_4 ? lazy(() => import('../harvous4/FacingPage')) : null;
 const Harvous4PageDate = HARVOUS_4 ? lazy(() => import('../harvous4/PageDate')) : null;
 
 const DRAFT_NOTE_ID = 'note_draft';
@@ -3425,6 +3426,16 @@ export default function PrototypeNotePage() {
                 </Suspense>
               ) : null}
               </div>
+              {Harvous4FacingPage && !parkedBehindReader ? (
+                <Suspense fallback={null}>
+                  <Harvous4FacingPage
+                    noteId={isDraft ? null : noteId}
+                    isOwn={isDraft || isOwnNote}
+                    title={note?.title?.trim() || 'this page'}
+                    spaceId={effectiveSpaceId || null}
+                  />
+                </Suspense>
+              ) : null}
             </div>
           </SubtleContentMount>
         </div>

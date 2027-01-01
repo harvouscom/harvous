@@ -7,10 +7,13 @@ import { buildVotdScripturePillHtml } from '../../lib/votd-scripture-pill-html';
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Each line as it was typed, as words and never as code. */
+export const typedHtml = (text: string) =>
+  text.trim().split(/\n+/).filter(Boolean).map((line) => `<p>${escape(line.trim())}</p>`).join('');
+
 /** The passage it answers, then each line as it was typed. */
 export function firstPageHtml(text: string, reference: string | null, translation: string): string {
-  const lines = text.trim().split(/\n+/).map((line) => `<p>${escape(line.trim())}</p>`).join('');
-  return `${reference ? buildVotdScripturePillHtml(reference, translation) : ''}${lines}`;
+  return `${reference ? buildVotdScripturePillHtml(reference, translation) : ''}${typedHtml(text)}`;
 }
 
 export default function FirstLine({ homeSpaceId, reference }: { homeSpaceId: string | null; reference: string | null }) {
