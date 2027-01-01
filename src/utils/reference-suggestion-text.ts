@@ -9,6 +9,7 @@
  */
 import { lookupWord, type EastonCategory } from '../../spa/src/hooks/useEastonsSlugIndex';
 import { getBookNameVariations } from '@/utils/scripture-detector';
+import { stripFootnoteMarkers } from '@/utils/strip-footnote-markers';
 import {
   isCapitalizedToken,
   shouldSkipPersonNameContext,
@@ -225,6 +226,21 @@ export function normalizePassageExcerpt(excerpt: string): string {
 }
 
 /**
+ * The excerpt as it can be found in `plainText`.
+ *
+ * An excerpt saved while a translation still carried footnote numbers ("him [4] who") is now
+ * matched against text without them, so when the saved words are not there, the same words
+ * without the numbers are tried. Without this a highlight made across one would stop painting
+ * the day the text was corrected. The saved form is tried first, so text that still has the
+ * numbers (a passage kept inside an older note) paints as it always did.
+ */
+function excerptAsFoundIn(plainText: string, excerpt: string): string {
+  const saved = normalizePassageExcerpt(excerpt);
+  if (!saved || plainText.includes(saved)) return saved;
+  return stripFootnoteMarkers(saved).trim();
+}
+
+/**
  * Resolve paint ranges in plain passage text using forward-cursor ordering so duplicate
  * substrings paint in save order without overlapping (native `passageHighlightPaintRanges`).
  */
@@ -236,7 +252,7 @@ export function resolvePassagePaintRanges(
 
   const positioned: { paint: PassageHighlightPaint; excerpt: string; firstLoc: number; index: number }[] = [];
   paints.forEach((paint, index) => {
-    const excerpt = normalizePassageExcerpt(paint.excerpt);
+    const excerpt = excerptAsFoundIn(plainText, paint.excerpt);
     if (!excerpt) return;
     const firstLoc = plainText.indexOf(excerpt);
     if (firstLoc < 0) return;

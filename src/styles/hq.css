@@ -1,0 +1,873 @@
+/*
+ * Harvous HQ, the admin as its own app (Derek, 2027-01-01, canvas "What if the admin were its own
+ * app?": A, "just focus on light gray and polish"). Near-white ground, white sheet, hairlines;
+ * blue only for the main button, links and where you are. Light only.
+ *
+ * Loaded with the admin's layout and nobody else's. The token overrides sit on <html>, where
+ * the --pds-* values are computed, so every panel and every dialog on <body> takes the look.
+ */
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-latin-ext.woff2') format('woff2-variations');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree/Figtree-latin.woff2') format('woff2-variations');
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html.harvous-hq {
+  --hq-ink: #16181d;
+  --hq-muted: #63666f;
+  --hq-ground: #fafafb;
+  --hq-sheet: #ffffff;
+  --hq-soft: #f8f8f9;
+  --hq-track: #f4f4f6;
+  --hq-line: #eeeef1;
+  --hq-edge: #e6e6ea;
+  --hq-blue: #0a5fdc;
+  --hq-amber: #e08a12;
+  --hq-green: #23a455;
+  --hq-gray: #a2a5ae;
+  --hq-foot-h: 72px;
+
+  --pds-font-body: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --pds-font-display: var(--pds-font-body);
+  --pds-font-body-variation: normal;
+  --pds-text-primary: var(--hq-ink);
+  --pds-text-secondary: var(--hq-muted);
+  --pds-text-tertiary: var(--hq-muted);
+  --pds-text-link: var(--hq-blue);
+  --pds-bg-page: var(--hq-sheet);
+  --pds-bg-main: var(--hq-sheet);
+  --pds-bg-popover-solid: var(--hq-sheet);
+  --pds-paper-sheet: var(--hq-sheet);
+  --pds-paper-shadow-subtle: none;
+  --pds-bg-row-hover: var(--hq-soft);
+  --pds-bg-row-selected: #f5f5f7;
+  --pds-bg-control: var(--hq-sheet);
+  --pds-bg-control-hover: var(--hq-soft);
+  --pds-bg-chip: var(--hq-track);
+  --pds-border: var(--hq-line);
+  --pds-border-soft: var(--hq-line);
+}
+
+html.harvous-hq,
+html.harvous-hq body {
+  background: var(--hq-ground);
+}
+
+/* ─── The frame ─────────────────────────────────────────────────────────── */
+
+.hq {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  background: var(--hq-ground);
+  color: var(--hq-ink);
+  font-size: 14.5px;
+  line-height: 1.45;
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hq,
+.hq *,
+html.harvous-hq :is(.admin-dialog, .admin-dialog *) {
+  box-sizing: border-box;
+  font-family: var(--pds-font-body);
+  font-variation-settings: normal;
+}
+
+.hq :is(pre, code),
+.hq :is(pre, code) * {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.hq :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--pds-accent-focus-outline);
+  outline-offset: 2px;
+}
+
+.hq-icon {
+  display: block;
+  flex: none;
+}
+
+.hq-main {
+  grid-column: 2;
+  min-width: 0;
+  margin: 8px 8px 8px 0;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--hq-sheet);
+  box-shadow: 0 0 0 1px #ececef, 0 1px 2px rgba(20, 22, 30, 0.03);
+}
+
+/* The app's global rule inks everything inside a button brown; here a button's parts follow it. */
+.hq button {
+  color: var(--hq-ink) !important;
+}
+
+html.harvous-hq :is(.hq, .admin-dialog) button :is(span, svg, strong, path) {
+  color: inherit !important;
+}
+
+.hq :is(h1, h2, h3, h4),
+html.harvous-hq .admin-dialog :is(h1, h2, h3, h4) {
+  color: var(--hq-ink);
+  letter-spacing: -0.01em;
+}
+
+/* ─── Places ────────────────────────────────────────────────────────────── */
+
+.hq-side {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px 12px 14px;
+  overflow-y: auto;
+}
+
+.hq-side__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hq-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #ffffff, #e6eefb);
+  box-shadow: 0 0 0 0.5px rgba(20, 40, 80, 0.16), 0 1px 3px rgba(20, 40, 80, 0.18);
+}
+
+.hq-side__goto {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hq-sheet);
+  box-shadow: inset 0 0 0 1px #e9e9ed;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hq .hq-side__goto,
+.hq .hq-side__goto * {
+  color: var(--hq-muted) !important;
+}
+
+.hq-side__goto > span {
+  flex: 1;
+}
+
+.hq-kbd,
+.admin-goto__kbd {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--hq-track);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hq-side__places {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hq-side__place {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: #464952;
+  font-weight: 540;
+  text-decoration: none;
+}
+
+.hq-side__place .hq-icon {
+  color: #73767f;
+}
+
+.hq-side__place > span:first-of-type {
+  flex: 1;
+}
+
+.hq-side__place:hover {
+  background: #f3f3f5;
+}
+
+.hq-side__place[data-active='true'] {
+  background: var(--hq-sheet);
+  box-shadow: 0 0 0 1px #ececf0, 0 1px 2px rgba(20, 22, 30, 0.05);
+  color: var(--hq-ink);
+  font-weight: 650;
+}
+
+.hq-side__place[data-active='true'] .hq-icon {
+  color: var(--hq-blue);
+}
+
+.hq-side__count {
+  font-size: 13px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.hq-side__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hq-amber);
+}
+
+.hq-side__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 0 4px 0 8px;
+}
+
+.hq-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f0f0f3;
+  color: #3f424a;
+  font-size: 12px;
+  font-weight: 640;
+}
+
+.hq-side__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.hq-side__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--hq-muted);
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.hq-side__open:hover {
+  color: var(--hq-ink);
+}
+
+.hq-phone {
+  display: none;
+}
+
+/* ─── A page ────────────────────────────────────────────────────────────── */
+
+.hq-page {
+  min-height: 100%;
+  padding: 22px 28px 48px;
+}
+
+.hq-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  min-height: 36px;
+  margin-bottom: 20px;
+}
+
+.hq-page__title {
+  margin: 0;
+  color: var(--hq-ink);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.014em;
+  line-height: 1.16;
+}
+
+.hq-page__sub {
+  margin: 0;
+  color: var(--hq-muted);
+}
+
+.hq-page__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A place with one page has nothing beside its name, so its search and main button go there. */
+@media (min-width: 900px) {
+  .hq-page__body > .admin-churches > .hq-page__tools {
+    justify-content: flex-end;
+    margin-top: -56px;
+  }
+}
+
+.hq-find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 260px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--hq-soft);
+  color: var(--hq-muted);
+}
+
+.hq-find:focus-within {
+  box-shadow: 0 0 0 2px var(--pds-accent-focus-outline);
+}
+
+.hq .hq-find input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--hq-ink);
+  font-size: 14px;
+}
+
+/* ─── Pieces ────────────────────────────────────────────────────────────── */
+
+.hq-seg,
+.hq .proto-chip-bar {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 10px;
+  background: var(--hq-track);
+}
+
+.hq .hq-seg__item,
+.hq .proto-chip-bar .proto-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hq-muted) !important;
+  font-size: 14px;
+  font-weight: 560;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hq .hq-seg__item:hover {
+  color: var(--hq-ink) !important;
+}
+
+.hq .hq-seg__item[data-active='true'],
+.hq .proto-chip-bar .proto-chip--selected {
+  background: var(--hq-sheet);
+  box-shadow: 0 0 0 0.5px rgba(20, 22, 30, 0.08), 0 1px 2px rgba(20, 22, 30, 0.08);
+  color: var(--hq-ink) !important;
+  font-weight: 640;
+}
+
+.hq .hq-seg__count {
+  color: var(--hq-muted) !important;
+  font-weight: 560;
+}
+
+.hq-chip,
+.hq .admin-publish__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: var(--hq-sheet);
+  box-shadow: inset 0 0 0 1px var(--hq-edge);
+  color: #3f424a;
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.hq-chip--muted {
+  color: var(--hq-muted);
+}
+
+.hq-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hq-gray);
+}
+
+.hq-dot[data-stage='pilot'] {
+  background: var(--hq-blue);
+}
+
+.hq-dot[data-stage='requests'] {
+  background: var(--hq-amber);
+}
+
+.hq-dot[data-stage='paid'] {
+  background: var(--hq-green);
+}
+
+.hq-dot[data-stage='ended'] {
+  background: var(--hq-ink);
+}
+
+.hq-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(#ffffff, var(--hq-ground));
+  box-shadow: inset 0 0 0 1px var(--hq-edge), 0 1px 1px rgba(20, 22, 30, 0.03);
+  color: #4a4d56;
+  font-size: 14px;
+  font-weight: 660;
+}
+
+.hq .hq-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--hq-line);
+  background: none;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hq .hq-row:hover {
+  background: var(--hq-soft);
+}
+
+.hq-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hq .hq-row__main > span {
+  color: var(--hq-muted) !important;
+  font-size: 13.5px;
+}
+
+.hq .hq-cut {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hq-quiet-link {
+  color: var(--hq-muted);
+  font-size: 14px;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.hq-quiet-link:hover {
+  color: var(--hq-ink);
+}
+
+.hq .hq-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hq .hq-icon-btn:hover:not(:disabled) {
+  background: var(--hq-track);
+}
+
+.hq .hq-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+html.harvous-hq .admin-action-btn,
+.hq .proto-settings-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hq-sheet);
+  box-shadow: inset 0 0 0 1px #e2e2e7, 0 1px 2px rgba(20, 22, 30, 0.04);
+  color: var(--hq-ink) !important;
+  font-size: 14px;
+  font-weight: 620;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html.harvous-hq .admin-action-btn:hover:not(:disabled),
+.hq .proto-settings-btn:hover:not(:disabled) {
+  background: var(--hq-soft);
+}
+
+html.harvous-hq .admin-action-btn:disabled,
+.hq .proto-settings-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+html.harvous-hq .admin-action-btn.admin-action-btn--primary,
+html.harvous-hq .admin-action-btn.admin-action-btn--primary:hover:not(:disabled),
+.hq .proto-settings-btn:not(.proto-settings-btn--secondary),
+.hq .proto-settings-btn:not(.proto-settings-btn--secondary):hover:not(:disabled) {
+  background: linear-gradient(180deg, #2bb5ff 0%, #006eff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 2px rgba(0, 70, 180, 0.35);
+  color: #ffffff !important;
+}
+
+/* The actions for what is open: always at the bottom of the sheet, whatever is scrolled above. */
+.hq-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 16px 0 20px;
+  background: linear-gradient(rgba(255, 255, 255, 0), #ffffff 16px);
+}
+
+html.harvous-hq .hq-foot .admin-action-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.hq-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: 1px solid var(--hq-line);
+}
+
+.hq-facts > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hq-line);
+}
+
+.hq-facts dt {
+  color: var(--hq-muted);
+}
+
+.hq-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hq-facts a {
+  color: var(--hq-blue);
+  text-decoration: none;
+}
+
+.hq-table,
+.hq .admin-people table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  text-align: left;
+}
+
+.hq-table :is(th, td),
+.hq .admin-people :is(thead, tbody) :is(th, td) {
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--hq-line);
+  font-weight: 450;
+  vertical-align: middle;
+}
+
+.hq-table :is(th, td):first-child,
+.hq .admin-people table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.hq-table :is(th, td):last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.hq-table thead th,
+.hq .admin-people thead th {
+  padding-block: 8px;
+  color: var(--hq-muted);
+  font-size: 13px;
+  font-weight: 560;
+}
+
+html.harvous-hq :is(
+  .admin-publish__input,
+  .admin-publish__select,
+  .admin-publish__textarea,
+  .admin-support__note-input,
+  .proto-settings-field__input,
+  .proto-create-folder-sheet__name-input
+) {
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: var(--hq-sheet);
+  box-shadow: inset 0 0 0 1px #e2e2e7;
+  color: var(--hq-ink);
+  font-size: 14px;
+}
+
+/* ─── The older pages (Numbers, Content, System), in the same paper ─────── */
+
+html.harvous-hq {
+  --pds-bg-subtle: var(--hq-sheet);
+}
+
+.hq :is(.admin-usage__board-card, .admin-maintenance__job, .admin-diagnostics__issue) {
+  border: 1px solid var(--hq-line);
+  border-radius: 14px;
+  background: var(--hq-sheet);
+}
+
+.hq .admin-usage__hero-stat {
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--hq-soft);
+}
+
+.hq .admin-usage__hero-value {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.hq .admin-usage__section-nav-wrap {
+  border-bottom: 0;
+  background: var(--hq-sheet);
+  backdrop-filter: none;
+}
+
+.hq .admin-usage__section-nav-window {
+  border-left: 0;
+}
+
+/* Jump links down a long page: words, not buttons, so they don't read as a second set of tabs. */
+.hq a.admin-usage__section-nav-pill {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--hq-muted);
+  -webkit-text-fill-color: currentColor;
+  font-size: 14px;
+}
+
+.hq .admin-usage__section-nav-scroll {
+  margin-left: -8px;
+}
+
+.hq a.admin-usage__section-nav-pill.admin-usage__section-nav-pill--active {
+  color: var(--hq-ink) !important;
+  -webkit-text-fill-color: var(--hq-ink) !important;
+  font-weight: 640;
+  filter: none;
+}
+
+.hq .admin-maintenance__intro {
+  margin: 0;
+}
+
+/* ─── Phone ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 899px) {
+  .hq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hq-side {
+    display: none;
+  }
+
+  .hq-main {
+    grid-column: 1;
+    margin: 0;
+    padding-top: env(safe-area-inset-top);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .hq-page {
+    padding: 20px 20px calc(112px + env(safe-area-inset-bottom));
+  }
+
+  .hq-find {
+    flex: 1 1 200px;
+  }
+
+  .hq-facts > div {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .hq-phone {
+    position: absolute;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 5;
+    display: flex;
+    justify-content: space-between;
+    padding: 6px;
+    border-radius: 20px;
+    background: var(--hq-sheet);
+    box-shadow: 0 0 0 1px var(--hq-edge), 0 8px 28px -8px rgba(20, 22, 30, 0.18);
+  }
+
+  .hq .hq-phone__item {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: #63666f;
+    cursor: pointer;
+  }
+
+  .hq .hq-phone__item[data-active='true'] {
+    background: var(--hq-track);
+  }
+
+  .hq .hq-phone__item[data-active='true'] .hq-icon {
+    color: var(--hq-blue) !important;
+  }
+
+  .hq-phone__more {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--hq-sheet);
+    box-shadow: 0 0 0 1px var(--hq-edge), 0 12px 32px -8px rgba(20, 22, 30, 0.22);
+  }
+
+  .hq-phone__more > * {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--hq-ink);
+    font-size: 15px;
+    font-weight: 560;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .hq-phone__more > [aria-current='page'] {
+    background: var(--hq-track);
+  }
+}
+
+/* Above the footer and the phone bar: a finished action must not cover the next item's buttons. */
+html.harvous-hq .proto-feedback-toast {
+  bottom: calc(88px + env(safe-area-inset-bottom));
+}

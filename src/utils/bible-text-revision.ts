@@ -14,18 +14,38 @@
  * History:
  *   1  as first seeded
  *   2  Oct 2026 — spaces restored where poetry line breaks were stripped ("releasedand")
+ *
+ * A correction to one translation goes in `TRANSLATION_TEXT_REVISIONS` instead, so only its
+ * readers download their books again:
+ *
+ *   CSB 3  Jan 2027 — footnote numbers removed ("through him [4] who strengthens me")
  */
 export const BIBLE_TEXT_REVISION = 2;
 
-/** Pack `version` suffix for the current revision: `NLT:31064:r2`. */
-export const BIBLE_TEXT_REVISION_TAG = `r${BIBLE_TEXT_REVISION}`;
+/** Translations corrected on their own since the last revision everyone shares. */
+const TRANSLATION_TEXT_REVISIONS: Readonly<Record<string, number>> = {
+  CSB: 3,
+};
 
+/** The revision of one translation's text: its own if it has one, the shared one otherwise. */
+export function bibleTextRevision(translation: string): number {
+  return TRANSLATION_TEXT_REVISIONS[translation.trim().toUpperCase()] ?? BIBLE_TEXT_REVISION;
+}
+
+/** Pack `version` suffix for a translation's current revision: `NLT:31064:r2`. */
+export function bibleTextRevisionTag(translation: string): string {
+  return `r${bibleTextRevision(translation)}`;
+}
+
+/** A pack `version` is `<translation>:<verses>:r<revision>`; anything else is not current. */
 export function isCurrentBibleTextVersion(version: string | undefined): boolean {
-  return typeof version === 'string' && version.endsWith(`:${BIBLE_TEXT_REVISION_TAG}`);
+  if (typeof version !== 'string') return false;
+  const match = /^([^:]+):.*:r(\d+)$/.exec(version);
+  return match != null && Number(match[2]) === bibleTextRevision(match[1]);
 }
 
 /** `/api/scripture/book` for one book, keyed to the current revision so no cached copy answers it. */
 export function scriptureBookUrl(book: string, translation: string): string {
-  const params = new URLSearchParams({ book, translation, rev: String(BIBLE_TEXT_REVISION) });
+  const params = new URLSearchParams({ book, translation, rev: String(bibleTextRevision(translation)) });
   return `/api/scripture/book?${params.toString()}`;
 }

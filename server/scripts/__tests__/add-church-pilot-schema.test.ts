@@ -15,7 +15,7 @@ function ddlColumns(table: string): string[] {
   const create = ADDITIVE_CHURCH_PILOT_DDL.find((s) => s.startsWith(`CREATE TABLE IF NOT EXISTS "${table}"`))!;
   return [...create.matchAll(/^\s*"([A-Za-z]+)"/gm)].map((m) => m[1]);
 }
-const TABLES = ['ChurchServiceChoices', 'ChurchServiceTimeSpaces', 'ChurchApplications'];
+const TABLES = ['ChurchServiceChoices', 'ChurchServiceTimeSpaces', 'ChurchApplications', 'ChurchAdminNotes', 'ChurchInvoices'];
 
 describe('church pilot migration', () => {
   it('is idempotent and never removes anything', () => {
@@ -30,7 +30,7 @@ describe('church pilot migration', () => {
     }
   });
 
-  it('touches only its own three tables — never one that existed before them', () => {
+  it('touches only its own tables — never one that existed before them', () => {
     for (const statement of ADDITIVE_CHURCH_PILOT_DDL) {
       const table = /"(\w+)"/.exec(statement.replace(/INDEX IF NOT EXISTS "\w+" ON/, 'ON'))?.[1];
       expect(TABLES, statement.slice(0, 80)).toContain(table);

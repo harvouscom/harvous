@@ -5,14 +5,14 @@
  * of them change while both ways of signing in exist, and a build without the switch is exactly
  * what it was. Once Clerk is closed the hooks can move to names of our own.
  *
- * What is answered is what the app reads, no more. Settings still has screens written for Clerk
- * (several addresses, devices, photo); those come next, and until then say they can't.
+ * What is answered is what the app reads, no more. Addresses, passwords and devices have screens of
+ * their own (settings/own-account), so the calls Clerk's screens made for those say they can't.
  */
 import '../email-link';
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { setClerkGetToken } from '../../api';
 import { openSession, readSession, refreshSession, signOut, subscribeSession, type OwnUser } from '../session';
-import { saveName } from '../requests';
+import { saveName, savePhoto } from '../requests';
 
 /**
  * Not a secret, and proves nothing: the cookie does that. Sending it as a header is what another
@@ -54,12 +54,12 @@ export function useAuth() {
 }
 
 const notYet = async (): Promise<never> => {
-  throw new Error('This part of Settings isn’t ready yet.');
+  throw new Error('This part of Settings isn’t here.');
 };
 
 function asClerkUser(user: OwnUser) {
   const address = { id: 'email', emailAddress: user.email, verification: { status: 'verified' } };
-  return {
+  const person = {
     id: user.id,
     firstName: user.firstName,
     lastName: user.lastName,
@@ -73,17 +73,23 @@ function asClerkUser(user: OwnUser) {
     cameFromClerk: user.cameFromClerk,
     passwordEnabled: false,
     deleteSelfEnabled: false,
-    reload: refreshSession,
+    // Clerk's own object changes in place, and Settings reads it again after a reload.
+    reload: async () => {
+      await refreshSession();
+      const now = readSession();
+      if (now.status === 'in') Object.assign(person, asClerkUser(now.user));
+    },
     getSessions: async () => [],
     update: async (changes: { firstName?: string; lastName?: string }) => {
       await saveName(changes.firstName ?? user.firstName, changes.lastName ?? user.lastName);
       await refreshSession();
     },
-    setProfileImage: notYet,
+    setProfileImage: ({ file }: { file: File | null }) => savePhoto(file),
     createEmailAddress: notYet,
     updatePassword: notYet,
     delete: notYet,
   };
+  return person;
 }
 
 export function useUser() {

@@ -93,19 +93,22 @@ what they were doing. Nobody is asked for an old password: the code replaces it.
 A removed address stays in `AuthEmailAliases` with `removedAt` set. Clerk may still list it, and
 without the mark the next lookup there would put it back. Anyone can claim it again, with a code.
 
+A profile photo is made square, stripped of its location, and kept as `profile-photos/<random>.jpg`
+beside the inline note images, so it is served at `/attachments/`. Replacing it, removing it or
+deleting the account deletes the file (`server/auth/own-photo.ts`).
+
 Deleting an account is in Settings › My Notes, which already removes our sign-in along with the rest.
 
 ### Not ready to turn on until
 
-1. Changing the profile photo works. It still goes to Clerk.
-2. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
-3. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
-4. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
+1. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
+2. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
+3. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
    (32 random bytes) is on Fly. Changing that secret later signs everyone out.
-5. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
-6. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
+4. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
+5. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
    real phone, in the installed app too.
-7. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
+6. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
    (2026-11-22).
 
 ### Before Clerk is closed
@@ -113,7 +116,8 @@ Deleting an account is in Settings › My Notes, which already removes our sign-
 - Bring everyone across, not only those who came back. `importClerkPerson` is safe to repeat.
 - **Turn off Clerk's webhook first.** `user.deleted` deletes that person's Harvous account, so
   removing users from Clerk with the webhook on would delete their notes.
-- Copy profile pictures. `AuthUsers.image` still points at Clerk's servers.
+- Copy profile pictures with `savePhoto`. Until someone changes theirs, `AuthUsers.image` still points
+  at Clerk's servers.
 
 ## Checking against a real database
 

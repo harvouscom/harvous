@@ -335,11 +335,13 @@ async function deleteBackups(userId: string): Promise<void> {
  */
 export async function deleteOwnSignIn(userId: string): Promise<void> {
   try {
+    const [person] = await db.select({ image: AuthUsers.image }).from(AuthUsers).where(eq(AuthUsers.id, userId)).limit(1);
     await db.delete(AuthSessions).where(eq(AuthSessions.userId, userId));
     await db.delete(AuthAccounts).where(eq(AuthAccounts.userId, userId));
     await db.delete(AuthPasskeys).where(eq(AuthPasskeys.userId, userId));
     await db.delete(AuthEmailAliases).where(eq(AuthEmailAliases.userId, userId));
     await db.delete(AuthUsers).where(eq(AuthUsers.id, userId));
+    if (person?.image) await (await import('../auth/own-photo')).forgetPhoto(person.image);
   } catch (error) {
     if (!missingTable(error)) throw error;
   }

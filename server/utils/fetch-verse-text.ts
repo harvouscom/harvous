@@ -18,6 +18,7 @@ import {
 import { db, first, VerseTextCache, BibleVerses, eq, and, gte, lte, warmPostgresConnection } from '../db';
 import { nowISO } from '../db/dates';
 import { repairGluedVerseText } from '@/utils/repair-glued-verse-text';
+import { cleanVerseText, hasFootnoteMarkers, translationHasFootnoteMarkers } from '@/utils/strip-footnote-markers';
 import { isDeuterocanonPassage } from '@/utils/bible-book-chapters';
 import {
   DEUTEROCANON_TRANSLATIONS,
@@ -120,9 +121,14 @@ async function fetchVerseTextUncached(reference: string, translation: string): P
     }
   }
   const isCrossChapter = parsed.endChapter != null && Array.isArray(parsed.verse);
+  // A copy rendered before the footnote numbers were removed is not a copy: it is rendered again
+  // below and written over, so the cache corrects itself as passages are asked for.
+  const cachedBeforeCorrection =
+    translationHasFootnoteMarkers(translation) && cached?.content != null && hasFootnoteMarkers(cached.content);
   if (
     cached?.content &&
     cached.content.length > 0 &&
+    !cachedBeforeCorrection &&
     cached.content.includes('<sup class="verse-num"') &&
     (!isCrossChapter ||
       (cached.content.includes('passage-chapter-heading') &&
@@ -133,7 +139,7 @@ async function fetchVerseTextUncached(reference: string, translation: string): P
 
   // Render one verse as a superscript number + text (shared markup).
   const verseSpan = (verse: number, text: string) =>
-    `<sup class="verse-num" style="font-size:0.55em; line-height:0; vertical-align:super;">${verse}</sup>${repairGluedVerseText(text)}`;
+    `<sup class="verse-num" style="font-size:0.55em; line-height:0; vertical-align:super;">${verse}</sup>${repairGluedVerseText(cleanVerseText(text, translation))}`;
   const chapterDivider = '<hr class="passage-chapter-divider" />';
 
   // Persist the formatted result to VerseTextCache and return it.

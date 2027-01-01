@@ -32,7 +32,7 @@ function PrototypeAdminMaintenancePage() {
   }
 
   return (
-    <AdminShell title="Maintenance" subtitle="Platform jobs and data repairs." variant="report">
+    <AdminShell title="Maintenance">
       <AdminMaintenancePanel />
     </AdminShell>
   );
