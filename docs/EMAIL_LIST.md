@@ -31,16 +31,15 @@ Review › Send to list. `server/utils/email-sender.ts` does it, `server/utils/r
 - **Once only:** approving names the version and the number of people shown. If either has changed, it asks again.
 - **When it's fixed:** who gets it is settled on approval, not at the set time. Anyone who unsubscribes at Resend or deletes their account in between is still left out.
 - **At Resend:** the addresses a mailing went to, and the words its merge tags needed (`fill_1`, `fill_2`). An account that is deleted is deleted there too.
-- **Unsubscribes and bounces** come back to `POST /api/webhooks/resend`. Resend keeps its own record as well, and a mailing never turns somebody back on there.
+- **Unsubscribes and bounces:** Resend leaves those people out of every mailing by itself, straight away. Our list asks it who they are every hour (`learnWhoStopped`), so People can be an hour behind. There is no webhook, because the free plan allows one and another product in the same account uses it. Bounces and spam reports are asked for one mailing at a time, so those other products' emails don't count here. A mailing never turns somebody back on.
 - **What we learn:** opens, button presses, and how many members who had been away a week were back within a week. Totals with no names (Derek, 2027-01-01). Everybody's email has the same links in it. Who had been away is kept for that week, then dropped. Keep Resend's own open and click tracking off.
 
 ### Setting it up
 
 1. Run `add-email-sending.sql` with the "Database change" workflow.
 2. In Resend, add the domain `news.harvous.com`, and its DNS records in Cloudflare. Leave both kinds of tracking off. `RESEND_FROM` on Fly changes the address mailings come from (`hello@news.harvous.com`).
-3. In Resend, add a webhook to `https://app.harvous.com/api/webhooks/resend` for `contact.updated`, `email.bounced`, `email.complained` and `email.suppressed`.
-4. On Fly, set `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`. Until both are there, Review says Resend isn't set up.
-5. Send a first one to a tag only you have. Unsubscribe from it, and check People says so.
+3. On Fly, set `RESEND_API_KEY`, a key with full access. Until it's there, Review says Resend isn't set up. The key covers the whole Resend account, other products included.
+4. Send a first one to a tag only you have. Unsubscribe from it, and check that People says so within the hour.
 
 ### Before the first real mailing
 

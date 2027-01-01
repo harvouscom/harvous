@@ -21,7 +21,7 @@ import { createPurgeSharedSpacesHandler } from './purge-shared-spaces';
 import { runReminderTick } from './utils/push-reminders';
 import { runChurchPublishTick } from './utils/church-publish-push';
 import { runChurchContentTick } from './utils/church-content';
-import { settleEmails } from './utils/email-sender';
+import { learnWhoStopped, settleEmails } from './utils/email-sender';
 import { resendKey } from './utils/resend';
 import { runChurchReviewNudgeTick } from './utils/church-content-push';
 
@@ -67,6 +67,10 @@ const HOURLY_JOBS: Job[] = [
     // Staff: posts waiting for approval. At most one a day per reviewer, daytime only.
     name: 'church-review-nudge',
     run: () => runChurchReviewNudgeTick(),
+  },
+  {
+    name: 'email-stops',
+    run: async () => void (resendKey() && (await learnWhoStopped())),
   },
 ];
 
