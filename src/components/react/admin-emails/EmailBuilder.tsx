@@ -1,6 +1,6 @@
 /**
  * Writing an email in the email itself (Derek, 2027-01-01, canvas page "The builder": A). The sheet
- * looks like what arrives, and + or / adds a block. Review shows the real HTML, and who gets it.
+ * looks like what arrives; + or / adds a block, and { a merge tag. Review shows the real HTML, and who gets it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
@@ -9,12 +9,15 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import Placeholder from '@tiptap/extension-placeholder';
 import Icon, { type IconName } from '@/components/react/Icon';
-import { saveEmail, useEmailAudience, useTestEmail, type AdminEmail } from '@/hooks/queries/useAdminEmails';
-import { emailLink, emailProblems, renderEmail, type EmailDraft, type EmailNode } from '@/utils/email-blocks';
+import { saveEmail, useTestEmail, type AdminEmail } from '@/hooks/queries/useAdminEmails';
+import { emailLink, type EmailDraft, type EmailNode } from '@/utils/email-blocks';
+import { cleanDelivery } from '@/utils/email-delivery';
 import { toast } from '@/utils/toast';
 import { APIError } from '../../../../spa/src/lib/api';
-import { EmailButton, EmailDiscover } from './email-nodes';
+import { EMAIL_TAGS } from '@/data/email-tags';
+import { EmailButton, EmailDiscover, EmailTag } from './email-nodes';
 import { DiscoverPanel, PassagePanel, PicturePanel } from './EmailPanels';
+import EmailReview from './EmailReview';
 
 const SECONDARY = 'proto-settings-btn proto-settings-btn--secondary';
 const PRIMARY = 'proto-settings-btn proto-ink-on-accent';
@@ -119,8 +122,52 @@ function useAutosave(email: AdminEmail) {
   return { state, change, flush };
 }
 
-function AddBlock({ editor, menu, setMenu, open }: { editor: Editor; menu: boolean; setMenu: (on: boolean) => void; open: (panel: PanelName) => void }) {
+type MenuItem = { name: string; icon?: IconName; note?: string; pick: () => void };
+
+/** A short list that opens under its button: arrows move, Escape and a click elsewhere close it. */
+function Menu({ label, items, onClose }: { label: string; items: MenuItem[]; onClose: (back: boolean) => void }) {
   const list = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    const el = list.current;
+    el?.scrollIntoView({ block: 'nearest' });
+    el?.querySelector('button')?.focus({ preventScroll: true });
+    const away = (event: PointerEvent) => {
+      if (!(event.target instanceof Node && el?.parentElement?.contains(event.target))) close.current(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, []);
+
+  function move(event: React.KeyboardEvent) {
+    const buttons = [...(list.current?.querySelectorAll('button') ?? [])];
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (event.key === 'Escape') close.current(true);
+    else if (step) {
+      event.preventDefault();
+      buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length]?.focus();
+    }
+  }
+
+  return (
+    <div ref={list} className="admin-emails__menu" role="menu" aria-label={label} onKeyDown={move}>
+      {items.map((item) => (
+        <button key={item.name} type="button" role="menuitem" onClick={() => (onClose(false), item.pick())}>
+          {item.icon ? <Icon name={item.icon} size={15} /> : null}
+          <span>{item.name}</span>
+          {item.note ? <span className="admin-emails__quiet">{item.note}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type MenuName = 'block' | 'tag' | null;
+type MenuProps = { editor: Editor; menu: MenuName; setMenu: (menu: MenuName) => void };
+
+function AddBlock({ editor, menu, setMenu, open }: MenuProps & { open: (panel: PanelName) => void }) {
   /** Where the block being written starts, so the + sits beside it. */
   const top = useEditorState({
     editor,
@@ -130,62 +177,24 @@ function AddBlock({ editor, menu, setMenu, open }: { editor: Editor; menu: boole
       return el instanceof HTMLElement ? el.offsetTop : 0;
     },
   });
-
-  useEffect(() => {
-    if (!menu) return;
-    list.current?.scrollIntoView({ block: 'nearest' });
-    list.current?.querySelector('button')?.focus({ preventScroll: true });
-    const away = (event: PointerEvent) => {
-      if (!(event.target instanceof Element && event.target.closest('.admin-emails__add'))) setMenu(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [menu, setMenu]);
-
-  function move(event: React.KeyboardEvent) {
-    const items = [...(list.current?.querySelectorAll('button') ?? [])];
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (event.key === 'Escape') {
-      setMenu(false);
-      editor.commands.focus();
-    } else if (step) {
-      event.preventDefault();
-      items[(items.indexOf(document.activeElement as HTMLButtonElement) + step + items.length) % items.length]?.focus();
-    }
-  }
-
+  const close = (back: boolean) => (setMenu(null), back && editor.commands.focus());
   return (
     <div className="admin-emails__add" style={{ top }}>
-      <button type="button" className="admin-emails__plus proto-ink-on-accent" aria-label="Add a block" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+      <button type="button" className="admin-emails__plus proto-ink-on-accent" aria-label="Add a block" aria-haspopup="menu" aria-expanded={menu === 'block'} onClick={() => setMenu(menu === 'block' ? null : 'block')}>
         <Icon name="plus" size={12} />
       </button>
-      {menu ? (
-        <div ref={list} className="admin-emails__menu" role="menu" aria-label="Add a block" onKeyDown={move}>
-          {BLOCKS.map((block) => (
-            <button
-              key={block.name}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenu(false);
-                block.add(editor, open);
-              }}
-            >
-              <Icon name={block.icon} size={15} />
-              {block.name}
-            </button>
-          ))}
-        </div>
+      {menu === 'block' ? (
+        <Menu label="Add a block" onClose={close} items={BLOCKS.map((block) => ({ name: block.name, icon: block.icon, pick: () => block.add(editor, open) }))} />
       ) : null}
     </div>
   );
 }
 
-function Marks({ editor }: { editor: Editor }) {
+function Marks({ editor, menu, setMenu }: MenuProps) {
   const [link, setLink] = useState<string | null>(null);
   const on = useEditorState({
     editor,
-    selector: ({ editor: e }) => ({ bold: e.isActive('bold'), italic: e.isActive('italic'), link: e.isActive('link'), href: String(e.getAttributes('link').href ?? ''), none: e.state.selection.empty && !e.isActive('link') }),
+    selector: ({ editor: e }) => ({ bold: e.isActive('bold'), italic: e.isActive('italic'), link: e.isActive('link'), href: String(e.getAttributes('link').href ?? ''), none: e.state.selection.empty && !e.isActive('link'), block: e.state.selection instanceof NodeSelection && e.state.selection.node.isBlock }),
   });
   if (link !== null) {
     return (
@@ -210,59 +219,20 @@ function Marks({ editor }: { editor: Editor }) {
       <button type="button" aria-label="Bold" aria-pressed={on.bold} onClick={() => editor.chain().focus().toggleBold().run()}><Icon name="bold" size={14} /></button>
       <button type="button" aria-label="Italic" aria-pressed={on.italic} onClick={() => editor.chain().focus().toggleItalic().run()}><Icon name="italic" size={14} /></button>
       <button type="button" aria-label="Link" aria-pressed={on.link} disabled={on.none} onClick={() => setLink(on.href)}><Icon name="link" size={14} /></button>
-    </div>
-  );
-}
-
-function Review({ draft, phone, sent }: { draft: EmailDraft; phone: boolean; sent: AdminEmail | null }) {
-  const audience = useEmailAudience(!sent);
-  const [height, setHeight] = useState(900);
-  const who = audience.data;
-  const problems = emailProblems(draft);
-  const out = renderEmail(draft, { unsubscribeUrl: 'https://harvous.com/newsletter/', address: who?.address ?? '' });
-  const n = (value: number) => value.toLocaleString();
-  return (
-    <div className="admin-emails__desk">
-      <iframe
-        key={String(phone)}
-        className="admin-emails__frame"
-        title="The email as it will arrive"
-        style={{ width: phone ? 390 : 664, height }}
-        // No scripts. Same origin only so its height can be read.
-        sandbox="allow-same-origin"
-        srcDoc={out.html.replaceAll('https://app.harvous.com/images/', `${window.location.origin}/images/`)}
-        onLoad={(e) => setHeight(e.currentTarget.contentDocument?.documentElement.scrollHeight ?? 900)}
-      />
-      <aside className="admin-emails__panel">
-        {sent ? (
-          <>
-            <h2 className="pds-title">Sent</h2>
-            <p>
-              {sent.sentAt ? `${new Date(sent.sentAt).toLocaleDateString(undefined, { dateStyle: 'long' })}, to ` : 'To '}
-              {n(sent.sentTo ?? 0)} people.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 className="pds-title">Who can get it</h2>
-            {audience.isError ? <p className="admin-emails__quiet" role="alert">{audience.error.message}</p> : null}
-            {who ? (
-              <dl>
-                <dt>Everyone who gets emails</dt><dd>{n(who.everyone)}</dd>
-                <dt>Members</dt><dd>{n(who.members)}</dd>
-                <dt>Email only</dt><dd>{n(who.emailOnly)}</dd>
-                <dt>Left out: unsubscribed</dt><dd>{n(who.unsubscribed)}</dd>
-                <dt>Left out: bounced</dt><dd>{n(who.bounced)}</dd>
-                <dt>Left out: children</dt><dd>{n(who.children)}</dd>
-              </dl>
-            ) : null}
-            {problems.length ? (
-              <ul className="admin-emails__problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
-            ) : null}
-            <p className="admin-emails__quiet">Sending to the list isn’t on yet. Send test emails only you.</p>
-          </>
-        )}
-      </aside>
+      <div className="admin-emails__tags">
+        <button type="button" aria-haspopup="menu" aria-expanded={menu === 'tag'} disabled={on.block} onClick={() => setMenu(menu === 'tag' ? null : 'tag')}>Merge tag</button>
+        {menu === 'tag' ? (
+          <Menu
+            label="Merge tag"
+            onClose={(back) => (setMenu(null), back && editor.commands.focus())}
+            items={EMAIL_TAGS.map((tag) => ({
+              name: tag.name,
+              note: tag.example,
+              pick: () => void editor.chain().focus().insertContentAt(editor.state.selection.to, { type: 'emailTag', attrs: { tag: tag.id, fallback: tag.fallback } }).run(),
+            }))}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -271,9 +241,9 @@ const SAVED = { saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved yet', c
 
 export default function EmailBuilder({ email, onClose, onDuplicate }: { email: AdminEmail; onClose: () => void; onDuplicate: () => void }) {
   const sent = email.status === 'sent';
-  const [draft, setDraft] = useState<EmailDraft>({ subject: email.subject, preview: email.preview, picture: email.picture, body: email.body });
+  const [draft, setDraft] = useState<EmailDraft>({ subject: email.subject, preview: email.preview, picture: email.picture, body: email.body, delivery: cleanDelivery(email.delivery) });
   const [panel, setPanel] = useState<PanelName>(null);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<MenuName>(null);
   const [review, setReview] = useState(sent);
   const [phone, setPhone] = useState(false);
   const save = useAutosave(email);
@@ -295,18 +265,24 @@ export default function EmailBuilder({ email, onClose, onDuplicate }: { email: A
   const [options] = useState(() => ({
     extensions: [
       StarterKit.configure({ heading: false, code: false, codeBlock: false, strike: false, underline: false, link: { openOnClick: false, defaultProtocol: 'https' } }),
-      Placeholder.configure({ placeholder: 'Write, or press / to add a block', showOnlyCurrent: true, includeChildren: true }),
+      Placeholder.configure({ placeholder: 'Write, or press / for a block', showOnlyCurrent: true, includeChildren: true }),
       EmailButton,
       EmailDiscover,
+      EmailTag,
     ],
     content: email.body,
     editorProps: {
       attributes: { 'aria-label': 'Email', role: 'textbox', 'aria-multiline': 'true' },
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         const { $from, empty } = view.state.selection;
+        if (event.key === '{' && $from.parent.isTextblock) {
+          event.preventDefault();
+          setMenu('tag');
+          return true;
+        }
         if (event.key !== '/' || !empty || $from.depth !== 1 || $from.parent.content.size) return false;
         event.preventDefault();
-        setMenu(true);
+        setMenu('block');
         return true;
       },
     },
@@ -336,7 +312,7 @@ export default function EmailBuilder({ email, onClose, onDuplicate }: { email: A
       <div className="admin-emails__bar">
         <button type="button" className={SECONDARY} onClick={onClose}>Emails</button>
         <span className="admin-emails__quiet" role="status">{sent ? 'Sent' : SAVED[save.state]}</span>
-        {review ? null : <Marks editor={editor} />}
+        {review ? null : <Marks editor={editor} menu={menu} setMenu={setMenu} />}
         <span className="admin-emails__space" />
         <div className="proto-chip-bar admin-emails__width" role="group" aria-label="Width">{width(false, 'Computer')}{width(true, 'Phone')}</div>
         <button type="button" className={SECONDARY} disabled={test.isPending} onClick={() => void sendTest()}>{test.isPending ? 'Sending…' : 'Send test'}</button>
@@ -352,7 +328,7 @@ export default function EmailBuilder({ email, onClose, onDuplicate }: { email: A
           <button type="button" className={SECONDARY} onClick={() => window.location.reload()}>Load newest</button>
         </div>
       ) : null}
-      {review ? <Review draft={draft} phone={phone} sent={sent ? email : null} /> : null}
+      {review ? <EmailReview draft={draft} phone={phone} sent={sent ? email : null} onDelivery={(part) => edit({ delivery: cleanDelivery({ ...latest.current.delivery, ...part }) })} /> : null}
       {/* Hidden, not gone, so coming back finds the cursor and undo where they were. */}
       {sent ? null : (
         <div className="admin-emails__desk" hidden={review}>

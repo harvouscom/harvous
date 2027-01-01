@@ -7,11 +7,13 @@
  * takes HTML can send it. Look: Derek, 2027-01-01, canvas "Which email brings someone back?".
  */
 import { emailPictureUrl } from '@/data/email-pictures';
+import { emailTag, type EmailTagId, type EmailTagValues } from '@/data/email-tags';
+import type { EmailDelivery } from '@/utils/email-delivery';
 
 export type EmailMark = { type: string; attrs?: Record<string, unknown> };
 export type EmailNode = { type: string; attrs?: Record<string, unknown>; content?: EmailNode[]; text?: string; marks?: EmailMark[] };
 
-export type EmailDraft = {
+export type EmailContent = {
   subject: string;
   /** The gray line an inbox shows after the subject. */
   preview: string;
@@ -19,6 +21,13 @@ export type EmailDraft = {
   picture: string;
   body: EmailNode;
 };
+export type EmailDraft = EmailContent & { delivery: EmailDelivery };
+
+/** Turns a merge tag into words for one person, or into what the sending service fills in. */
+export type EmailFill = (tag: EmailTagId, fallback: string) => string;
+export const fillFor = (values: EmailTagValues): EmailFill => (tag, fallback) => values[tag] ?? fallback;
+/** Resend's own notation, filled in for each person as it sends. Its docs allow it in the email, not the subject. */
+export const fillWithResend: EmailFill = (tag, fallback) => `{{{contact.${tag}|${fallback}}}}`;
 
 /** What every mailing must carry (the law, and Gmail's and Yahoo's rules). Nobody can write it out of an email. */
 export type EmailFooter = { unsubscribeUrl: string; address: string };
@@ -29,7 +38,7 @@ const FONT = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-ser
 const TEXT = `margin:0;font-family:${FONT};font-size:17px;line-height:1.55;color:${INK}`;
 
 const MAX_BODY = 60_000;
-const INLINE = new Set(['text', 'hardBreak']);
+const INLINE = new Set(['text', 'hardBreak', 'emailTag']);
 const BLOCKS = new Set(['paragraph', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'horizontalRule', 'emailButton', 'emailDiscover']);
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -56,10 +65,15 @@ export function cleanEmailBody(body: unknown): EmailNode | null {
   if (!body || typeof body !== 'object' || JSON.stringify(body).length > MAX_BODY) return null;
   const clean = (nodes: unknown): EmailNode[] =>
     (Array.isArray(nodes) ? nodes : []).flatMap((node: EmailNode) => {
-      if (node?.type === 'text') {
+      if (node?.type === 'text' || node?.type === 'emailTag') {
         const marks = (Array.isArray(node.marks) ? node.marks : []).flatMap((m): EmailMark[] =>
           m?.type === 'bold' || m?.type === 'italic' ? [{ type: m.type }] : m?.type === 'link' && emailLink(m.attrs?.href) ? [{ type: 'link', attrs: { href: emailLink(m.attrs?.href) } }] : [],
         );
+        if (node.type === 'emailTag') {
+          const tag = emailTag(node.attrs?.tag);
+          const fallback = str(node.attrs?.fallback).replace(/[<>{}|]/g, '').slice(0, 60);
+          return tag ? [{ type: node.type, attrs: { tag: tag.id, fallback }, ...(marks.length ? { marks } : {}) }] : [];
+        }
         return str(node.text) ? [{ type: 'text', text: str(node.text), ...(marks.length ? { marks } : {}) }] : [];
       }
       if (node?.type === 'hardBreak') return [{ type: 'hardBreak' }];
@@ -75,27 +89,31 @@ export function cleanEmailBody(body: unknown): EmailNode | null {
 }
 
 /** What still has to be fixed before it can go out. Empty means ready. */
-export function emailProblems(draft: EmailDraft): string[] {
+export function emailProblems(draft: EmailContent): string[] {
   const problems: string[] = [];
   if (!draft.subject.trim()) problems.push('Write a subject.');
-  if (!emailText(draft.body).trim()) problems.push('Write something in the email.');
+  if (!emailText(draft.body, fillFor({})).trim()) problems.push('Write something in the email.');
   const walk = (node: EmailNode) => {
     if (node.type === 'emailButton') {
       const label = str(node.attrs?.label).trim();
       if (!label) problems.push('A button has no words on it.');
       if (!emailLink(node.attrs?.href)) problems.push(`The button${label ? ` “${label}”` : ''} needs a link.`);
     }
+    if (node.type === 'emailTag' && !str(node.attrs?.fallback).trim()) problems.push(`“${emailTag(node.attrs?.tag)?.name}” needs words for people we don’t know it for.`);
     node.content?.forEach(walk);
   };
   walk(draft.body);
   return problems;
 }
 
-function inlineHtml(nodes: EmailNode[] = []): string {
+/** A piece of text, or a merge tag as its words. */
+const words = (node: EmailNode, fill: EmailFill) => (node.type === 'emailTag' ? fill(node.attrs?.tag as EmailTagId, str(node.attrs?.fallback)) : str(node.text));
+
+function inlineHtml(nodes: EmailNode[] = [], fill: EmailFill): string {
   return nodes
     .map((node) => {
       if (node.type === 'hardBreak') return '<br>';
-      let html = esc(str(node.text));
+      let html = esc(words(node, fill));
       for (const mark of node.marks ?? []) {
         if (mark.type === 'bold') html = `<strong style="font-weight:600">${html}</strong>`;
         if (mark.type === 'italic') html = `<em>${html}</em>`;
@@ -111,18 +129,19 @@ const stack = (html: string[], gap: number) => html.map((h, i) => `<div style="p
 const box = (html: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#f3f3f2" style="background:#f3f3f2;border-radius:12px;padding:20px 24px">${html}</td></tr></table>`;
 
-function blockHtml(node: EmailNode): string {
+function blockHtml(node: EmailNode, fill: EmailFill): string {
   const a = node.attrs ?? {};
+  const inside = (nodes: EmailNode[] = []) => nodes.map((n) => blockHtml(n, fill));
   switch (node.type) {
     case 'paragraph':
       // An empty line somebody left on purpose stays a line.
-      return `<p style="${TEXT}">${inlineHtml(node.content) || '&nbsp;'}</p>`;
+      return `<p style="${TEXT}">${inlineHtml(node.content, fill) || '&nbsp;'}</p>`;
     case 'blockquote':
-      return box(stack((node.content ?? []).map(blockHtml), 8));
+      return box(stack(inside(node.content), 8));
     case 'bulletList':
     case 'orderedList': {
       const tag = node.type === 'bulletList' ? 'ul' : 'ol';
-      const items = (node.content ?? []).map((item) => `<li style="padding:0 0 6px">${(item.content ?? []).map(blockHtml).join('')}</li>`).join('');
+      const items = (node.content ?? []).map((item) => `<li style="padding:0 0 6px">${inside(item.content).join('')}</li>`).join('');
       return `<${tag} style="${TEXT};padding:0 0 0 22px">${items}</${tag}>`;
     }
     case 'horizontalRule':
@@ -142,29 +161,30 @@ function blockHtml(node: EmailNode): string {
   }
 }
 
-const inlineText = (nodes: EmailNode[] = []): string =>
+const inlineText = (nodes: EmailNode[] = [], fill: EmailFill): string =>
   nodes
     .map((node) => {
       if (node.type === 'hardBreak') return '\n';
       const href = emailLink(node.marks?.find((m) => m.type === 'link')?.attrs?.href);
-      return href ? `${str(node.text)} (${href})` : str(node.text);
+      return href ? `${words(node, fill)} (${href})` : words(node, fill);
     })
     .join('');
 
-function emailText(node: EmailNode): string {
+function emailText(node: EmailNode, fill: EmailFill): string {
   const a = node.attrs ?? {};
-  const inside = (sep: string) => (node.content ?? []).map(emailText).filter(Boolean).join(sep);
+  const each = (nodes: EmailNode[] = []) => nodes.map((n) => emailText(n, fill));
+  const inside = (sep: string) => each(node.content).filter(Boolean).join(sep);
   switch (node.type) {
     case 'doc':
       return inside('\n\n');
     case 'paragraph':
-      return inlineText(node.content);
+      return inlineText(node.content, fill);
     case 'blockquote':
       return inside('\n').replace(/^/gm, '> ');
     case 'bulletList':
-      return (node.content ?? []).map((item) => `- ${(item.content ?? []).map(emailText).join(' ')}`).join('\n');
+      return (node.content ?? []).map((item) => `- ${each(item.content).join(' ')}`).join('\n');
     case 'orderedList':
-      return (node.content ?? []).map((item, i) => `${i + 1}. ${(item.content ?? []).map(emailText).join(' ')}`).join('\n');
+      return (node.content ?? []).map((item, i) => `${i + 1}. ${each(item.content).join(' ')}`).join('\n');
     case 'emailButton':
       return `${str(a.label)}: ${emailLink(a.href) ?? ''}`;
     case 'emailDiscover':
@@ -174,7 +194,7 @@ function emailText(node: EmailNode): string {
   }
 }
 
-export function renderEmail(draft: EmailDraft, footer: EmailFooter): { subject: string; html: string; text: string } {
+export function renderEmail(draft: EmailContent, footer: EmailFooter, fill: EmailFill = fillFor({})): { subject: string; html: string; text: string } {
   const why = 'You’re getting this because you joined Harvous or its newsletter.';
   const keep = 'If you have an account, it and your notes stay as they are.';
   // Blanks after the preview line stop an inbox from filling the space with the first words of the email.
@@ -198,7 +218,7 @@ ${hidden}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
 <tr><td><img class="pic" src="${esc(emailPictureUrl(draft.picture))}" alt="Harvous" width="600" style="display:block;width:100%;height:auto;border:0;border-radius:12px 12px 0 0"></td></tr>
 <tr><td class="in" align="left" style="padding:20px 40px 0">
-${stack((draft.body.content ?? []).map(blockHtml), 18)}
+${stack((draft.body.content ?? []).map((n) => blockHtml(n, fill)), 18)}
 <div style="padding-top:32px"><div style="border-top:1px solid #ecebe8;padding-top:20px;font-family:${FONT};font-size:13px;line-height:1.55;color:${SOFT}">${why} <a href="${esc(footer.unsubscribeUrl)}" style="color:#0063e6;text-decoration:underline">Unsubscribe</a>. ${keep}<br>${esc(footer.address)}</div></div>
 </td></tr>
 </table>
@@ -206,6 +226,6 @@ ${stack((draft.body.content ?? []).map(blockHtml), 18)}
 </td></tr></table>
 </body>
 </html>`;
-  const text = [emailText(draft.body), '--', `${why}\nUnsubscribe: ${footer.unsubscribeUrl}\n${keep}`, footer.address].join('\n\n');
+  const text = [emailText(draft.body, fill), '--', `${why}\nUnsubscribe: ${footer.unsubscribeUrl}\n${keep}`, footer.address].join('\n\n');
   return { subject: draft.subject.trim(), html, text };
 }

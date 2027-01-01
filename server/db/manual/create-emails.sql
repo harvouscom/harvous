@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS "Emails" (
   "preview" text NOT NULL DEFAULT '',
   "picture" text NOT NULL,
   "body" jsonb NOT NULL,
+  "delivery" jsonb NOT NULL,
   "version" integer NOT NULL DEFAULT 1,
   "sentAt" timestamp with time zone,
   "sentTo" integer,

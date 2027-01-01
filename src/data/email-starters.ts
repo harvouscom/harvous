@@ -1,14 +1,18 @@
 /** Emails to begin from, in Admin › Emails. Opening one makes a draft; these never change. */
-import type { EmailDraft, EmailNode } from '@/utils/email-blocks';
+import type { EmailContent, EmailNode } from '@/utils/email-blocks';
 
 const p = (text: string): EmailNode => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
+const hey: EmailNode = {
+  type: 'paragraph',
+  content: [{ type: 'text', text: 'Hey ' }, { type: 'emailTag', attrs: { tag: 'first_name', fallback: 'there' } }, { type: 'text', text: ',' }],
+};
 const button = (label: string, href: string): EmailNode => ({ type: 'emailButton', attrs: { label, href } });
 const quote = (...lines: string[]): EmailNode => ({ type: 'blockquote', content: lines.map(p) });
 const doc = (...content: EmailNode[]): EmailNode => ({ type: 'doc', content });
 const APP = 'https://app.harvous.com/';
 const REPLY = 'And if something about Harvous got in the way, hit reply and tell me. It comes to me.';
 
-export type EmailStarter = EmailDraft & { id: string; name: string };
+export type EmailStarter = EmailContent & { id: string; name: string };
 
 export const EMAIL_STARTERS: EmailStarter[] = [
   { id: 'blank', name: 'Blank', subject: '', preview: '', picture: '072', body: doc(p('')) },
@@ -19,7 +23,7 @@ export const EMAIL_STARTERS: EmailStarter[] = [
     preview: 'And I’d love to know what got in the way',
     picture: '072',
     body: doc(
-      p('Hey,'),
+      hey,
       p('I make Harvous because I need help remembering what I read in the Bible. Some weeks I keep up with it. Some weeks I don’t.'),
       p('So if it’s been a while for you too, that’s okay. Everything you wrote is right where you left it.'),
       {
@@ -41,7 +45,7 @@ export const EMAIL_STARTERS: EmailStarter[] = [
     preview: 'Your last note is right where you left it',
     picture: '045',
     body: doc(
-      p('Hey,'),
+      hey,
       p('Your last note is right where you left it.'),
       quote('Open it, read it once, and add one line about where you are now. That’s enough to get going again.'),
       button('Open note', APP),
@@ -56,7 +60,7 @@ export const EMAIL_STARTERS: EmailStarter[] = [
     preview: 'One short passage and one question',
     picture: '053',
     body: doc(
-      p('Hey,'),
+      hey,
       p('Here’s a short one to come back to.'),
       quote(
         'Because of the loving devotion of the LORD we are not consumed, for His mercies never fail. They are new every morning; great is Your faithfulness!',

@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EMAIL_PICTURES } from '@/data/email-pictures';
 import { EMAIL_STARTERS } from '@/data/email-starters';
-import { cleanEmailBody, emailLink, emailProblems, renderEmail, type EmailNode } from '../email-blocks';
+import { emailTagValues } from '@/data/email-tags';
+import { cleanEmailBody, emailLink, emailProblems, fillFor, fillWithResend, renderEmail, type EmailNode } from '../email-blocks';
+import { cleanDelivery, DEFAULT_DELIVERY, deliveryProblems } from '../email-delivery';
 
 const p = (text: string, marks?: EmailNode['marks']): EmailNode => ({ type: 'paragraph', content: [{ type: 'text', text, ...(marks ? { marks } : {}) }] });
 const doc = (...content: EmailNode[]): EmailNode => ({ type: 'doc', content });
@@ -88,4 +90,50 @@ it('every starter is already clean, and every header picture exists', () => {
     expect(EMAIL_PICTURES.map((x) => x.id)).toContain(starter.picture);
   }
   for (const { id } of EMAIL_PICTURES) expect(existsSync(`public/images/email/${id}.jpg`)).toBe(true);
+});
+
+describe('merge tags', () => {
+  const tag = (id: string, fallback: string): EmailNode => ({ type: 'emailTag', attrs: { tag: id, fallback } });
+  const body = doc({ type: 'paragraph', content: [{ type: 'text', text: 'Hey ' }, tag('first_name', 'there'), { type: 'text', text: ', it’s been ' }, tag('away', 'a while')] });
+
+  it('fills in one person, and falls back where we don’t know', () => {
+    const out = renderEmail(draft(body), footer, fillFor({ first_name: 'Maya' }));
+    expect(out.html).toContain('Hey Maya, it’s been a while');
+    expect(out.text).toContain('Hey Maya, it’s been a while');
+    expect(renderEmail(draft(body), footer).text).toContain('Hey there, it’s been a while');
+  });
+
+  it('can leave the filling in to Resend', () => {
+    const out = renderEmail(draft(body), footer, fillWithResend);
+    for (const form of [out.html, out.text]) expect(form).toContain('Hey {{{contact.first_name|there}}}, it’s been {{{contact.away|a while}}}');
+  });
+
+  it('keeps known tags only, and no way out of the notation', () => {
+    expect(cleanEmailBody(doc({ type: 'paragraph', content: [tag('email', 'x'), tag('church', 'a}}}<b>|b')] }))).toEqual(doc({ type: 'paragraph', content: [tag('church', 'abb')] }));
+    expect(emailProblems(draft(doc({ type: 'paragraph', content: [tag('church', ' '), { type: 'text', text: 'Hi' }] })))).toHaveLength(1);
+  });
+
+  it('makes values from what somebody told us, as plain words', () => {
+    const now = new Date('2027-01-01T12:00:00Z');
+    const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const person = { firstName: ' <b>Ana</b> ', churchName: null, joinedAt: '2026-03-01T00:00:00Z', lastActiveAt: ago(22) };
+    expect(emailTagValues(person, now)).toEqual({ first_name: 'bAna/b', joined: 'March 2026', away: 'three weeks' });
+    const away = (days: number) => emailTagValues({ ...person, lastActiveAt: ago(days) }, now).away;
+    expect([2, 7, 14, 29, 30, 61, 364, 365].map(away)).toEqual([undefined, 'a week', 'two weeks', 'four weeks', 'a month', 'two months', 'eleven months', 'over a year']);
+  });
+});
+
+describe('delivery', () => {
+  it('fills in the usual settings, and drops what it doesn’t know', () => {
+    expect(cleanDelivery(undefined)).toEqual(DEFAULT_DELIVERY);
+    expect(cleanDelivery({ who: 'all', lastVisit: '5', at: 'soon', fromName: 'A\r\nBcc: x', extra: 1 })).toEqual({ ...DEFAULT_DELIVERY, fromName: 'A Bcc: x' });
+  });
+  it('asks about last visits only where there are any', () => {
+    expect(cleanDelivery({ who: 'members', lastVisit: '30' }).lastVisit).toBe('30');
+    expect(cleanDelivery({ who: 'email-only', lastVisit: '30' }).lastVisit).toBe('any');
+  });
+  it('names what would stop it going out', () => {
+    expect(deliveryProblems(DEFAULT_DELIVERY)).toEqual([]);
+    expect(deliveryProblems({ ...DEFAULT_DELIVERY, fromName: ' ', replyTo: 'derek', at: '2020-01-01T00:00:00.000Z' })).toHaveLength(3);
+  });
 });

@@ -1,6 +1,8 @@
 /** Admin › Emails: the list, one email, and who it would reach. */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { EmailTagValues } from '@/data/email-tags';
 import type { EmailDraft } from '@/utils/email-blocks';
+import type { EmailDelivery } from '@/utils/email-delivery';
 import { api } from '../../../spa/src/lib/api';
 import { useHarvousAdminCheck } from './useVotdPreview';
 
@@ -15,25 +17,46 @@ export type AdminEmailRow = {
 };
 export type AdminEmail = AdminEmailRow & EmailDraft & { version: number };
 export type EmailAudience = {
+  /** How many the chosen settings reach, out of everyone who may be emailed. */
+  reached: number;
   everyone: number;
-  members: number;
-  emailOnly: number;
   unsubscribed: number;
   bounced: number;
   children: number;
   address: string;
+  tags: string[];
 };
+export type EmailPerson = { id: string; name: string; email: string; values: EmailTagValues };
 
 const KEY = ['admin', 'emails'] as const;
 const path = (id: string) => `/api/admin/emails/${encodeURIComponent(id)}`;
 
-function useAdminGet<T>(key: string, url: string, on = true) {
+export function useAdminEmails() {
   const admin = useHarvousAdminCheck();
-  return useQuery({ queryKey: [...KEY, key], queryFn: () => api.get<T>(url), enabled: Boolean(admin.data?.isAdmin && on) });
+  return useQuery({ queryKey: [...KEY, 'list'], queryFn: () => api.get<{ emails: AdminEmailRow[] }>('/api/admin/emails'), enabled: Boolean(admin.data?.isAdmin) });
 }
 
-export const useAdminEmails = () => useAdminGet<{ emails: AdminEmailRow[] }>('list', '/api/admin/emails');
-export const useEmailAudience = (on: boolean) => useAdminGet<EmailAudience>('audience', '/api/admin/emails/audience', on);
+/** Who the settings reach. Keeps the last numbers up while new ones load. */
+export function useEmailAudience({ who, lastVisit, withTag, withoutTag }: EmailDelivery, on: boolean) {
+  const admin = useHarvousAdminCheck();
+  const find = { who, lastVisit, withTag, withoutTag };
+  return useQuery({
+    queryKey: [...KEY, 'audience', find],
+    queryFn: () => api.get<EmailAudience>('/api/admin/emails/audience', find),
+    enabled: Boolean(admin.data?.isAdmin && on),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useEmailPeople(q: string) {
+  const admin = useHarvousAdminCheck();
+  return useQuery({
+    queryKey: [...KEY, 'people', q],
+    queryFn: () => api.get<{ people: EmailPerson[] }>('/api/admin/emails/people', { q }).then((r) => r.people),
+    enabled: Boolean(admin.data?.isAdmin && q),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /** Read fresh each time it's opened and never refetched under the writer: the editor holds the words from then on. */
 export function useAdminEmail(id: string) {

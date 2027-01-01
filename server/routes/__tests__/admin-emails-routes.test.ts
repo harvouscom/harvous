@@ -2,12 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ admin: false, saved: [] as unknown[], reads: [] as unknown[][], sent: [] as Array<{ to: string; subject: string }> }));
+const state = vi.hoisted(() => ({ admin: false, saved: [] as unknown[], reads: [] as unknown[][], sent: [] as Array<{ to: string; subject: string; text: string; replyTo?: string }> }));
 vi.mock('../../db', async () => ({
   ...(await vi.importActual<object>('drizzle-orm')),
   ...(await vi.importActual<object>('../../db/schema')),
   db: {
-    select: () => ({ from: () => ({ where: () => ({ limit: async () => state.reads.shift() ?? [] }) }) }),
+    select: () => {
+      const query = { from: () => query, leftJoin: () => query, where: () => query, limit: async () => state.reads.shift() ?? [] };
+      return query;
+    },
     update: () => ({ set: () => ({ where: () => ({ returning: async () => state.saved }) }) }),
     insert: () => ({ values: async () => undefined }),
   },
@@ -18,7 +21,7 @@ vi.mock('../../utils/harvous-admin', () => ({
 vi.mock('../../middleware/auth', () => ({ getAuthenticatedAuth: () => ({ userId: 'user_admin' }) }));
 vi.mock('../../family/cloudflare-email', () => ({
   cloudflareEmailConfig: () => ({}),
-  sendCloudflareEmail: async (_: unknown, mail: { to: string; subject: string }) => (state.sent.push(mail), { ok: true }),
+  sendCloudflareEmail: async (_: unknown, mail: (typeof state.sent)[number]) => (state.sent.push(mail), { ok: true }),
 }));
 
 const { default: app } = await import('../admin-emails');
@@ -39,6 +42,7 @@ describe('admin emails', () => {
   it.each([
     ['GET', ''],
     ['GET', '/audience'],
+    ['GET', '/people?q=a'],
     ['POST', ''],
     ['GET', '/e1'],
     ['PUT', '/e1'],
@@ -70,11 +74,20 @@ describe('admin emails', () => {
 
   it('sends a test to the signed-in admin and nobody else, whatever is asked', async () => {
     state.admin = true;
-    state.reads = [[EMAIL_STARTERS[1]], [{ email: 'admin@example.com' }]];
+    state.reads = [[EMAIL_STARTERS[1]], [{ email: 'admin@example.com', firstName: 'Ana', churchName: null, joinedAt: null, lastActiveAt: null }]];
     const res = await send('POST', '/e1/test', { to: 'somebody@example.com' });
     expect(await res.json()).toEqual({ to: 'admin@example.com' });
     expect(state.sent.map((mail) => mail.to)).toEqual(['admin@example.com']);
+    expect(state.sent[0].text).toContain('Hey Ana,');
+    expect(state.sent[0].replyTo).toBe('derek@harvous.com');
     expect(state.sent[0].subject).toBe(`Test: ${EMAIL_STARTERS[1].subject}`);
+  });
+
+  it('copies the delivery settings when duplicating, but not the time', async () => {
+    state.admin = true;
+    state.reads = [[{ ...EMAIL_STARTERS[1], delivery: { who: 'members', lastVisit: '30', at: '2030-01-01T00:00:00.000Z' } }]];
+    const { email } = await (await send('POST', '', { from: 'eml_1' })).json();
+    expect(email.delivery).toMatchObject({ who: 'members', lastVisit: '30', at: null });
   });
 
   it('won’t send a test that isn’t finished', async () => {

@@ -9,6 +9,7 @@ import { pgTable, text, integer, real, boolean, jsonb, timestamp, uniqueIndex, i
 import { sql } from 'drizzle-orm';
 
 import type { EmailNode } from '../../src/utils/email-blocks';
+import type { EmailDelivery } from '../../src/utils/email-delivery';
 import type { ChildBibleTranslation, ChildNotebookPreferences } from '../../shared/child-notebook';
 
 // Helper for date columns — Postgres TIMESTAMPTZ, returned as JS Date objects
@@ -1893,6 +1894,8 @@ export const Emails = pgTable('Emails', {
   /** An id from src/data/email-pictures.ts. */
   picture: text('picture').notNull(),
   body: jsonb('body').$type<EmailNode>().notNull(),
+  /** Who it's from, who gets it, and when (src/utils/email-delivery.ts). */
+  delivery: jsonb('delivery').$type<EmailDelivery>().notNull(),
   /** Goes up with every save, so an old tab can't write over newer words. */
   version: integer('version').notNull().default(1),
   sentAt: ts('sentAt'),

@@ -2,7 +2,8 @@
  * Admin › Emails: write an email to the list, see past ones, and duplicate them.
  *
  *   GET    /api/admin/emails                — drafts and sent, newest first
- *   GET    /api/admin/emails/audience       — how many people each choice would reach
+ *   GET    /api/admin/emails/audience       — how many people these delivery settings would reach
+ *   GET    /api/admin/emails/people?q=      — who to see an email as, with their merge tags
  *   POST   /api/admin/emails                — {from}: a draft from a starter, or from another email
  *   GET    /api/admin/emails/:id            — one, to write in
  *   PUT    /api/admin/emails/:id            — save a draft; 409 when another tab saved since
@@ -13,15 +14,17 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
-import { db, EmailContacts, Emails, FamilyMembers, and, count, desc, eq, sql } from '../db';
+import { db, EmailContacts, Emails, FamilyMembers, UserMetadata, and, desc, eq, isNotNull, isNull, lt, or, sql, type SQL } from '../db';
 import { getAuthenticatedAuth } from '../middleware/auth';
 import { cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
 import { requireHarvousAdmin } from '../utils/harvous-admin';
 import { isPgUndefinedRelation } from '../utils/pg-undefined-relation';
 import { isEmailPicture } from '@/data/email-pictures';
+import { emailTagValues } from '@/data/email-tags';
 import { EMAIL_STARTERS } from '@/data/email-starters';
 import { checkRateLimit } from '@/utils/rate-limit';
-import { cleanEmailBody, emailProblems, renderEmail, type EmailDraft } from '@/utils/email-blocks';
+import { cleanEmailBody, emailProblems, fillFor, renderEmail, type EmailDraft } from '@/utils/email-blocks';
+import { cleanDelivery, type EmailDelivery } from '@/utils/email-delivery';
 import { handleAPIError } from '@/utils/error-handling';
 
 const app = new Hono();
@@ -42,7 +45,7 @@ export function readDraft(value: unknown): EmailDraft | null {
   if (!body || typeof v.subject !== 'string' || typeof v.preview !== 'string' || !isEmailPicture(v.picture)) return null;
   // One line each: a line break in a subject is a broken header.
   const line = (s: string) => s.replace(/\s+/g, ' ').slice(0, 250);
-  return { subject: line(v.subject), preview: line(v.preview), picture: v.picture as string, body };
+  return { subject: line(v.subject), preview: line(v.preview), picture: v.picture as string, body, delivery: cleanDelivery(v.delivery) };
 }
 
 const one = async (id: string) => (await db.select().from(Emails).where(eq(Emails.id, id)).limit(1))[0];
@@ -63,25 +66,63 @@ app.get('/api/admin/emails', async (c) => {
   }
 });
 
+const isChild = sql`exists (select 1 from ${FamilyMembers} where ${FamilyMembers.userId} = ${EmailContacts.userId} and ${FamilyMembers.role} = 'child')`;
+const mayBeEmailed = and(eq(EmailContacts.status, 'subscribed'), sql`not ${isChild}`)!;
+const hasTag = (tag: string) => sql`${EmailContacts.tags} @> ${JSON.stringify([tag])}::jsonb`;
+/** What the merge tags are made from. */
+const person = { firstName: EmailContacts.firstName, churchName: UserMetadata.churchName, joinedAt: UserMetadata.createdAt, lastActiveAt: UserMetadata.lastActiveAt };
+
+/** Who these settings reach. Somebody who can't be emailed is out whatever the settings say. Needs UserMetadata joined. */
+function reaches(d: EmailDelivery, now = new Date()): SQL {
+  const quiet = (days: number) => lt(UserMetadata.lastActiveAt, new Date(now.getTime() - days * 86_400_000));
+  return and(
+    mayBeEmailed,
+    d.who === 'members' ? isNotNull(EmailContacts.userId) : d.who === 'email-only' ? isNull(EmailContacts.userId) : undefined,
+    d.lastVisit === 'none' ? isNull(UserMetadata.lastActiveAt) : d.lastVisit === 'any' ? undefined : quiet(Number(d.lastVisit)),
+    d.withTag ? hasTag(d.withTag) : undefined,
+    d.withoutTag ? sql`not ${hasTag(d.withoutTag)}` : undefined,
+  )!;
+}
+
 app.get('/api/admin/emails/audience', async (c) => {
   try {
-    const child = sql`exists (select 1 from ${FamilyMembers} where ${FamilyMembers.userId} = ${EmailContacts.userId} and ${FamilyMembers.role} = 'child')`;
-    const only = (where: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${where})`.mapWith(Number);
-    const gets = sql`${EmailContacts.status} = 'subscribed' and not ${child}`;
-    const [counts] = await db
-      .select({
-        everyone: only(gets),
-        members: only(sql`${gets} and ${EmailContacts.userId} is not null`),
-        emailOnly: only(sql`${gets} and ${EmailContacts.userId} is null`),
-        unsubscribed: only(sql`${EmailContacts.status} = 'unsubscribed'`),
-        bounced: only(sql`${EmailContacts.status} = 'bounced'`),
-        children: only(sql`${EmailContacts.status} = 'subscribed' and ${child}`),
-        total: count(),
-      })
-      .from(EmailContacts);
-    return c.json({ ...counts, address: mailingAddress() });
+    const only = (where: SQL) => sql<number>`count(*) filter (where ${where})`.mapWith(Number);
+    const [[counts], tags] = await Promise.all([
+      db
+        .select({
+          reached: only(reaches(cleanDelivery(c.req.query()))),
+          everyone: only(mayBeEmailed),
+          unsubscribed: only(eq(EmailContacts.status, 'unsubscribed')),
+          bounced: only(eq(EmailContacts.status, 'bounced')),
+          children: only(and(eq(EmailContacts.status, 'subscribed'), isChild)!),
+        })
+        .from(EmailContacts)
+        .leftJoin(UserMetadata, eq(UserMetadata.userId, EmailContacts.userId)),
+      db.execute(sql`select distinct jsonb_array_elements_text(${EmailContacts.tags}) as tag from ${EmailContacts} order by tag`),
+    ]);
+    return c.json({ ...counts, address: mailingAddress(), tags: [...(tags as unknown as Iterable<{ tag: string }>)].map((row) => row.tag) });
   } catch (error) {
     return failed(c, error, 'audience');
+  }
+});
+
+app.get('/api/admin/emails/people', async (c) => {
+  try {
+    const q = (c.req.query('q') ?? '').trim().toLowerCase();
+    if (!q) return c.json({ people: [] });
+    const has = (value: unknown) => sql`strpos(lower(coalesce(${value}, '')), ${q}) > 0`;
+    const rows = await db
+      .select({ id: EmailContacts.id, email: EmailContacts.email, lastName: EmailContacts.lastName, ...person })
+      .from(EmailContacts)
+      .leftJoin(UserMetadata, eq(UserMetadata.userId, EmailContacts.userId))
+      .where(and(mayBeEmailed, or(has(EmailContacts.email), has(sql`concat_ws(' ', ${EmailContacts.firstName}, ${EmailContacts.lastName})`))))
+      .orderBy(EmailContacts.firstName, EmailContacts.id)
+      .limit(6);
+    return c.json({
+      people: rows.map((row) => ({ id: row.id, name: [row.firstName, row.lastName].filter(Boolean).join(' ') || row.email, email: row.email, values: emailTagValues(row) })),
+    });
+  } catch (error) {
+    return failed(c, error, 'people');
   }
 });
 
@@ -90,6 +131,8 @@ app.post('/api/admin/emails', async (c) => {
     const { from } = (await c.req.json().catch(() => ({}))) as { from?: unknown };
     const source = typeof from !== 'string' ? undefined : EMAIL_STARTERS.find((s) => s.id === from) ?? (await one(from));
     const draft = source && readDraft(source);
+    // A copy goes out at its own time.
+    if (draft) draft.delivery.at = null;
     if (!draft) return c.json({ error: 'That email isn’t there any more.', code: 'NOT_FOUND' }, 404);
     const now = new Date();
     const row = { id: `eml_${randomUUID()}`, status: 'draft', ...draft, version: 1, sentAt: null, sentTo: null, createdAt: now, updatedAt: now };
@@ -145,12 +188,18 @@ app.post('/api/admin/emails/:id/test', async (c) => {
     if (!mail) return c.json({ error: 'Email is not configured here.', code: 'EMAIL_NOT_CONFIGURED' }, 503);
 
     const { userId } = getAuthenticatedAuth(c);
-    const [me] = await db.select({ email: EmailContacts.email }).from(EmailContacts).where(eq(EmailContacts.userId, userId)).limit(1);
+    const [me] = await db
+      .select({ email: EmailContacts.email, ...person })
+      .from(EmailContacts)
+      .leftJoin(UserMetadata, eq(UserMetadata.userId, EmailContacts.userId))
+      .where(eq(EmailContacts.userId, userId))
+      .limit(1);
     if (!me) return c.json({ error: 'Your own address isn’t on the list, so there’s nowhere to send a test.', code: 'NO_ADDRESS' }, 400);
     if (!checkRateLimit(null, 'admin-email:test', TESTS, 'all').allowed) return c.json({ error: 'That’s all the tests for today.', code: 'TRY_LATER' }, 429);
 
-    const out = renderEmail(email, { unsubscribeUrl: 'https://harvous.com/newsletter/', address: mailingAddress() });
-    const result = await sendCloudflareEmail(mail, { to: me.email, ...out, subject: `Test: ${out.subject}` });
+    const out = renderEmail(email, { unsubscribeUrl: 'https://harvous.com/newsletter/', address: mailingAddress() }, fillFor(emailTagValues(me)));
+    const replyTo = cleanDelivery(email.delivery).replyTo;
+    const result = await sendCloudflareEmail(mail, { to: me.email, ...out, ...(replyTo ? { replyTo } : {}), subject: `Test: ${out.subject}` });
     if (!result.ok) {
       console.error('[admin-emails] test failed', result.status, result.code);
       return c.json({ error: 'The test could not be sent.', code: 'SEND_FAILED' }, 502);
