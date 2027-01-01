@@ -4,7 +4,7 @@
  * Sent through Cloudflare Email Sending, the sender Harvous's other account notices use. When
  * Resend is set up (docs/CLERK_EXIT.md) this is one of the emails that moves to it.
  */
-import { cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
+import { ACCOUNT_EMAIL, cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
 
 const esc = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -55,7 +55,7 @@ export async function sendChurchStaffInviteEmail(
   try {
     const result = await sendCloudflareEmail(
       config,
-      { to: input.to, ...buildChurchStaffInviteEmail({ ...input, url: churchStaffInviteUrl(input.token, env) }) },
+      { ...ACCOUNT_EMAIL, to: input.to, ...buildChurchStaffInviteEmail({ ...input, url: churchStaffInviteUrl(input.token, env) }) },
       fetchImpl,
     );
     if (!result.ok) console.error('[church-staff-invite] send failed', result.status, result.code);
