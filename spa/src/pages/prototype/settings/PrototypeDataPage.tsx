@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { APIError } from '../../../lib/api';
 import { api } from '../../../lib/api';
 import {
@@ -15,6 +16,8 @@ import { setSettingsCloseBlocked } from './settings-close-guard';
 import { clearAllRecentSearches } from '@/utils/recent-search-storage';
 import { clearAllRecentOpens } from '../library-panel/proto-recent-opens';
 import { clearServerSearchHistory } from '../proto-search-events';
+import { clearLocalLastRead } from '@/utils/last-read-position';
+import { readingHistoryQueryKey } from '../../../hooks/queries/useReadingHistory';
 
 type ExportFormat = 'markdown' | 'csv-threads';
 type Busy = null | 'export-md' | 'export-csv' | 'export-backup' | 'clear' | 'delete';
@@ -34,6 +37,7 @@ const DATA_TABS = [
 
 export default function PrototypeDataPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   // Import leads: it's the errand people arrive with, and export/danger are
   // things you go looking for deliberately.
   const [tab, setTab] = useState<DataTab>('import');
@@ -106,7 +110,13 @@ export default function PrototypeDataPage() {
     resetStatus();
     try {
       await api.delete('/api/user/clear-data');
-      setMessage('All notes, folders, and highlights were cleared.');
+      // This device's own copies, or Home would offer to continue a chapter it was told to forget.
+      clearLocalLastRead();
+      clearAllRecentSearches();
+      clearAllRecentOpens();
+      queryClient.removeQueries({ queryKey: readingHistoryQueryKey });
+      void queryClient.invalidateQueries();
+      setMessage('Your notes, folders, highlights, and reading and review history were cleared.');
     } catch {
       setError("Couldn't clear your data. Please try again.");
     } finally {
@@ -197,7 +207,7 @@ export default function PrototypeDataPage() {
               confirming === 'search-history'
                 ? 'Forget your recent searches and what you last opened? Your notes stay.'
                 : confirming === 'clear'
-                  ? 'Clear all notes, folders, and highlights? Your account stays.'
+                  ? "Clear all notes, folders, highlights, and reading and review history? Your account stays. This can't be undone."
                   : "Permanently delete your account and all data? This can't be undone."
             }
             /* Never busy for the history clear: the local wipe is synchronous and the account

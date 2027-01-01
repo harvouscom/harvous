@@ -896,7 +896,7 @@ Deletes the user's account and all associated data.
 
 **DELETE** `/api/user/clear-data`
 
-Clears all user data but keeps the account.
+Clears what the person made and did (notes, folders, highlights, reading, review and search history) and keeps the account. What stays is listed in `server/utils/__tests__/clear-user-data.test.ts`.
 
 **Response** (200 OK):
 ```json

@@ -44,12 +44,12 @@ import {
   type LegalAcknowledgmentSurface,
   type LegalDocument,
 } from '@/utils/legal-versions';
-import { deleteSearchEventsForUser } from '../utils/record-search-event';
+import { clearUserData } from '../utils/clear-user-data';
 import { Hono } from 'hono';
 import { getAuthenticatedAuth, requireAuth } from '../middleware/auth';
 import {
-  db, first, Notes, Threads, Spaces, SpaceNotes, Tags, NoteThreads, UserMetadata,
-  UserXP, Comments, Members, SpaceMemberships, SpaceInvites, NoteScriptureReferences, ResourceMetadata,
+  db, first, Notes, Threads, Spaces, SpaceNotes, NoteThreads, UserMetadata,
+  UserXP, Comments, SpaceMemberships, SpaceInvites, NoteScriptureReferences, ResourceMetadata,
   NoteConnections, ImportSessionItems,
   eq, and, ne, or, desc, asc, isNotNull, isNull, sql, inArray,
 } from '../db';
@@ -171,7 +171,6 @@ import { buildImportItemPreview } from '../utils/import-preview';
 import { ensureUnorganizedThread } from '../utils/unorganized-thread';
 import { broadcastInvalidation } from '../utils/realtime';
 import { DEFAULT_TRADITION, isTradition, normalizeTradition, type Tradition } from '../../src/utils/tradition';
-import { deleteNotesCascadeForUser } from '../utils/delete-note-cascade';
 import {
   runPrototypeUserMigration,
   userNeedsCollectionBackfill,
@@ -315,29 +314,8 @@ app.delete('/api/user/clear-data', requireAuth, async (c) => {
   try {
     const auth = getAuthenticatedAuth(c);
 
-    const userNotes = await db.select({ id: Notes.id }).from(Notes).where(eq(Notes.userId, auth.userId));
-    const noteIds = userNotes.map(n => n.id);
-    await deleteNotesCascadeForUser(auth.userId, noteIds);
-
-    await db.delete(Threads).where(eq(Threads.userId, auth.userId));
-
-    const userSpaces = await db.select({ id: Spaces.id }).from(Spaces).where(eq(Spaces.userId, auth.userId));
-    for (const space of userSpaces) {
-      await db.delete(SpaceMemberships).where(eq(SpaceMemberships.spaceId, space.id));
-      await db.delete(SpaceInvites).where(eq(SpaceInvites.spaceId, space.id));
-      // Hygiene deletes on the frozen v1 tables (kept until they are dropped)
-      await db.delete(Members).where(eq(Members.spaceId, space.id));
-    }
-    // Own membership rows in spaces owned by other people.
-    await db.delete(SpaceMemberships).where(eq(SpaceMemberships.userId, auth.userId));
-    await db.delete(Members).where(eq(Members.userId, auth.userId));
-    await db.delete(Spaces).where(eq(Spaces.userId, auth.userId));
-    await db.delete(Tags).where(eq(Tags.userId, auth.userId));
-
-    /* SearchEvents has no noteId, so `deleteNotesCascadeForUser` above cannot reach it. This
-       explicit delete is the only thing that can, and it is the difference between clearing
-       your data and leaving a log of everything you ever searched for behind. */
-    await deleteSearchEventsForUser(auth.userId);
+    await clearUserData(auth.userId);
+    broadcastInvalidation(auth.userId, { type: 'userMetadata:updated' });
 
     return c.json({ success: true, message: 'All data cleared' });
   } catch (error: any) {
