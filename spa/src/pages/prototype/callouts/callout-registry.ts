@@ -79,6 +79,8 @@ export interface Callout {
   body: string;
   illustration: CalloutIllustrationKey;
   action: CalloutAction;
+  /** A quieter second answer under the button. It puts the card away too. */
+  secondary?: { label: string; run: (ctx: CalloutActionContext) => void };
   /**
    * ISO date the change reached people. Required for every entry in `CALLOUTS` (a test holds
    * it): it decides who it is news to, which is newest, and when it goes stale. Only a callout

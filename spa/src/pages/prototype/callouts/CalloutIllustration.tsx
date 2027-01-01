@@ -20,7 +20,7 @@ import Harvous3Numeral from '../Harvous3Numeral';
 import Harvous4Numeral from '../Harvous4Numeral';
 import ImportSourceFan from '../import/ImportSourceFan';
 
-export type CalloutIllustrationKey = 'today-tabs' | 'legal' | 'whats-new' | 'harvous-4' | 'import' | 'letter' | 'family' | 'family-notebooks' | 'my-bible' | 'study-plan';
+export type CalloutIllustrationKey = 'today-tabs' | 'legal' | 'sign-in' | 'whats-new' | 'harvous-4' | 'import' | 'letter' | 'family' | 'family-notebooks' | 'my-bible' | 'study-plan';
 
 /** A line of body copy: a rounded bar. */
 function Bar({ w, strong = false }: { w: number; strong?: boolean }) {
@@ -62,6 +62,26 @@ function Legal() {
       <div className="proto-callout-art__lines">
         <Bar w={112} />
         <Bar w={96} />
+        <Bar w={104} />
+        <Bar w={72} />
+      </div>
+      <span className="proto-callout-art__badge proto-callout-art__front">
+        <Icon name="check" size={11} aria-hidden />
+      </span>
+    </div>
+  );
+}
+
+function SignIn() {
+  return (
+    <div className="proto-callout-art__sheet proto-callout-art__sheet--narrow">
+      <div className="proto-callout-art__title">Your code</div>
+      <div className="proto-callout-art__code">
+        {[...'482913'].map((digit, i) => (
+          <span key={i}>{digit}</span>
+        ))}
+      </div>
+      <div className="proto-callout-art__lines">
         <Bar w={104} />
         <Bar w={72} />
       </div>
@@ -259,6 +279,8 @@ export default function CalloutIllustration({ name }: { name: CalloutIllustratio
     <div className={`proto-callout-art proto-callout-art--${name}`} aria-hidden="true">
       {name === 'legal' ? (
         <Legal />
+      ) : name === 'sign-in' ? (
+        <SignIn />
       ) : name === 'whats-new' ? (
         <WhatsNew />
       ) : name === 'harvous-4' ? (

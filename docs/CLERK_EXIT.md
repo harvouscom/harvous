@@ -149,6 +149,26 @@ working for as long as their hour lasts.
 4. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
    (2026-11-22).
 
+### Telling members
+
+Members are told, not asked, 30 days before the move. Clerk's copy is deleted 30 days after it. Picked by
+Derek, 2027-01-01. Nothing below goes out without Derek's go.
+
+1. Publish the privacy policies that start on that day (harvous.com), and raise `LEGAL` in
+   `src/utils/legal-versions.ts` with them.
+2. Count first: `npx tsx server/scripts/sign-in-move-notice.ts --on=2027-03-01`, then the same with
+   `--who=parents`. It says who has no confirmed address and whose mail bounces. Reach those another way.
+   **The ones with no confirmed address would also be skipped by the move itself.**
+3. Send both emails with `--out` and `--send`; the script's own notes have the steps. They go through
+   Cloudflare, not the mailing list, so people who unsubscribed and teenagers get them too. It refuses a
+   first send less than 30 days ahead. If the daily limit stops it, run it again the next day.
+4. Build the app with `VITE_SIGN_IN_MOVES_ON=2027-03-01`. Until that day every signed-in member sees a note
+   once, with their address in it. `sign-in-move` in the account's seen record says when they answered.
+
+The words are in `server/auth/move-notice.ts` and `callouts/sign-in-move-callout.ts`. If Harvous 4 also
+changes what we collect from children or who gets it, the parents' email is not enough: raise
+`CHILD_NOTICE_VERSION` and use `child-notice-change-email.ts`.
+
 ### Before Clerk is closed
 
 - Bring everyone across, not only those who came back. `importClerkPerson` is safe to repeat.

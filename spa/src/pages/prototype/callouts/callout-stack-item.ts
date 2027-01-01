@@ -12,5 +12,6 @@ export interface CalloutStackItem {
   illustration?: CalloutIllustrationKey;
   actionLabel: string;
   act: () => void;
+  secondary?: { label: string; act: () => void };
   dismiss: () => void;
 }

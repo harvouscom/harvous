@@ -18,6 +18,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import { FamilyChildren } from '../db/schema';
 import { CHILD_NOTICE_VERSION } from './policy';
 import type { FamilyTx } from './service';
+import { plainEmail, type EmailBlock } from '../utils/plain-email';
 
 /** Who to contact, as the published children's policy lists it. Keep in step with harvous.com. */
 export const CHILD_PRIVACY_CONTACT = Object.freeze({
@@ -26,9 +27,6 @@ export const CHILD_PRIVACY_CONTACT = Object.freeze({
   phone: '515-802-1628',
   mail: '2190 SE Tahoe Ln, Waukee, IA 50263'
 });
-
-/** The app icon at the top of the HTML email. 96px, shown at 48 for sharp retina rendering. Served by harvous.com. */
-export const APP_ICON_URL = 'https://harvous.com/images/harvous-2-icon-sm.png';
 
 export interface NoticeChangeEmailInput {
   /** Plain sentences, one per change, written for a parent. Required: the email exists to say what changed. */
@@ -43,9 +41,6 @@ export interface NoticeChangeEmailInput {
 }
 
 export interface NoticeChangeEmail { subject: string; text: string; html: string }
-
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
 export function noticeChangeEmail(input: NoticeChangeEmailInput): NoticeChangeEmail {
   const changes = input.changes.map((c) => c.trim()).filter(Boolean);
@@ -62,9 +57,7 @@ export function noticeChangeEmail(input: NoticeChangeEmailInput): NoticeChangeEm
 
   const subject = 'We updated our children\'s privacy notice. Please review it.';
 
-  // One list of paragraphs, rendered twice, so the text and HTML parts can't drift apart.
-  type Block = { p: string } | { list: string[] } | { steps: string[] };
-  const blocks: Block[] = [
+  const blocks: EmailBlock[] = [
     { p: 'Hey,' },
     { p: `We've changed what Harvous collects from children, how we use it, or who we share it with. You agreed to our earlier notice, so ${notebook} paused until you read the new one and decide.` },
     { p: 'Here is what changed:' },
@@ -83,22 +76,7 @@ export function noticeChangeEmail(input: NoticeChangeEmailInput): NoticeChangeEm
     { p: `You're getting this because you manage a child notebook in Harvous. It's a required notice, not marketing. (Notice version ${version})` }
   ];
 
-  const text = blocks.map((b) => 'p' in b ? b.p
-    : 'list' in b ? b.list.map((l) => `- ${l}`).join('\n')
-    : b.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')).join('\n\n') + '\n';
-
-  const linkify = (value: string) => escapeHtml(value).replace(/https:\/\/[^\s<]+/g, (url) => `<a href="${url}">${url}</a>`);
-  const html = [
-    '<!doctype html><html><body style="font-family: -apple-system, system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: #1a1a1a; max-width: 560px;">',
-    // Linked, not attached, so it's never a stray attachment; alt text stands in when images are off.
-    `<img src="${APP_ICON_URL}" width="48" height="48" alt="Harvous" style="display: block; border: 0; border-radius: 11px; margin: 0 0 16px;">`,
-    ...blocks.map((b) => 'p' in b ? `<p>${linkify(b.p).replace(/\n/g, '<br>')}</p>`
-      : 'list' in b ? `<ul>${b.list.map((l) => `<li>${linkify(l)}</li>`).join('')}</ul>`
-      : `<ol>${b.steps.map((s) => `<li>${linkify(s)}</li>`).join('')}</ol>`),
-    '</body></html>'
-  ].join('\n');
-
-  return { subject, text, html };
+  return { subject, ...plainEmail(blocks) };
 }
 
 /**
