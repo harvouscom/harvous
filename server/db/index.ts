@@ -45,6 +45,7 @@ export {
   NoteTemplates,
   UserMetadata,
   EmailContacts,
+  Emails,
   PushSubscriptions,
   ReminderDeliveries,
   Entitlements,

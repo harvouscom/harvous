@@ -2,8 +2,6 @@
  * The seven places of Harvous HQ, and which admin page belongs to which (Derek, 2027-01-01,
  * canvas "What if the admin were its own app?": A, places on the left). Twelve pages became
  * places with tabs; every page keeps the address it had, so old links still open.
- *
- * Emails is the seventh. It joins this list with its page (/admin/emails).
  */
 import {
   prototypeAdminRouteTo,
@@ -17,6 +15,7 @@ import {
   prototypeAdminChurchesRouteTo,
   prototypeAdminFamiliesRouteTo,
   prototypeAdminPeopleRouteTo,
+  prototypeAdminEmailsRouteTo,
   prototypeAdminDiscoverRouteTo,
 } from '@/lib/prototype-path';
 import type { HqIconName } from './HqIcon';
@@ -66,8 +65,17 @@ export const HQ_PLACES: HqPlace[] = [
     icon: 'people',
     phone: true,
     pages: [
-      { key: 'people', label: 'Everyone', to: prototypeAdminPeopleRouteTo(), words: 'people members email list subscribers audienceful' },
+      { key: 'people', label: 'Everyone', to: prototypeAdminPeopleRouteTo(), words: 'people members subscribers audienceful' },
       { key: 'families', label: 'Families', to: prototypeAdminFamiliesRouteTo(), words: 'household' },
+    ],
+  },
+  {
+    key: 'emails',
+    label: 'Emails',
+    icon: 'mail',
+    phone: false,
+    pages: [
+      { key: 'emails', label: 'Emails', to: prototypeAdminEmailsRouteTo(), words: 'write newsletter drafts sent send' },
     ],
   },
   {

@@ -8,6 +8,8 @@
 import { pgTable, text, integer, real, boolean, jsonb, timestamp, uniqueIndex, index, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
+import type { EmailNode } from '../../src/utils/email-blocks';
+import type { EmailDelivery } from '../../src/utils/email-delivery';
 import type { ChildBibleTranslation, ChildNotebookPreferences } from '../../shared/child-notebook';
 
 // Helper for date columns — Postgres TIMESTAMPTZ, returned as JS Date objects
@@ -1915,6 +1917,35 @@ export const EmailContacts = pgTable('EmailContacts', {
 }, (table) => [
   uniqueIndex('EmailContacts_email_unique').on(table.email),
   uniqueIndex('EmailContacts_userId_unique').on(table.userId),
+]);
+
+// ─── Emails (what the admin writes to the email list) ──────────────────────────
+
+/**
+ * One row per email written in Admin › Emails: drafts now, and what went out once sending is on.
+ * `body` is the editor's document, drawn by src/utils/email-blocks.ts.
+ * On a database that predates it: server/db/manual/create-emails.sql.
+ */
+export const Emails = pgTable('Emails', {
+  id: text('id').primaryKey(),
+  /** 'draft' | 'sent'. A sent email never changes; duplicate it to use it again. */
+  status: text('status').notNull().default('draft'),
+  subject: text('subject').notNull().default(''),
+  preview: text('preview').notNull().default(''),
+  /** An id from src/data/email-pictures.ts. */
+  picture: text('picture').notNull(),
+  body: jsonb('body').$type<EmailNode>().notNull(),
+  /** Who it's from, who gets it, and when (src/utils/email-delivery.ts). */
+  delivery: jsonb('delivery').$type<EmailDelivery>().notNull(),
+  /** Goes up with every save, so an old tab can't write over newer words. */
+  version: integer('version').notNull().default(1),
+  sentAt: ts('sentAt'),
+  /** How many people it went to. */
+  sentTo: integer('sentTo'),
+  createdAt: ts('createdAt').notNull(),
+  updatedAt: ts('updatedAt').notNull(),
+}, (table) => [
+  index('Emails_updatedAtIndex').on(table.updatedAt),
 ]);
 
 // ─── PushSubscriptions (one row per browser/device that opted into reminders) ──
