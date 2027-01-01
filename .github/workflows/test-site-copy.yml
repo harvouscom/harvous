@@ -1,0 +1,35 @@
+# Copy the testers' own notes, groups and churches to the private test site (docs/TEST_SITE.md).
+#
+# Who they are is the secret TEST_SITE_PEOPLE, because this repository and its logs are public.
+# Live is only read. Run it again after adding someone.
+name: Copy testers to the test site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-site-copy
+
+jobs:
+  copy:
+    # Only reviewed code reads the live database.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: scripts/test-site-copy/on-machine.sh
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: harvous
+          TEST_SITE_DATABASE_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
+          TEST_SITE_PEOPLE: ${{ secrets.TEST_SITE_PEOPLE }}

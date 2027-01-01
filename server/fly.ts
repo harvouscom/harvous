@@ -12,6 +12,7 @@
 
 import { classifyDbTarget } from '@/utils/supabase-project-ref';
 import { databaseUrl } from './db/url';
+import { isTestSite, testSiteProblems } from './test-site';
 
 const port = Number(process.env.API_PORT ?? 8080);
 
@@ -23,6 +24,11 @@ async function main() {
         !process.env.CLERK_SECRET_KEY?.startsWith('sk_test_')) {
       throw new Error('Child staging requires a separate Fly app, a non-production database, and Clerk test credentials.');
     }
+  }
+  const testSite = isTestSite();
+  if (testSite) {
+    const problems = testSiteProblems(databaseUrl());
+    if (problems.length > 0) throw new Error(`The test site will not start: ${problems.join('; ')}.`);
   }
   const { serve } = await import('@hono/node-server');
   const { default: app } = await import('./app');
@@ -41,7 +47,8 @@ async function main() {
   // token is well-formed but unknown, so this renders the error card through
   // the real path — warming Chromium, the SPA fetch, and V8's code cache.
   const appOrigin = process.env.PUBLIC_APP_ORIGIN?.trim();
-  if (appOrigin && !childStaging) {
+  // The test site's pages are behind its door, where the renderer can't go.
+  if (appOrigin && !childStaging && !testSite) {
     void prewarmOgRenderer(`${appOrigin}/shared/note/aaaaaaaaaaaa?ogCapture=1`);
   }
 

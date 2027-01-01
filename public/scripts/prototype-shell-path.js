@@ -3,7 +3,7 @@
  * Keep in sync with src/lib/prototype-path.ts.
  */
 (function (global) {
-  var DEDICATED_HOSTS = ['app.harvous.com', 'new.harvous.com', 'localhost'];
+  var DEDICATED_HOSTS = ['app.harvous.com', 'new.harvous.com', 'next.harvous.com', 'localhost'];
   var STATUS_HOST = 'status.harvous.com';
   var NON_PROTOTYPE_PREFIXES = [
     '/sign-in',

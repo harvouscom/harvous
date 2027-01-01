@@ -18,6 +18,7 @@ import { clerkAuth } from './middleware/auth';
 // Unsetting CSRF_ENFORCE drops back to observe mode (logs `[csrf][observe]`, rejects
 // nothing). Grep Fly logs for `[csrf] Rejected` to see what is being refused.
 import { csrfProtection } from './middleware/csrf';
+import { testSiteDoor } from './test-site';
 
 // Routes
 import health from './routes/health';
@@ -99,6 +100,9 @@ import connector from './connector/mcp-route';
 import connectorSettings from './routes/connector-settings';
 
 const app = new Hono();
+
+// The private test site only (docs/TEST_SITE.md). First, and on every path, the Connector's too.
+app.use('*', testSiteDoor());
 
 // Global middleware
 app.use('/api/*', requestId());

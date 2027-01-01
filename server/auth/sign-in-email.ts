@@ -44,6 +44,6 @@ export async function sendCodeEmail(input: { to: string; code: string; purpose: 
   const config = cloudflareEmailConfig(process.env);
   if (!config) throw new Error('sign-in email is not configured');
   const link = input.purpose === 'sign-in' ? signInLink(input.appOrigin, input.to, input.code) : undefined;
-  const result = await sendCloudflareEmail(config, { to: input.to, ...buildCodeEmail(input.code, input.purpose, input.minutes, link) });
+  const result = await sendCloudflareEmail(config, { to: input.to, askedFor: true, ...buildCodeEmail(input.code, input.purpose, input.minutes, link) });
   if (!result.ok) throw new Error(`sign-in email failed: ${result.status} ${result.code}`);
 }
