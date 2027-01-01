@@ -15,6 +15,7 @@ for (const name of Object.keys(process.env)) {
 }
 Object.assign(process.env, {
   VITE_BETTER_AUTH: 'on',
+  VITE_HARVOUS_4: 'on',
   VITE_REALTIME_ORIGIN: `wss://${HOST}`,
   // The app won't start without a value. There is no Clerk here, and this isn't a key.
   VITE_CLERK_PUBLISHABLE_KEY: 'none',

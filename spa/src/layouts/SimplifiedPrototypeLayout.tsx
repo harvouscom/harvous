@@ -9,6 +9,7 @@ import PrototypeSyncWatcher from '../components/PrototypeSyncStatus';
 import PrototypeAppUpdateToast from '../components/PrototypeAppUpdateToast';
 import PrototypeWelcome3 from '../pages/prototype/PrototypeWelcome3';
 import { OWN_SIGN_IN } from '@/lib/own-sign-in';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import PrototypeFeedbackToast from '../components/PrototypeFeedbackToast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { syncPassageKnowledge } from '../lib/passage-knowledge-sync';
@@ -1131,7 +1132,7 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
         )}
         {/* One feature callout at a time, in the window's corner on desktop (phones get it
             inline on Home instead). Steps aside for the welcome above. */}
-        {userId && !isGuest ? (
+        {!HARVOUS_4 && userId && !isGuest ? (
           <OptionalChunkBoundary>
             <Suspense fallback={null}>
               <PrototypeFeatureCalloutCorner />

@@ -12,6 +12,9 @@ const BUILD_ID = resolveBuildId();
 /** Harvous's own sign-in in place of Clerk. Off unless asked for; see docs/CLERK_EXIT.md. */
 const OWN_SIGN_IN = process.env.VITE_BETTER_AUTH === 'on';
 
+/** The Harvous 4 screens. Off unless asked for; only the test site asks (docs/TEST_SITE.md). */
+const HARVOUS_4 = process.env.VITE_HARVOUS_4 === 'on';
+
 /**
  * Publish this build's identity next to the bundle, so a running client can ask whether it is
  * still the deploy the server is serving.
@@ -182,6 +185,7 @@ export default defineConfig(({ mode }) => ({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __OWN_SIGN_IN__: JSON.stringify(OWN_SIGN_IN),
+    __HARVOUS_4__: JSON.stringify(HARVOUS_4),
     __OCR_ASSET_BASE__: JSON.stringify(`/${OCR_ASSET_DIR}/`),
   },
   resolve: {
