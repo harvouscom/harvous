@@ -1,22 +1,8 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { SignInProblem, type Problem } from '../../lib/own-sign-in/requests';
 
-/** What went wrong, in words that say what to do next. Empty when there is nothing to say. */
-const WORDS: Record<Problem, string> = {
-  'wrong-code': 'That code doesn’t match. Check the newest email.',
-  'old-code': 'That code has run out. Send another one.',
-  'no-account': 'There are no notes under that email.',
-  'wrong-password': 'That password doesn’t match this email. A code will get you in.',
-  'too-many': 'Too many tries. Wait a few minutes and try again.',
-  'not-sent': 'We couldn’t send your code. Try again in a moment.',
-  'bad-email': 'Check that email and try again.',
-  'sign-in-again': 'It’s been a while since you signed in. You can add this in Settings.',
-  taken: 'That email already belongs to another Harvous account.',
-  cancelled: '',
-  offline: 'You seem to be offline. Try again when you’re connected.',
-  other: 'Something went wrong. Please try again.',
-};
-export const problemWords = (error: unknown): string => WORDS[error instanceof SignInProblem ? error.kind : 'other'];
+export const problemWords = (error: unknown): string =>
+  error instanceof SignInProblem ? error.message : SignInProblem.words.other;
 export const isProblem = (error: unknown, ...kinds: Problem[]): boolean =>
   error instanceof SignInProblem && kinds.includes(error.kind);
 

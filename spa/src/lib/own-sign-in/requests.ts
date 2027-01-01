@@ -13,11 +13,32 @@ export type Problem =
   | 'taken'
   | 'cancelled'
   | 'offline'
+  | 'not-a-picture'
+  | 'too-big'
   | 'other';
 
+/** What went wrong, in words that say what to do next. Empty when there is nothing to say. */
+const WORDS: Record<Problem, string> = {
+  'wrong-code': 'That code doesn’t match. Check the newest email.',
+  'old-code': 'That code has run out. Send another one.',
+  'no-account': 'There are no notes under that email.',
+  'wrong-password': 'That password doesn’t match this email. A code will get you in.',
+  'too-many': 'Too many tries. Wait a few minutes and try again.',
+  'not-sent': 'We couldn’t send your code. Try again in a moment.',
+  'bad-email': 'Check that email and try again.',
+  'sign-in-again': 'It’s been a while since you signed in. You can add this in Settings.',
+  taken: 'That email already belongs to another Harvous account.',
+  cancelled: '',
+  offline: 'You seem to be offline. Try again when you’re connected.',
+  'not-a-picture': 'We couldn’t open that picture. Try another one.',
+  'too-big': 'That picture is too big. Try one under 10 MB.',
+  other: 'Something went wrong. Please try again.',
+};
+
 export class SignInProblem extends Error {
+  static readonly words = WORDS;
   constructor(readonly kind: Problem) {
-    super(kind);
+    super(WORDS[kind]);
   }
 }
 
@@ -32,11 +53,14 @@ const BY_CODE: Record<string, Problem> = {
   INVALID_EMAIL: 'bad-email',
   CODE_NOT_SENT: 'not-sent',
   EMAIL_TAKEN: 'taken',
+  NOT_A_PICTURE: 'not-a-picture',
+  PHOTO_TOO_BIG: 'too-big',
   SIGN_IN_AGAIN: 'sign-in-again',
   SESSION_NOT_FRESH: 'sign-in-again',
   SESSION_EXPIRED: 'sign-in-again',
 };
 
+/** A form goes as it is, so the browser can mark where its file begins and ends. */
 async function ask<T>(path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -44,7 +68,11 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'include',
       cache: 'no-store',
-      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : body instanceof FormData
+          ? { body }
+          : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new SignInProblem('offline');
@@ -74,6 +102,35 @@ export const savePassword = (newPassword: string, signOutOthers = false) =>
 
 export const saveName = (firstName: string, lastName: string) =>
   ask('/api/user/update-profile', { firstName, lastName });
+
+/**
+ * Made small here first, so a large photo isn't sent over a phone's connection, and so a kind only
+ * this browser can open (an iPhone's HEIC) still arrives. If it can't, the server has a go.
+ */
+async function smaller(file: File): Promise<Blob> {
+  try {
+    const picture = await createImageBitmap(file);
+    const scale = Math.min(1, 1024 / Math.min(picture.width, picture.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    const pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#ffffff';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    return (await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.9))) ?? file;
+  } catch {
+    return file;
+  }
+}
+
+export async function savePhoto(file: File | null): Promise<void> {
+  if (!file) return void (await ask('/api/own-account/photo/remove', {}));
+  const form = new FormData();
+  form.append('file', await smaller(file), 'photo');
+  await ask('/api/own-account/photo', form);
+}
 
 export const canUsePasskeys = (): boolean => typeof window !== 'undefined' && 'PublicKeyCredential' in window;
 

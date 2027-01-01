@@ -106,7 +106,8 @@ async function ownIdentity(userId: string, existingMetadata: any) {
     first_name: user.firstName ?? '',
     last_name: user.lastName ?? '',
     email: user.email,
-    image_url: user.image ?? undefined,
+    // Null, not undefined: Drizzle skips undefined, and a removed photo would stay.
+    image_url: user.image,
     public_metadata: { userColor: existingMetadata?.userColor },
   };
 }
