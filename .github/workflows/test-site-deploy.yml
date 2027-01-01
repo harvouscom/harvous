@@ -32,6 +32,21 @@ jobs:
           SUPABASE_DIRECT_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # Piped, never printed: this repository's logs are public.
+      - name: Give the API its settings
+        run: |
+          set -euo pipefail
+          node scripts/test-site-settings.mjs > "$RUNNER_TEMP/settings"
+          flyctl secrets import --stage --app harvous-test-site < "$RUNNER_TEMP/settings" > /dev/null
+          rm "$RUNNER_TEMP/settings"
+        env:
+          FLY_API_TOKEN: ${{ secrets.TEST_SITE_FLY_API_TOKEN }}
+          TEST_SITE_DATABASE_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
+          TEST_SITE_R2_TOKEN: ${{ secrets.TEST_SITE_R2_TOKEN }}
+          TEST_SITE_EMAIL_TOKEN: ${{ secrets.TEST_SITE_EMAIL_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCESS_TEAM_DOMAIN: ${{ vars.TEST_SITE_ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ vars.TEST_SITE_ACCESS_AUD }}
       - name: Deploy the API
         run: flyctl deploy --remote-only --ha=false --config fly.test-site.toml
         env:
@@ -42,14 +57,16 @@ jobs:
       # Derived as in cloudflare-deploy.yml, from the test site's own maintenance secret.
       - name: Derive the live-updates secret
         env:
-          BACKUP_CRON_SECRET: ${{ secrets.TEST_SITE_CRON_SECRET }}
+          TEST_SITE_DATABASE_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
         run: |
-          node -e '
-            const secret = (process.env.BACKUP_CRON_SECRET || "").trim();
-            if (!secret) { console.error("::error::TEST_SITE_CRON_SECRET is not set"); process.exit(1); }
-            const value = require("crypto").createHmac("sha256", secret).update("harvous-realtime").digest("hex");
+          node --input-type=module -e '
+            import { createHmac } from "node:crypto";
+            import { appendFileSync } from "node:fs";
+            import { madeFrom } from "./scripts/test-site-settings.mjs";
+            const secret = madeFrom(process.env.TEST_SITE_DATABASE_URL, "maintenance");
+            const value = createHmac("sha256", secret).update("harvous-realtime").digest("hex");
             console.log("::add-mask::" + value);
-            require("fs").appendFileSync(process.env.GITHUB_ENV, "REALTIME_SECRET=" + value + "\n");
+            appendFileSync(process.env.GITHUB_ENV, "REALTIME_SECRET=" + value + "\n");
           '
 
       - uses: cloudflare/wrangler-action@v3
