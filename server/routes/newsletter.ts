@@ -8,7 +8,7 @@
 import { Hono } from 'hono';
 import { checkRateLimit } from '@/utils/rate-limit';
 import { handleAPIError } from '@/utils/error-handling';
-import { cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
+import { ACCOUNT_EMAIL, cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
 import { personConfirmedNewsletter } from '../utils/email-contacts';
 import { buildNewsletterCheckEmail, cleanEmail, newsletterToken, readNewsletterToken } from '../utils/newsletter';
 import { intakeSecretMatches } from '../utils/site-intake';
@@ -42,7 +42,7 @@ app.post('/api/newsletter/join', async (c) => {
   }
 
   const token = newsletterToken(email, page, process.env.HARVOUS_SITE_INTAKE_SECRET!.trim());
-  const result = await sendCloudflareEmail(mail, { to: email, ...buildNewsletterCheckEmail(`https://harvous.com/newsletter/confirm/#${token}`) });
+  const result = await sendCloudflareEmail(mail, { ...ACCOUNT_EMAIL, to: email, ...buildNewsletterCheckEmail(`https://harvous.com/newsletter/confirm/#${token}`) });
   if (!result.ok) {
     console.error('[newsletter] check email failed', result.status, result.code);
     return c.json({ error: 'The email could not be sent', code: 'SEND_FAILED' }, 502);

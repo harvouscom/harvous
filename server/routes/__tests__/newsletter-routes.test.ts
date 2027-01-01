@@ -1,11 +1,12 @@
 /** The newsletter form: nobody joins by having their address typed in. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ sent: [] as Array<{ to: string; text: string }>, joined: [] as unknown[], ok: true }));
+const state = vi.hoisted(() => ({ sent: [] as Array<{ to: string; text: string; from?: unknown }>, joined: [] as unknown[], ok: true }));
 vi.mock('../../db', () => ({ db: {} }));
-vi.mock('../../family/cloudflare-email', () => ({
+vi.mock('../../family/cloudflare-email', async (original) => ({
+  ...(await original<typeof import('../../family/cloudflare-email')>()),
   cloudflareEmailConfig: () => ({}),
-  sendCloudflareEmail: async (_: unknown, email: { to: string; text: string }) => (state.sent.push(email), { ok: state.ok }),
+  sendCloudflareEmail: async (_: unknown, email: { to: string; text: string; from?: unknown }) => (state.sent.push(email), { ok: state.ok }),
 }));
 vi.mock('../../utils/email-contacts', () => ({ personConfirmedNewsletter: async (...who: unknown[]) => void state.joined.push(who) }));
 
@@ -32,6 +33,7 @@ describe('newsletter', () => {
   it('emails a link first, and joins only when it is used', async () => {
     expect((await post('join', { email: ' Maya@Example.com ', page: '/blog/' })).status).toBe(200);
     expect(state.sent[0].to).toBe('maya@example.com');
+    expect(state.sent[0].from).toEqual({ address: 'accounts@harvous.com', name: 'Harvous' });
     expect(state.joined).toEqual([]);
     const token = state.sent[0].text.match(/confirm\/#(\S+)/)![1];
     expect((await post('confirm', { token })).status).toBe(200);

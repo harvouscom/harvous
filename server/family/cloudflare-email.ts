@@ -15,6 +15,15 @@ import { canEmailFromTestSite, isTestSite } from '../test-site';
 
 export const NOTICE_FROM = 'derek@harvous.com';
 
+/**
+ * Emails Harvous sends by itself: codes, invites, "is this your email?". They come from Harvous, not
+ * from a person. Nothing receives mail at this address, so a reply goes where someone reads it.
+ */
+export const ACCOUNT_EMAIL = {
+  from: { address: 'accounts@harvous.com', name: 'Harvous' },
+  replyTo: NOTICE_FROM,
+} as const;
+
 export interface CloudflareEmailConfig { accountId: string; apiToken: string }
 
 export function cloudflareEmailConfig(env: NodeJS.ProcessEnv): CloudflareEmailConfig | null {
@@ -26,7 +35,7 @@ export function cloudflareEmailConfig(env: NodeJS.ProcessEnv): CloudflareEmailCo
 export interface OutgoingEmail {
   to: string; subject: string; html: string; text: string;
   /** Defaults to NOTICE_FROM. Must be on a domain onboarded for Email Sending. */
-  from?: string;
+  from?: string | { address: string; name: string };
   /** Where "Reply" goes, when it should not be the sender. */
   replyTo?: string;
   /** Extra headers, such as X-Harvous-HQ. */
@@ -51,7 +60,6 @@ export async function sendCloudflareEmail(config: CloudflareEmailConfig, email: 
     response = await fetchImpl(url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
-      // `from` is the plain address, so a reply goes straight to Derek.
       body: JSON.stringify({
         from: email.from ?? NOTICE_FROM, to: email.to, subject: email.subject, html: email.html, text: email.text,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
