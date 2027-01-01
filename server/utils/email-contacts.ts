@@ -5,13 +5,14 @@
  * sign-in provider: Clerk's webhook calls them now, and Better Auth's hooks can call the same two.
  *
  * The rule everything here keeps: **nothing automatic turns an unsubscribe or a bounce back on.**
- * Not a new sign-up, not a changed email address, not a second import.
+ * Not a new sign-up, not a changed email address, not a second import. Only the person can, by
+ * asking for the newsletter and pressing the button in the email we send to check (newsletter.ts).
  *
  * Until Audienceful is retired both lists are kept. People still unsubscribe there, so run the
  * import again right before the first mailing from this list.
  */
 import { randomUUID } from 'node:crypto';
-import { db, EmailContacts, UserMetadata, and, eq, isNotNull, ne, or, sql } from '../db';
+import { db, EmailContacts, UserMetadata, getTableColumns, and, eq, isNotNull, ne, or, sql } from '../db';
 import { isPgUndefinedRelation } from './pg-undefined-relation';
 
 export type ContactStatus = 'subscribed' | 'unconfirmed' | 'unsubscribed' | 'bounced';
@@ -120,6 +121,38 @@ export async function personJoinedOrChanged(person: Person): Promise<void> {
   }
 }
 
+/** The row for somebody who asked for the newsletter and confirmed it: the one way back from a stop. */
+export function newsletterContact(email: string, page: string, have: Contact | undefined, now: Date): Contact {
+  return {
+    id: have?.id ?? randomUUID(),
+    email: normalizeEmail(email),
+    userId: have?.userId ?? null,
+    firstName: have?.firstName ?? null,
+    lastName: have?.lastName ?? null,
+    status: 'subscribed',
+    statusChangedAt: have?.status === 'subscribed' ? have.statusChangedAt : now,
+    emailVerified: true,
+    source: have?.source ?? 'newsletter',
+    signupAttribution: have?.signupAttribution ?? { page },
+    tags: mergedTags(have?.tags ?? [], ['Newsletter']),
+    audienceful: have?.audienceful ?? null,
+    createdAt: have?.createdAt ?? now,
+    updatedAt: now,
+  };
+}
+
+/** Call only once the person has proved the address is theirs. */
+export async function personConfirmedNewsletter(email: string, page: string): Promise<void> {
+  const address = normalizeEmail(email);
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${address}))`);
+    const [have] = await tx.select().from(EmailContacts).where(eq(EmailContacts.email, address)).limit(1);
+    const { id, ...values } = newsletterContact(address, page, have, new Date());
+    if (have) await tx.update(EmailContacts).set(values).where(eq(EmailContacts.id, id));
+    else await tx.insert(EmailContacts).values({ id, ...values });
+  });
+}
+
 /** Somebody deleted their account. Their address and everything kept with it goes. */
 export async function personLeft(userId: string): Promise<void> {
   await db.delete(EmailContacts).where(eq(EmailContacts.userId, userId));
@@ -154,7 +187,10 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 
 /** The row a contact becomes, on top of the one we already have for that address. */
 export function importedContact(from: AudiencefulContact, have: Contact | undefined, now: Date): Contact {
-  const status = have ? mergedStatus(have.status, statusFromAudienceful(from.status)) : statusFromAudienceful(from.status);
+  const theirs = statusFromAudienceful(from.status);
+  // The same answer as last time is old news: they may have asked for the emails again since.
+  const nothingNew = have?.audienceful && statusFromAudienceful(text(have.audienceful.status) ?? undefined) === theirs;
+  const status = !have ? theirs : nothingNew ? (have.status as ContactStatus) : mergedStatus(have.status, theirs);
   const extra = from.extra_data ?? {};
   const added = from.created_at ? new Date(from.created_at) : now;
   const createdAt = Number.isNaN(added.getTime()) ? now : added;
@@ -227,20 +263,27 @@ export async function importFromAudienceful(options: { apiKey: string; dryRun: b
     for (const field of Object.keys(person.extra_data ?? {})) fields.add(field);
   }
 
-  let added = 0;
-  let updated = 0;
-  for (const person of people) {
-    const email = normalizeEmail(person.email);
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${email}))`);
-      const [have] = await tx.select().from(EmailContacts).where(eq(EmailContacts.email, email)).limit(1);
-      have ? updated++ : added++;
-      if (dryRun) return;
-      const { id, ...values } = importedContact(person, have, new Date());
-      if (have) await tx.update(EmailContacts).set(values).where(eq(EmailContacts.id, id));
-      else await tx.insert(EmailContacts).values({ id, ...values });
-    });
-  }
+  // Read once and written in a few big statements, under one lock: somebody signing up meanwhile
+  // waits a moment. One person at a time outlasted the 20 seconds the web gives a request.
+  const { added, updated } = await db.transaction(async (tx) => {
+    if (!dryRun) await tx.execute(sql`LOCK TABLE ${EmailContacts} IN SHARE ROW EXCLUSIVE MODE`);
+    const before = new Map((await tx.select().from(EmailContacts)).map((row) => [row.email, row]));
+    const after = new Map<string, Contact>();
+    for (const person of people) {
+      const email = normalizeEmail(person.email);
+      after.set(email, importedContact(person, after.get(email) ?? before.get(email), new Date()));
+    }
+    const rows = [...after.values()];
+    if (!dryRun) {
+      const columns = Object.keys(getTableColumns(EmailContacts)).filter((name) => name !== 'id');
+      const set = Object.fromEntries(columns.map((name) => [name, sql.raw(`excluded."${name}"`)]));
+      for (let i = 0; i < rows.length; i += 250) {
+        await tx.insert(EmailContacts).values(rows.slice(i, i + 250)).onConflictDoUpdate({ target: EmailContacts.id, set });
+      }
+    }
+    const updated = rows.filter((row) => before.has(row.email)).length;
+    return { added: rows.length - updated, updated };
+  });
 
   // Every account, matched to its row by address, or added when Audienceful never had it.
   const known = new Set(people.map((p) => normalizeEmail(p.email)));

@@ -33,7 +33,7 @@ import {
   type ChurchApplicationRow,
 } from '../utils/church-applications';
 import { HmcPartnerError, hmcSearchChurches } from '../utils/hmc-partner';
-import { timingSafeEqual } from 'node:crypto';
+import { intakeSecretMatches } from '../utils/site-intake';
 import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '../utils/church-applications';
 import { isChurchRequestNotifyConfigured, notifyChurchRequest } from '../utils/church-application-notify';
 import { createClerkClient } from '@clerk/backend';
@@ -157,19 +157,8 @@ app.post('/api/church-applications/:id/withdraw', requireAuth, rateLimit('write'
 
 /**
  * The site's Worker forwards each church-interest submission here, after saving its own copy.
- * Server to server only: a shared secret (`HARVOUS_SITE_INTAKE_SECRET`, the same value set on the
- * harvous.com Worker), compared in constant time. Unset → 503, so a misconfigured deploy is loud
- * on the site's side instead of silently accepting anyone.
+ * Server to server only (utils/site-intake.ts).
  */
-function intakeSecretMatches(provided: string | undefined): boolean {
-  const expected = process.env.HARVOUS_SITE_INTAKE_SECRET?.trim();
-  const given = provided?.split(',')[0]?.trim();
-  if (!expected || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 app.post('/api/church-applications/intake', rateLimit('write'), async (c) => {
   try {
     if (!process.env.HARVOUS_SITE_INTAKE_SECRET?.trim()) {

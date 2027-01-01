@@ -1862,7 +1862,7 @@ export const EmailContacts = pgTable('EmailContacts', {
   statusChangedAt: ts('statusChangedAt').notNull(),
   /** Whether the account proved it owns the address. Null = not known. */
   emailVerified: boolean('emailVerified'),
-  /** 'signup' | 'audienceful': how the address first got here. */
+  /** 'signup' | 'audienceful' | 'newsletter': how the address first got here. */
   source: text('source').notNull(),
   /** Where the person came from when they signed up. Set once. */
   signupAttribution: jsonb('signupAttribution').$type<Record<string, string>>(),

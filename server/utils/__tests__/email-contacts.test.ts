@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../db', () => ({ db: {} }));
 
-const { contactsToCsv, fetchAudiencefulContacts, importedContact, memberContact, statusFromAudienceful, withTag, withoutTag } = await import('../email-contacts');
+const { contactsToCsv, fetchAudiencefulContacts, importedContact, memberContact, newsletterContact, statusFromAudienceful, withTag, withoutTag } = await import('../email-contacts');
 
 const now = new Date('2027-01-02T12:00:00Z');
 const before = new Date('2026-06-01T12:00:00Z');
@@ -58,6 +58,14 @@ describe('importedContact', () => {
   it('brings an unsubscribe over, and never undoes one on a second run', () => {
     expect(importedContact({ ...from, status: 'unsubscribed' }, row(), now).status).toBe('unsubscribed');
     expect(importedContact(from, row({ status: 'unsubscribed', tags: ['user'] }), now)).toMatchObject({ status: 'unsubscribed', userId: 'user_1', tags: ['user', 'Beta'] });
+  });
+
+  it('leaves somebody on who asked for the emails again, until Audienceful says something new', () => {
+    const again = newsletterContact('maya@example.com', '/blog/', row({ status: 'unsubscribed', audienceful: { status: 'unsubscribed' } }), now);
+    expect(again).toMatchObject({ status: 'subscribed', statusChangedAt: now, tags: ['Newsletter'], userId: 'user_1' });
+    expect(importedContact({ email: 'maya@example.com', status: 'unsubscribed' }, again, now).status).toBe('subscribed');
+    expect(importedContact({ email: 'maya@example.com', status: 'bounced' }, again, now).status).toBe('bounced');
+    expect(importedContact({ email: 'maya@example.com', status: 'unsubscribed' }, row({ audienceful: { status: 'active' } }), now).status).toBe('unsubscribed');
   });
 
   it('never reads an unknown status as a yes', () => {
