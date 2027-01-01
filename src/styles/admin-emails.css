@@ -42,14 +42,15 @@
 .admin-emails__marks button:disabled { opacity: 0.35; cursor: default; }
 .admin-emails__changed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pds-space-3); padding: 12px 20px; background: var(--pds-warning-bg); font-size: 14px; }
 .admin-emails__changed p { margin: 0; }
-.admin-emails__desk { display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 24px 20px 64px; background: var(--pds-bg-chip); min-height: 70vh; box-sizing: border-box; }
+/* No colour of its own: the email sits on the page's paper, and an edge tells them apart. */
+.admin-emails__desk { --email-edge: 0 0 0 0.5px var(--pds-border), 0 10px 30px -14px rgba(20, 18, 12, 0.2); display: flex; align-items: flex-start; justify-content: center; gap: 28px; padding: 28px 20px 64px; min-height: 70vh; box-sizing: border-box; }
 .admin-emails__desk[hidden] { display: none; }
 .admin-emails__letter { flex: 0 1 600px; min-width: 0; }
 .admin-emails__letter[data-phone] { flex-basis: 390px; }
 .admin-emails__letter > input { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--pds-text-primary); box-sizing: border-box; }
 .admin-emails__letter > .admin-emails__subject { font-size: 22px; font-weight: 600; }
 .admin-emails__letter > .admin-emails__preview { margin: 4px 0 16px; font-size: 16px; color: var(--pds-text-secondary); }
-.admin-emails__panel { flex: 0 0 340px; position: sticky; top: 84px; display: flex; flex-direction: column; gap: var(--pds-space-4); max-height: calc(100vh - 160px); overflow-y: auto; padding: 18px; border-radius: 16px; background: var(--pds-bg-popover-solid, #fff); box-shadow: 0 12px 40px -8px rgba(20, 18, 12, 0.28), 0 0 0 0.5px var(--pds-border); box-sizing: border-box; }
+.admin-emails__panel { flex: 0 0 340px; position: sticky; top: 84px; display: flex; flex-direction: column; gap: var(--pds-space-4); max-height: calc(100vh - 160px); overflow-y: auto; padding: 18px; border-radius: 16px; background: var(--pds-bg-popover-solid, #fff); box-shadow: var(--email-edge); box-sizing: border-box; }
 .admin-emails__panel p { margin: 0; }
 .admin-emails__field { display: flex; flex-direction: column; gap: 6px; }
 .admin-emails__field label { font-size: 13px; font-weight: 600; }
@@ -68,13 +69,12 @@
 .admin-emails__arrives > .admin-emails__field, .admin-emails__arrives > .admin-emails__row { margin-bottom: 16px; }
 .admin-emails__arrives p { margin: 0; }
 .admin-emails__find { display: flex; flex-direction: column; gap: 6px; }
-.admin-emails__find .proto-settings-field__input { background: var(--pds-bg-popover-solid, #fff); }
-.admin-emails__find .admin-emails__picks { padding: 4px; border-radius: 12px; background: var(--pds-bg-popover-solid, #fff); }
+.admin-emails__find .admin-emails__picks { padding: 4px; border-radius: 12px; box-shadow: var(--email-edge); background: var(--pds-bg-popover-solid, #fff); }
 .admin-emails__arrives { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 /* As an inbox lists it. */
-.admin-emails__arrives > .admin-emails__inbox { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--pds-bg-popover-solid, #fff); font-size: 15px; overflow-wrap: anywhere; }
+.admin-emails__arrives > .admin-emails__inbox { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--pds-bg-popover-solid, #fff); box-shadow: var(--email-edge); font-size: 15px; overflow-wrap: anywhere; }
 .admin-emails__inbox strong { font-weight: 600; }
-.admin-emails__frame { display: block; width: 100%; border: 0; border-radius: 12px; background: #fff; }
+.admin-emails__frame { display: block; width: 100%; border: 0; border-radius: 12px; background: #fff; box-shadow: var(--email-edge); }
 
 .admin-emails__add { position: absolute; left: -36px; z-index: 3; }
 .admin-emails__plus { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: #006eff; color: #fff; cursor: pointer; }
@@ -85,7 +85,7 @@
 
 /* The email: white with its own ink in either theme, because that is how it arrives. Keep in step
    with src/utils/email-blocks.ts. */
-.email-sheet { border-radius: 12px; background: #fff; color: #1b1b19; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.55; box-shadow: 0 1px 3px rgba(20, 18, 12, 0.14); }
+.email-sheet { border-radius: 12px; background: #fff; color: #1b1b19; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.55; box-shadow: var(--email-edge); }
 /* global.css gives text and buttons the app's font and ink; an inbox won't. */
 html.harvous-prototype-route .email-sheet :is(.tiptap, .tiptap *, .email-sheet__footer) { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important; }
 html.harvous-prototype-route .admin-emails .email-sheet :is(.email-sheet__picture, .email-sheet__fields, .email-sheet__discover) :is(button, input) { color: #1b1b19 !important; }
@@ -122,14 +122,14 @@ html.harvous-prototype-route .admin-emails .email-sheet :is(.email-sheet__pictur
 .email-sheet__remove { display: none; position: absolute; top: 12px; right: 12px; }
 .email-sheet__discover[data-open] .email-sheet__remove { display: block; }
 .email-sheet__tag { position: relative; display: inline-block; }
-.email-sheet__tag > button { padding: 0 8px; border: 0; border-radius: 7px; background: #e3efff; color: #0050c0 !important; font: inherit; line-height: 1.45; cursor: pointer; }
+html.harvous-prototype-route .admin-emails .email-sheet__tag > button { padding: 0 8px; border: 0; border-radius: 7px; background: #e3efff; color: #0050c0 !important; font: inherit; line-height: 1.45; cursor: pointer; }
 .email-sheet__tag[data-open] > button { box-shadow: 0 0 0 2px #006eff; }
-.email-sheet__tag[data-missing] > button { background: #fdeeda; color: #8a4b00 !important; }
+html.harvous-prototype-route .admin-emails .email-sheet__tag[data-missing] > button { background: #fdeeda; color: #8a4b00 !important; }
 .email-sheet__tag-card { display: none; position: absolute; top: calc(100% + 8px); left: 0; z-index: 2; align-items: flex-end; gap: 8px; width: 270px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px -8px rgba(20, 18, 12, 0.32), 0 0 0 0.5px rgba(20, 18, 12, 0.14); font-size: 13px; line-height: 18px; }
 .email-sheet__tag:is([data-open], :focus-within) .email-sheet__tag-card { display: flex; }
-.email-sheet__tag-card label { flex: 1; min-width: 0; color: #1b1b19 !important; }
-.email-sheet__tag-card input { width: 100%; height: 36px; margin-top: 6px; padding: 0 10px; border: 1px solid #d8d6cf; border-radius: 10px; background: #fff; color: #1b1b19 !important; font: inherit; font-size: 16px; box-sizing: border-box; }
-.email-sheet__tag-card button { height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #ecebe6; color: #1b1b19 !important; font: inherit; font-weight: 600; cursor: pointer; }
+html.harvous-prototype-route .admin-emails .email-sheet__tag-card label { flex: 1; min-width: 0; color: #1b1b19 !important; }
+html.harvous-prototype-route .admin-emails .email-sheet__tag-card input { width: 100%; height: 36px; margin-top: 6px; padding: 0 10px; border: 1px solid #d8d6cf; border-radius: 10px; background: #fff; color: #1b1b19 !important; font: inherit; font-size: 16px; box-sizing: border-box; }
+html.harvous-prototype-route .admin-emails .email-sheet__tag-card button { height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #ecebe6; color: #1b1b19 !important; font: inherit; font-weight: 600; cursor: pointer; }
 .email-sheet__footer { margin: 32px 40px 0; padding: 20px 0 32px; border-top: 1px solid #ecebe8; font-size: 13px; color: #5d5c56; }
 
 /* No room beside the email: what opens goes first, above it. */
