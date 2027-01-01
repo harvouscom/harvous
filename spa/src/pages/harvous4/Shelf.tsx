@@ -62,7 +62,7 @@ function rowsOf<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
-function Board({ children, columns, loose = false }: { children: ReactNode; columns?: number; loose?: boolean }) {
+export function Board({ children, columns, loose = false }: { children: ReactNode; columns?: number; loose?: boolean }) {
   return (
     <div
       className={`h4-shelf__row${loose ? ' h4-shelf__row--loose' : ''}`}
@@ -77,7 +77,7 @@ function Board({ children, columns, loose = false }: { children: ReactNode; colu
 
 const WHO_ICON = { you: 'lock', people: 'user-group', church: 'church' } as const;
 
-function Standing({ notebook, now, onOpen }: { notebook: Notebook; now: Date; onOpen: (n: Notebook) => void }) {
+export function Standing({ notebook, now, onOpen }: { notebook: Notebook; now: Date; onOpen: (n: Notebook) => void }) {
   const when = whenLabel(notebook.next, now);
   const today = when?.startsWith('To') && !when.startsWith('Tomorrow');
   return (

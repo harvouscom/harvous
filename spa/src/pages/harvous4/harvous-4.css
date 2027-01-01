@@ -2871,3 +2871,483 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
 .h4-facing .h4-go:disabled {
   opacity: 0.45;
 }
+
+/* The writing tools sit over the page you write on, not over the fold. */
+html.harvous-4-facing .h4-writing {
+  box-sizing: border-box;
+  padding-right: 50%;
+}
+
+/* ─── What a link opens, with or without an account ───────────────────── */
+.h4-guest {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 100dvh;
+}
+
+.h4-guest__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 16px;
+}
+
+.h4-guest__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--h4-ink);
+  font-size: 17px;
+  font-weight: 660;
+  text-decoration: none;
+}
+
+.h4-guest__brand img {
+  border-radius: 8px;
+}
+
+.h4-guest > main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.h4-guest .h4-pill--small {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.h4-guest :is(.h4-go, .h4-pill):disabled {
+  opacity: 0.45;
+}
+
+.h4-guest > .h4-guest__middle {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 24px 20vh;
+  text-align: center;
+}
+
+.h4-guest__middle .h4-blank {
+  width: 120px;
+  height: 154px;
+  margin-bottom: 14px;
+}
+
+.h4-guest__middle h1 {
+  max-width: 12em;
+  font-size: 27px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.h4-guest__middle p {
+  color: var(--h4-muted);
+  font-size: 16px;
+}
+
+.h4-guest__middle .h4-pill {
+  margin-top: 14px;
+}
+
+.h4-guest > .h4-guest__notice {
+  position: fixed;
+  z-index: 60;
+  right: 0;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  width: fit-content;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--h4-ink);
+  color: var(--h4-ground);
+  font-size: 15px;
+  font-weight: 560;
+}
+
+.h4-guest > .h4-guest__notice:empty {
+  display: none;
+}
+
+.h4-initial {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #378352;
+  box-shadow: 0 0 0 2px var(--h4-raised);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.h4-from {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.h4-from > :last-child > * {
+  display: block;
+}
+
+.h4-from strong {
+  font-weight: 620;
+}
+
+.h4-from strong + span {
+  color: var(--h4-muted);
+  font-size: 13.5px;
+}
+
+/* Their page and yours, lying open as one book. */
+.h4-two {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+}
+
+.h4-two__half {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--h4-face) var(--h4-art) top / cover;
+}
+
+.h4 .h4-two__name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 24px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+.h4-two__name .h4-glyph {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.h4-two__page {
+  flex: 1;
+  margin: 0 12px;
+  padding: 26px 20px 120px;
+  border-radius: 12px 12px 0 0;
+  background: var(--h4-page);
+}
+
+.h4 .h4-two__page :is(h1, h2):not(.card-full-editable__content-html *) {
+  font-size: 31px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.h4 .h4-two__page > h1 {
+  margin: 22px 0 12px;
+}
+
+.h4-two__page .card-full-editable__content-html {
+  font-size: 18px;
+  line-height: 1.62;
+}
+
+.h4-two__copy {
+  margin-top: 26px;
+}
+
+.h4-two__half--yours {
+  display: none;
+}
+
+.h4-two__page textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--h4-ink);
+  font: 450 18px/1.55 var(--h4-font);
+  field-sizing: content;
+  min-height: 230px;
+}
+
+.h4-two__keep {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.h4-two__keep > .h4-go {
+  flex: none;
+}
+
+.h4-two__keep p {
+  max-width: 330px;
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+.h4 .h4-two .h4-beside__kept {
+  margin: 12px 0 18px;
+  font-size: 18px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 900px) {
+  .h4-guest__bar {
+    padding-inline: 34px;
+  }
+
+  .h4-two {
+    width: calc(100% - 68px);
+    filter: drop-shadow(0 14px 22px rgba(40, 30, 20, 0.2));
+  }
+
+  .h4-two__half {
+    border-radius: 14px 0 0 0;
+  }
+
+  .h4-two__half--yours {
+    display: flex;
+    border-radius: 0 14px 0 0;
+  }
+
+  .h4 .h4-two__name {
+    padding: 0 56px;
+  }
+
+  .h4-two__page {
+    margin: 0 0 0 12px;
+    padding: 30px 54px 60px 48px;
+    border-radius: 8px 22px 0 0 / 8px 6px 0 0;
+    background: linear-gradient(270deg, rgba(64, 44, 26, 0.24) 0, rgba(84, 62, 40, 0.08) 7px, rgba(84, 62, 40, 0) 32px) var(--h4-page);
+  }
+
+  .h4-two__half--yours .h4-two__page {
+    margin: 0 12px 0 0;
+    padding: 30px 48px 60px 56px;
+    border-radius: 22px 8px 0 0 / 6px 8px 0 0;
+    background: linear-gradient(90deg, rgba(64, 44, 26, 0.24) 0, rgba(84, 62, 40, 0.08) 7px, rgba(84, 62, 40, 0) 32px) var(--h4-page);
+  }
+
+  .h4-two__thumb {
+    display: none;
+  }
+}
+
+/* A notebook or a place in a group, handed to you. */
+.h4-cover--big {
+  --h4-cover-w: 150px;
+  --h4-cover-h: 193px;
+}
+
+.h4-cover--big .h4-glyph {
+  width: 46%;
+  height: 46%;
+}
+
+.h4-gift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px 20px 48px;
+}
+
+.h4-gift > :last-child {
+  width: 100%;
+  min-width: 0;
+}
+
+.h4-gift h1 {
+  font-size: 32px;
+  font-weight: 690;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.h4 .h4-from + h1 {
+  margin-top: 20px;
+}
+
+.h4 .h4-gift__line {
+  margin-top: 8px;
+  color: var(--h4-muted);
+  font-size: 16.5px;
+}
+
+.h4 .h4-sheet {
+  margin: 20px 0 0;
+  padding: 4px 18px;
+  border-radius: 14px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow), 0 0 0 0.5px var(--h4-edge);
+  list-style: none;
+}
+
+.h4-sheet > li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-sheet > li.h4-line,
+.h4-sheet > li > .h4-line {
+  width: 100%;
+}
+
+.h4-line__icon--round {
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 660;
+}
+
+.h4-gift__do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.h4-gift__do > .h4-go {
+  flex: none;
+}
+
+.h4-layer .h4-sheet__title {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+}
+
+@media (min-width: 900px) {
+  .h4-cover--big {
+    --h4-cover-w: 284px;
+    --h4-cover-h: 364px;
+  }
+
+  .h4-gift {
+    display: grid;
+    grid-template-columns: 284px minmax(0, 1fr);
+    align-items: start;
+    gap: 76px;
+    padding-top: 24px;
+  }
+
+  .h4-gift h1 {
+    font-size: 38px;
+  }
+}
+
+.h4-two__page .proto-note-readonly .card-full-editable__content-html,
+.h4-two__page .proto-note-readonly .card-full-editable__content-html p {
+  font-size: 18px;
+  line-height: 1.62;
+}
+
+/* ─── The family's shelf ──────────────────────────────────────────────── */
+.h4-shelf--family {
+  margin-top: 30px;
+}
+
+.h4-cover--child {
+  width: calc(var(--h4-cover-w) * 0.84);
+  height: calc(var(--h4-cover-h) * 0.84);
+  margin-top: calc(var(--h4-cover-h) * 0.16);
+}
+
+.h4-cover--held {
+  width: 88px;
+  height: 113px;
+  margin-top: 0;
+}
+
+.h4-blank--child {
+  width: calc(var(--h4-cover-w) * 0.84);
+  height: calc(var(--h4-cover-h) * 0.84);
+  margin-top: calc(var(--h4-cover-h) * 0.16);
+}
+
+.h4-cover__face[data-pattern='stripes'] {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0 7px, transparent 7px 16px), var(--h4-face);
+}
+
+.h4-cover__face[data-pattern='dots'] {
+  background: radial-gradient(rgba(255, 255, 255, 0.38) 1.6px, transparent 2px) 0 0 / 11px 11px, var(--h4-face);
+}
+
+.h4-cover__face[data-pattern='gingham'] {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0 9px, transparent 9px 18px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.18) 0 9px, transparent 9px 18px), var(--h4-face);
+}
+
+.h4-cover__sticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--h4-face);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.h4-held {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.h4-held h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.1;
+}
+
+.h4-held p {
+  margin: 5px 0 0;
+  color: var(--h4-muted);
+  font-size: 15.5px;
+}

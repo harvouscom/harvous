@@ -36,7 +36,12 @@ function Card({ label, onClose, children, foot, width }: Props) {
 
 export default function Layer(props: Props) {
   const { isMobileSidebar } = useProtoShell();
-  if (!isMobileSidebar) return <Card {...props} />;
+  return <LayerOn phone={isMobileSidebar} {...props} />;
+}
+
+/** For a page outside the app's shell, which says itself whether it is on a phone. */
+export function LayerOn({ phone, ...props }: Props & { phone: boolean }) {
+  if (!phone) return <Card {...props} />;
   const { label, onClose, children, foot } = props;
   return (
     <Drawer.Root open onOpenChange={(next) => (next ? undefined : onClose())}>

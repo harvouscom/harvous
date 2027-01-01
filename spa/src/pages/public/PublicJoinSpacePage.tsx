@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@clerk/clerk-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import SubtleContentMount from '@/components/react/SubtleContentMount';
 import { api } from '../../lib/api';
 import { useJoinSpace } from '../../hooks/mutations/useJoinSpace';
 import { navigationQueryKeyPrefix } from '../../hooks/queries/useNavigation';
+import { Guest } from '../harvous4/guest';
 import { PublicTopBar, PublicErrorState } from './public-shared';
 import PublicJoinSpaceLetter, { type PublicJoinSpaceLetterSpace } from './PublicJoinSpaceLetter';
 import PublicJoinSpaceHero from './PublicJoinSpaceHero';
@@ -132,6 +133,48 @@ export default function PublicJoinSpacePage() {
       ? `/sign-in?redirect_url=${encodeURIComponent(window.location.href)}`
       : '/sign-in';
 
+  const goToSpace = () => {
+    if (!space) return;
+    const normalizedId = space.id.startsWith('space_') ? space.id : `space_${space.id}`;
+    writePersistedSidebarNav({ activeSpaceId: normalizedId, layer: 'space', clearFolderDrill: true, clearThreadDrill: true, clearScriptureDrill: true });
+    navigate({ to: prototypeHomeRouteTo() });
+  };
+
+  if (Guest) {
+    const weeks = (space?.threads ?? []).map((thread) => thread.title).join(', ');
+    return (
+      <Suspense fallback={null}>
+        {space ? <title>{`${space.title} | Harvous`}</title> : null}
+        {isLoading ? (
+          <Guest.Loading />
+        ) : error || !space ? (
+          <Guest.Ended what="group" />
+        ) : (
+          <Guest.Invite
+            id={space.id}
+            title={space.title}
+            color={space.color}
+            from={space.isHarvousOwned ? 'Harvous' : space.ownerDisplayName}
+            line={[space.title, space.description].filter(Boolean).join('. ')}
+            rows={[
+              {
+                icon: 'user-group',
+                title: space.memberCount === 1 ? `${space.ownerDisplayName}, and you next` : `${space.memberCount} people`,
+                line: 'Reading together',
+              },
+              ...(weeks ? [{ icon: 'book-open' as const, title: weeks, line: 'In it now' }] : []),
+              { icon: 'pen-to-square', title: 'What they wrote stays with them', line: 'You see their notes once you join' },
+            ]}
+            action={space.isAlreadyMember ? 'Open it' : 'Join them'}
+            onAction={() => (space.isAlreadyMember ? goToSpace() : void handleJoin())}
+            busy={joinSpaceMutation.isPending}
+            notice={toastVisible ? toastMessage : null}
+          />
+        )}
+      </Suspense>
+    );
+  }
+
   return (
     <>
       {space && <title>{`${space.title || 'Join Space'} | Harvous`}</title>}
@@ -166,11 +209,7 @@ export default function PublicJoinSpacePage() {
                       writePendingAuthRedirect(window.location.href);
                     }}
                     onJoin={() => void handleJoin()}
-                    onGoToSpace={() => {
-                      const normalizedId = space.id.startsWith('space_') ? space.id : `space_${space.id}`;
-                      writePersistedSidebarNav({ activeSpaceId: normalizedId, layer: 'space', clearFolderDrill: true, clearThreadDrill: true, clearScriptureDrill: true });
-                      navigate({ to: prototypeHomeRouteTo() });
-                    }}
+                    onGoToSpace={goToSpace}
                   />
                   <div className="public-footer public-footer--rich">
                     <span className="public-footer__tag">

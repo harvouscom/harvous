@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
 import { haptics } from '@/utils/haptics';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo } from '@/lib/prototype-path';
@@ -9,6 +9,7 @@ import SubtleContentMount from '@/components/react/SubtleContentMount';
 import { api } from '../../lib/api';
 import { useAddSharedNote } from '../../hooks/mutations/useAddSharedNote';
 import ProtoReadOnlyNotePaper from '../prototype/ProtoReadOnlyNotePaper';
+import { Guest } from '../harvous4/guest';
 import { PublicTopBar, PublicErrorState, PublicSharedCtaBar, PublicSharedFooter } from './public-shared';
 import '../../styles/prototype-editor.css';
 import '../../styles/public-shared-paper.css';
@@ -134,6 +135,32 @@ export default function PublicSharedNotePage() {
   const creator = data?.creator;
   const scriptureMetadata = data?.scriptureMetadata;
   const resourceMetadata = data?.resourceMetadata;
+
+  if (Guest) {
+    return (
+      <Suspense fallback={null}>
+        {note ? <title>{`${note.title || 'Shared page'} | Harvous`}</title> : null}
+        {isLoading ? (
+          <Guest.Loading />
+        ) : error || !note ? (
+          <Guest.Ended what="page" />
+        ) : (
+          <Guest.Page
+            token={shareToken}
+            noteId={note.id}
+            title={note.title || scriptureMetadata?.reference || 'A shared page'}
+            html={note.content}
+            from={creator?.isHarvousOwned ? 'Harvous' : creator?.displayName || 'A friend'}
+            at={note.createdAt}
+            onCopy={() => void handleAddToHarvous()}
+            copying={addSharedNoteMutation.isPending}
+            copied={alreadyOwned}
+            notice={toastVisible ? toastMessage : null}
+          />
+        )}
+      </Suspense>
+    );
+  }
 
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const formattedDate = note?.createdAt

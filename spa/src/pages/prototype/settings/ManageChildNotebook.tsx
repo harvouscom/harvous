@@ -45,8 +45,13 @@ export default function ManageChildNotebook({ detail, childAppUrl, privacyUrl, b
   const { child, notes, readings, ministries, approvals } = detail;
   const clerk = useClerk();
   const queryClient = useQueryClient();
-  const [pane, setPane] = useState<Pane | null>(null);
-  const [switchOpen, setSwitchOpen] = useState(false);
+  // The family shelf opens one of these pages, or the switch to child mode, straight away.
+  const [asked] = useState(() => new URLSearchParams(window.location.search));
+  const [pane, setPane] = useState<Pane | null>(() => {
+    const wanted = asked.get('pane');
+    return wanted && wanted in paneTitles ? (wanted as Pane) : null;
+  });
+  const [switchOpen, setSwitchOpen] = useState(() => asked.get('open') === 'true');
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState('');
   const [handoff, setHandoff] = useState('');

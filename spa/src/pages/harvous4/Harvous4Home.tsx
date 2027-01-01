@@ -37,6 +37,7 @@ import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useHomeSurfaceData } from '../prototype/use-home-surface-data';
 import { useServiceNote } from '../prototype/use-service-note';
 import { Screen, TopBar } from './Screen';
+import FamilyShelf, { useFamilySpaceId } from './FamilyShelf';
 import FirstLine from './FirstLine';
 import NewNotebook, { type StartAt } from './NewNotebook';
 import Shelf, { type OpenPlace } from './Shelf';
@@ -106,6 +107,7 @@ export default function Harvous4Home() {
   );
 
   const folders = useOwnFolders().data;
+  const familySpace = useFamilySpaceId();
   const notebooks = useMemo(
     () =>
       buildNotebooks({
@@ -230,7 +232,8 @@ export default function Harvous4Home() {
   const { toPage } = useGoToPlace();
   const tryFirst = trying('first-day');
   const firstDay = tryFirst || (ready && notes.ready && notes.notes.length === 0 && !folders?.length);
-  const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : notebooks;
+  const isFamily = ({ target }: Notebook) => target.kind === 'space' && Boolean(familySpace) && normalizePrototypeApiSpaceId(target.space.id) === normalizePrototypeApiSpaceId(familySpace!);
+  const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : notebooks.filter((n) => !isFamily(n));
   /* Until three notebooks stand here, the shelf shows what else could. */
   const places: OpenPlace[] = [];
   if (shelf.length < 3) {
@@ -300,6 +303,7 @@ export default function Harvous4Home() {
               onOpen={openNotebook}
               onNew={() => setStarting('start')}
             />
+            {tryFirst ? null : <FamilyShelf ours={notebooks.find(isFamily) ?? null} now={now} onOpen={openNotebook} />}
             <footer className="h4-foot">
               <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
               {(folders?.length ?? 0) > FOLDERS_ON_SHELF ? (
