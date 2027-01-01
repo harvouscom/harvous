@@ -35,7 +35,7 @@
     <script>
       (function () {
         try {
-          if (!/(?:^|;\s*)__client_uat(?:_[A-Za-z0-9]+)?=[1-9]/.test(document.cookie)) return;
+          if (!/(?:^|;\s*)(?:__client_uat(?:_[A-Za-z0-9]+)?=[1-9]|harvous_in=1)/.test(document.cookie)) return;
           window.__harvousQueryCacheRead = new Promise(function (resolve) {
             var open = indexedDB.open('harvous-query-cache', 1);
             open.onupgradeneeded = function () { open.result.createObjectStore('snapshots'); };

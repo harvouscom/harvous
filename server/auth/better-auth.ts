@@ -7,6 +7,8 @@
  * Choices worth knowing:
  * - **A new account always starts with an emailed code.** Password sign-up is off, because it makes
  *   an account before the address is proven. A password or passkey is added once signed in.
+ * - **Nobody starts an account by mistake.** A code for an address nobody has used only makes an
+ *   account when the request says `startFresh`, which the app sends once they have been asked.
  * - **An address is checked against Clerk before it can start a new account** (clerk-people.ts), so
  *   someone returning finds their notes and not an empty Harvous.
  * - **Sessions last a year**, renewed as they are used.
@@ -28,6 +30,7 @@ import { sendCodeEmail } from './sign-in-email';
 
 const DAY = 86_400;
 const CODE_MINUTES = 10;
+export const MIN_PASSWORD_LENGTH = 10;
 /** Set by the route from the address it trusts; anything a caller sends under this name is replaced. */
 export const CLIENT_IP_HEADER = 'x-harvous-client-ip';
 
@@ -42,6 +45,7 @@ const LIMITS: Record<string, { max: number; windowMs: number }> = {
   '/email-otp/send-verification-otp': { max: 5, windowMs: 15 * 60_000 },
   '/email-otp/request-password-reset': { max: 5, windowMs: 15 * 60_000 },
   '/sign-in/email-otp': { max: 15, windowMs: 15 * 60_000 },
+  '/email-otp/check-verification-otp': { max: 15, windowMs: 15 * 60_000 },
   '/email-otp/reset-password': { max: 15, windowMs: 15 * 60_000 },
   '/sign-in/email': { max: 10, windowMs: 15 * 60_000 },
 };
@@ -72,6 +76,19 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
   const response = await currentRequest.run(state, () => getBetterAuth().handler(request));
   if (!state.codeNotSent) return response;
   return Response.json({ code: 'CODE_NOT_SENT', message: 'We couldn’t send your code. Try again in a moment.' }, { status: 503 });
+}
+
+const ATTRIBUTION_KEYS = ['marketingAudience', 'marketingUseCase', 'marketingSource'] as const;
+
+/** Which page on harvous.com they came from, as the app sends it. Anything unexpected is dropped. */
+export function readAttribution(body: unknown): Record<string, string> | null {
+  const given = (body as { attribution?: Record<string, unknown> } | undefined)?.attribution;
+  const kept: Record<string, string> = {};
+  for (const key of ATTRIBUTION_KEYS) {
+    const value = given?.[key];
+    if (typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) kept[key] = value;
+  }
+  return Object.keys(kept).length > 0 ? kept : null;
 }
 
 type AdapterFactory = ReturnType<typeof drizzleAdapter>;
@@ -117,10 +134,17 @@ function build() {
       additionalFields: {
         firstName: { type: 'string', required: false },
         lastName: { type: 'string', required: false },
+        // Who had Harvous 3, so the app knows whom to greet.
+        importedFromClerkAt: { type: 'date', required: false, input: false },
       },
     },
     session: { expiresIn: 365 * DAY, updateAge: DAY },
-    emailAndPassword: { enabled: true, disableSignUp: true, revokeSessionsOnPasswordReset: true },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      revokeSessionsOnPasswordReset: true,
+    },
     rateLimit: {
       enabled: true,
       // Better Auth's defaults allow about three tries a minute per IP. A church shares one IP, and
@@ -137,12 +161,18 @@ function build() {
     },
     databaseHooks: {
       user: {
+        // Only for someone new. People brought across from Clerk never pass through here.
         create: {
-          // Only for someone new. People brought across from Clerk never pass through here.
-          after: async (user) => {
+          before: async (_user, ctx) => {
+            if ((ctx?.body as { startFresh?: unknown } | undefined)?.startFresh !== true) {
+              throw new APIError('CONFLICT', { code: 'FIRST_TIME', message: 'There is no account for this email yet.' });
+            }
+          },
+          after: async (user, ctx) => {
             const { firstName, lastName } = user as { firstName?: string | null; lastName?: string | null };
             await personJoinedOrChanged({
               userId: user.id, email: user.email, firstName, lastName, emailVerified: user.emailVerified,
+              signupAttribution: readAttribution(ctx?.body),
             }).catch((error) => {
               console.error('[auth] email list update failed', error instanceof Error ? error.message : error);
             });
@@ -165,7 +195,7 @@ function build() {
         storeOTP: 'hashed',
         sendVerificationOTP: async ({ email, otp, type }) => {
           try {
-            await sendCodeEmail({ to: email, code: otp, purpose: type, minutes: CODE_MINUTES });
+            await sendCodeEmail({ to: email, code: otp, purpose: type, minutes: CODE_MINUTES, appOrigin: origin });
           } catch (error) {
             const request = currentRequest.getStore();
             // Only for sign-in, which emails anyone who asks. A password reset emails only people

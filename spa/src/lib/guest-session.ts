@@ -14,6 +14,7 @@ import {
   PROTO_GUEST_SESSION_KEY,
   PROTO_GUEST_EXIT_PROMPT_KEY,
 } from '../layouts/proto-session-keys';
+import { hasOwnSignedInHint } from '@/lib/own-sign-in';
 import type { PrototypeShellMode } from '@/utils/prototype-shell-auth';
 
 /**
@@ -140,7 +141,7 @@ export function publishShellMode(mode: PrototypeShellMode): void {
  */
 function hasAuthenticatedClerkCookie(): boolean {
   if (typeof document === 'undefined') return false;
-  return /(?:^|;\s*)__client_uat=[1-9]/.test(document.cookie);
+  return /(?:^|;\s*)__client_uat=[1-9]/.test(document.cookie) || hasOwnSignedInHint(document.cookie);
 }
 
 /**

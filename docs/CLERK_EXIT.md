@@ -7,7 +7,8 @@ off, so merging changes nothing for anyone using Harvous today.
 |---|---|---|
 | Church staff lists | `CHURCH_ROSTER=harvous` | Built, off |
 | Sign-in, server side (Better Auth) | `BETTER_AUTH=on` | Built, off |
-| Sign-in, the screens | not built | Next |
+| Sign-in and new account screens, the Harvous 4 opening | `VITE_BETTER_AUTH=on`, when the app is built | Built, off |
+| Account settings on our sign-in | not built | Next |
 
 ## Church staff lists
 
@@ -60,20 +61,41 @@ How it treats the people already here:
 - **Old passwords don't come across.** A new one is set after signing in.
 
 `server/middleware/auth.ts` accepts our session or a Clerk one, ours first. Child account management
-still takes a Clerk token only.
+takes ours too, when the request carries an `Authorization` header, which another site can't send.
+Live updates use a two-minute token from `GET /api/auth-move/live`.
 
 A new account always starts with an emailed code. Sessions last a year and renew with use. Limits per
 address are in `better-auth.ts`; per-IP limits are loose on purpose, because a church shares one IP.
 
+### The screens
+
+`VITE_BETTER_AUTH=on` is read when the app is built, not while it runs. Without it a build has none of
+this code. With it, `vite.config.ts` swaps `@clerk/clerk-react` for
+`spa/src/lib/own-sign-in/clerk-hooks/`, which answers the same hooks from our session, so the hundred
+or so files that import them stay as they are until Clerk is gone.
+
+- `spa/src/pages/paper-sign-in/` is the whole flow: email, code, a first-time check before an empty
+  account is made, a cover and a name, then how to sign in next time.
+- The pages behind the sheet are the person's own notes when we have them, never a locked one. What
+  someone wrote while trying Harvous shows there and moves into the account as it did before.
+- The button in the email signs in by itself only in the browser that asked for it. Elsewhere it fills
+  in the code and waits for a press.
+- `PrototypeWelcome4` opens once for everyone with `importedFromClerkAt`. It talks about notebooks and
+  the shelf, so **it must ship together with them**.
+- See it without an account at `/__dev/design-system?scene=ds-31-paper-sign-in`.
+
 ### Not ready to turn on until
 
-1. The sign-in, sign-up and account settings screens use it.
-2. Child account management, the Connector's sign-in and live updates accept our session. They read
-   Clerk tokens directly.
+1. Account settings use it: email, password, passkeys, devices, photo and deleting the account. The
+   screens above tell people they can change their answer in Settings, and today only the name works.
+2. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
 3. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
 4. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
    (32 random bytes) is on Fly. Changing that secret later signs everyone out.
-5. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
+5. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
+6. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
+   real phone, in the installed app too.
+7. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
    (2026-11-22).
 
 ### Before Clerk is closed
