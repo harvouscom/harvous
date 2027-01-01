@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import Icon from '@/components/react/Icon';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import { resolveClerkProfileImageUrl } from '../../../lib/clerk-profile-image';
 import { useProfile } from '../../../hooks/queries/useProfile';
 import { useProtoShell } from '../../../layouts/proto-shell-context';
@@ -11,7 +12,9 @@ import AccountEmails from './account/AccountEmails';
 import AccountChangePassword from './account/AccountChangePassword';
 import AccountSecurity from './account/AccountSecurity';
 
-type AccountView = 'hub' | 'profile' | 'emails' | 'password' | 'security';
+const OwnAccountScreen = OWN_SIGN_IN ? lazy(() => import('./own-account/OwnAccountScreen')) : null;
+
+type AccountView = 'hub' | 'profile' | 'emails' | 'passkeys' | 'password' | 'security';
 
 /**
  * Account hub — identity header + one-tap rows for each Clerk setting
@@ -42,6 +45,13 @@ export default function PrototypeAccountPage() {
   const back = () => setView('hub');
 
   if (view === 'profile') return <AccountEditProfile onBack={back} />;
+  if (OwnAccountScreen && view !== 'hub') {
+    return (
+      <Suspense fallback={null}>
+        <OwnAccountScreen view={view} onBack={back} />
+      </Suspense>
+    );
+  }
   if (view === 'emails') return <AccountEmails onBack={back} />;
   if (view === 'password') return <AccountChangePassword onBack={back} />;
   if (view === 'security') return <AccountSecurity onBack={back} />;
@@ -83,9 +93,22 @@ export default function PrototypeAccountPage() {
 
       <SettingsGroup>
         <SettingsRow label="Edit profile" sublabel="Name and photo" onClick={() => setView('profile')} />
-        <SettingsRow label="Email addresses" sublabel="Add, verify, or set primary" onClick={() => setView('emails')} />
-        <SettingsRow label={passwordRowLabel} sublabel="Update your password" onClick={() => setView('password')} />
-        <SettingsRow label="Security" sublabel="Active devices and account" onClick={() => setView('security')} />
+        <SettingsRow
+          label="Email addresses"
+          sublabel={OWN_SIGN_IN ? 'The ones that sign you in' : 'Add, verify, or set primary'}
+          onClick={() => setView('emails')} />
+        {OWN_SIGN_IN ? (
+          <>
+            <SettingsRow label="Passkeys" sublabel="Your face, fingerprint or screen lock" onClick={() => setView('passkeys')} />
+            <SettingsRow label="Password" sublabel="Sign in without waiting for a code" onClick={() => setView('password')} />
+            <SettingsRow label="Devices" sublabel="Where you’re signed in" onClick={() => setView('security')} />
+          </>
+        ) : (
+          <>
+            <SettingsRow label={passwordRowLabel} sublabel="Update your password" onClick={() => setView('password')} />
+            <SettingsRow label="Security" sublabel="Active devices and account" onClick={() => setView('security')} />
+          </>
+        )}
       </SettingsGroup>
     </SettingsShell>
   );

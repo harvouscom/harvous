@@ -19,7 +19,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "AuthUsers_email_unique" ON "AuthUsers" ("emai
 CREATE TABLE IF NOT EXISTS "AuthEmailAliases" (
   "email" text PRIMARY KEY NOT NULL,
   "userId" text NOT NULL REFERENCES "AuthUsers" ("id") ON DELETE CASCADE,
-  "createdAt" timestamp with time zone NOT NULL
+  "createdAt" timestamp with time zone NOT NULL,
+  "removedAt" timestamp with time zone
 );
 CREATE INDEX IF NOT EXISTS "AuthEmailAliases_userIdIndex" ON "AuthEmailAliases" ("userId");
 

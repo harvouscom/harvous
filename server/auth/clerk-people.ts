@@ -98,9 +98,12 @@ export async function authUserForClerkId(userId: string): Promise<AuthUser | nul
 export async function authUserIdForOtherEmail(rawEmail: string): Promise<string | null> {
   const email = clean(rawEmail);
   const alias = first(
-    await db.select({ userId: AuthEmailAliases.userId }).from(AuthEmailAliases).where(eq(AuthEmailAliases.email, email)).limit(1),
+    await db
+      .select({ userId: AuthEmailAliases.userId, removedAt: AuthEmailAliases.removedAt })
+      .from(AuthEmailAliases).where(eq(AuthEmailAliases.email, email)).limit(1),
   );
-  if (alias) return alias.userId;
+  // One its owner took off is free again, whatever Clerk still says about it.
+  if (alias) return alias.removedAt ? null : alias.userId;
   if (!process.env.CLERK_SECRET_KEY?.trim()) {
     // Clerk is closed. If we still know this address, someone was missed when it was: stop here
     // rather than hand them an empty account.

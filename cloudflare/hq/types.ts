@@ -26,9 +26,10 @@ export interface Env {
   SLACK_BOT_TOKEN?: string;
   SLACK_SIGNING_SECRET?: string;
   SLACK_CHANNEL?: string;
+  /** Where Here's My Church goes: its map reviews and its mail. */
+  HMC_CHANNEL?: string;
   HQ_TEAM?: string;
   HARVOUS_ADMIN_SECRET?: string;
-  HMC_MODERATOR_KEY?: string;
   MAIL_COPY_TO?: string;
   MAIL_FALLBACK_TO?: string;
   HARVOUS_API: string;
@@ -36,6 +37,7 @@ export interface Env {
   HMC_SITE: string;
   MAILBOXES: Record<string, MailboxConfig>;
   EMAIL?: { send(message: OutgoingMessage): Promise<{ messageId: string }> };
+  /** hmc-api's HqReview entrypoint, which only this account's Workers can reach. */
   HMC_API?: { fetch(url: string, init?: RequestInit): Promise<Response> };
   HQ: {
     idFromName(name: string): unknown;
@@ -124,4 +126,14 @@ export type Job =
   | { kind: 'decline'; member: Member; item: string; note: string }
   | { kind: 'note'; member: Member; item: string; note: string }
   | { kind: 'mail'; mail: InboundMail }
-  | { kind: 'tick'; at: number };
+  | { kind: 'tick'; at: number }
+  | ReviewJob;
+
+/** What a map form does after Slack has its answer. */
+export type ReviewJob = { kind: 'review'; viewId: string; place: Place } & (
+  | { step: 'fill'; churchId: string }
+  | { step: 'save'; member: Member; churchId: string; item?: string; typed: Record<string, string> }
+  | { step: 'add'; member: Member; typed: Record<string, string>; anyway: boolean }
+  | { step: 'fix'; member: Member; item: string; typed: Record<string, string> }
+  | { step: 'hide'; member: Member; churchId: string; reason: string }
+);

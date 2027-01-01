@@ -4,13 +4,14 @@
  */
 import { cloudflareEmailConfig, sendCloudflareEmail } from '../family/cloudflare-email';
 
-export type CodePurpose = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email';
+export type CodePurpose = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email' | 'confirm';
 
 const WORDS: Record<CodePurpose, { subject: string; lead: string }> = {
   'sign-in': { subject: 'is your Harvous code', lead: 'Enter this code to sign in to Harvous.' },
   'email-verification': { subject: 'is your Harvous code', lead: 'Enter this code to confirm your email.' },
   'forget-password': { subject: 'is your Harvous password code', lead: 'Enter this code to choose a new password.' },
   'change-email': { subject: 'is your Harvous code', lead: 'Enter this code to use this email for Harvous.' },
+  confirm: { subject: 'is your Harvous code', lead: 'Enter this code in Harvous to confirm it’s you.' },
 };
 
 /**

@@ -149,6 +149,7 @@ export {
   desc,
   count,
   countDistinct,
+  getTableColumns,
   sum,
   avg,
   min,

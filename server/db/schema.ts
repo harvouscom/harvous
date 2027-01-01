@@ -1903,7 +1903,7 @@ export const EmailContacts = pgTable('EmailContacts', {
   statusChangedAt: ts('statusChangedAt').notNull(),
   /** Whether the account proved it owns the address. Null = not known. */
   emailVerified: boolean('emailVerified'),
-  /** 'signup' | 'audienceful': how the address first got here. */
+  /** 'signup' | 'audienceful' | 'newsletter': how the address first got here. */
   source: text('source').notNull(),
   /** Where the person came from when they signed up. Set once. */
   signupAttribution: jsonb('signupAttribution').$type<Record<string, string>>(),
@@ -4205,6 +4205,8 @@ export const AuthEmailAliases = pgTable('AuthEmailAliases', {
   email: text('email').primaryKey(),
   userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
   createdAt: ts('createdAt').notNull(),
+  /** Taken off the account. Kept, because Clerk may still list it and would bring it back. */
+  removedAt: ts('removedAt'),
 }, (table) => [
   index('AuthEmailAliases_userIdIndex').on(table.userId),
 ]);

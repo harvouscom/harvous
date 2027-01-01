@@ -11,6 +11,7 @@ const WORDS: Record<Problem, string> = {
   'not-sent': 'We couldn’t send your code. Try again in a moment.',
   'bad-email': 'Check that email and try again.',
   'sign-in-again': 'It’s been a while since you signed in. You can add this in Settings.',
+  taken: 'That email already belongs to another Harvous account.',
   cancelled: '',
   offline: 'You seem to be offline. Try again when you’re connected.',
   other: 'Something went wrong. Please try again.',
