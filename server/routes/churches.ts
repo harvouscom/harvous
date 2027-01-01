@@ -859,10 +859,7 @@ app.get('/api/admin/churches/:churchId', async (c) => {
         return { userId: m.userId, role: m.role, name, email: row?.email ?? null };
       });
     } catch (error) {
-      if (!(error instanceof ClerkOrgError)) staffError = 'Staff could not load.';
-      else if (error.code === 'CLERK_ORGS_NOT_ENABLED') {
-        staffError = 'Organizations are switched off in Clerk, so staff could not load.';
-      } else staffError = 'Clerk is unavailable, so staff could not load.';
+      staffError = error instanceof ClerkOrgError ? 'Clerk is unavailable, so staff could not load.' : 'Staff could not load.';
     }
 
     return c.json({
