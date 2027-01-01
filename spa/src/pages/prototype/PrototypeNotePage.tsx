@@ -153,6 +153,8 @@ import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
 
 
 const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
+const Harvous4PageFoot = HARVOUS_4 ? lazy(() => import('../harvous4/PageFoot')) : null;
+const Harvous4PageDate = HARVOUS_4 ? lazy(() => import('../harvous4/PageDate')) : null;
 
 const DRAFT_NOTE_ID = 'note_draft';
 /** Stable identity so the epoch-mismatch fallback doesn't re-render on every pass. */
@@ -2116,6 +2118,22 @@ export default function PrototypeNotePage() {
     ],
   );
 
+  /** Harvous 4 says who can read a page at its foot, not above its title. */
+  const destinationInFoot = Boolean(HARVOUS_4 && destinationLabel && !notePurpose && audienceBarMode !== 'loud');
+  const destinationSheet = canOpenDestinations ? (
+    <PrototypeNoteDestinationSheet
+      open={destinationOpen}
+      rows={destinationRows}
+      loading={destinationsLoading}
+      pendingSpaceIds={pendingDestinationIds}
+      onToggle={handleToggleDestination}
+      channelPending={channelPending}
+      approvalSpaceIds={approvalSpaceIds}
+      canSchedule={Boolean(scheduleNoteId)}
+      onSchedule={handleScheduleChannel}
+      onWithdraw={handleWithdrawChannel}
+    />
+  ) : null;
   const audienceLabel = useMemo(
     () =>
       noteAudienceLabel({
@@ -3239,6 +3257,7 @@ export default function PrototypeNotePage() {
                 of the bar, not a child — putting `position: relative` on the bar itself
                 left the sheet anchoring to whatever positioned ancestor it found next.
               */}
+              {destinationInFoot ? null : (
               <div className="proto-note-destination-anchor" ref={destinationAnchorRef}>
               {/* Quiet "Shared with …" in My Home; the full pen banner inside a
                   shared space or the moment someone else starts writing. */}
@@ -3263,22 +3282,9 @@ export default function PrototypeNotePage() {
                 onPurposeAction={openInspector}
                 onDismissPurpose={handleDismissPurpose}
               />
-              {/* Anchored under the bar it belongs to. */}
-              {canOpenDestinations ? (
-                <PrototypeNoteDestinationSheet
-                  open={destinationOpen}
-                  rows={destinationRows}
-                  loading={destinationsLoading}
-                  pendingSpaceIds={pendingDestinationIds}
-                  onToggle={handleToggleDestination}
-                  channelPending={channelPending}
-                  approvalSpaceIds={approvalSpaceIds}
-                  canSchedule={Boolean(scheduleNoteId)}
-                  onSchedule={handleScheduleChannel}
-                  onWithdraw={handleWithdrawChannel}
-                />
-              ) : null}
+              {destinationSheet}
               </div>
+              )}
               {/* The card an AI app's start_note left: its words, kept off the paper's text. */}
               {!isDraft && note?.chatOrigin && isOwnNote ? (
                 <div id="note-chat-origin">
@@ -3300,6 +3306,11 @@ export default function PrototypeNotePage() {
                   layoutRevision={sharedHighlightLayoutRevision}
                   onSelectEntry={handleOverlaySelectEntry}
                 />
+              ) : null}
+              {Harvous4PageDate ? (
+                <Suspense fallback={<p className="h4-page-date">&nbsp;</p>}>
+                  <Harvous4PageDate at={editorNote.createdAt ?? null} />
+                </Suspense>
               ) : null}
               <CardFullEditable
                 title={prototypeDisplayTitle}
@@ -3385,6 +3396,29 @@ export default function PrototypeNotePage() {
                 noteCreatedAtIso={editorNote.createdAt ?? null}
               />
               {showBlankNoteScanOffer ? <BlankNoteScanOffer /> : null}
+              {Harvous4PageFoot && inspectorNote && !parkedBehindReader ? (
+                <Suspense fallback={null}>
+                  <Harvous4PageFoot
+                    note={inspectorNote}
+                    isDraft={isDraft || inspectorNote === draftInspectorNote}
+                    isOwn={isOwnNote}
+                    authorName={noteAuthorDisplayName ?? null}
+                    contextSpaceId={contextSpaceId ?? null}
+                    onDetails={openInspector}
+                    destination={
+                      destinationInFoot
+                        ? {
+                            label: destinationLabel,
+                            isHome: destinationIsHome,
+                            anchorRef: destinationAnchorRef,
+                            sheet: destinationSheet,
+                            onOpen: canOpenDestinations ? () => setDestinationOpen((v) => !v) : undefined,
+                          }
+                        : null
+                    }
+                  />
+                </Suspense>
+              ) : null}
               </div>
             </div>
           </SubtleContentMount>

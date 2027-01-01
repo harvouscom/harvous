@@ -21,6 +21,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo, prototypeNoteRouteTo } from '@/lib/prototype-path';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import Icon from '@/components/react/Icon';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { toast } from '@/utils/toast';
 import { getLockSessionRevision, isNoteUnlocked, subscribeLockSession } from '@/utils/note-unlock-state';
 import { useProfile } from '../../hooks/queries/useProfile';
@@ -283,7 +284,7 @@ export default function PrototypeNoteMoreMenu({
           }
           onClick={() => setOpen((x) => !x)}
         >
-          <Icon name="ellipsis-vertical" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
+          <Icon name={HARVOUS_4 ? 'ellipsis' : 'ellipsis-vertical'} size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
           {overflowActions && isPublic ? (
             <span className="proto-toolbar-icon-btn__share-dot" aria-hidden />
           ) : null}
@@ -403,7 +404,7 @@ export default function PrototypeNoteMoreMenu({
                   <span className="proto-menu-item__icon" aria-hidden>
                     <Icon name="clock-rotate-left" size={iconSize} />
                   </span>
-                  <span className="proto-menu-item__label">History</span>
+                  <span className="proto-menu-item__label">{HARVOUS_4 ? 'Older versions' : 'History'}</span>
                 </button>
               ) : null}
               {canPin ? <button type="button" role="menuitem" className="proto-menu-item" disabled={pinNote.isPending} onClick={onPin}>

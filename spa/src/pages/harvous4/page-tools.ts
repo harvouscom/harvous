@@ -15,3 +15,10 @@ const subscribe = (listener: () => void) => {
 };
 
 export const usePageToolsHost = () => useSyncExternalStore(subscribe, () => host, () => null);
+
+/** The bar holds a page's older versions; the foot of the page opens them. */
+let history: (() => void) | null = null;
+export function setPageHistory(open: (() => void) | null): void {
+  history = open;
+}
+export const openPageHistory = (otherwise: () => void) => (history ?? otherwise)();

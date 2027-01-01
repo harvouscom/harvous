@@ -647,7 +647,6 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   inset: 0 0 auto;
   height: 10px;
   background: var(--h4-tread);
-  clip-path: polygon(1.6% 0, 98.4% 0, 100% 100%, 0 100%);
 }
 
 .h4-shelf__board::after {
@@ -1410,6 +1409,197 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ─── A page: its date, its title, and its foot ─────────────────────────── */
+.h4-page-date {
+  margin: 0 0 4px;
+  padding-inline: 12px;
+  color: var(--h4-muted);
+  font-size: 14px;
+  font-weight: 560;
+}
+
+html.harvous-4-shell .proto-editor-surface [data-proto-note-title] {
+  font-size: 1.95rem !important;
+  font-weight: 680 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.014em !important;
+  margin-bottom: 12px !important;
+}
+
+@media (max-width: 899px) {
+  html.harvous-4-shell .proto-editor-surface [data-proto-note-title] {
+    font-size: 1.65rem !important;
+    margin-bottom: 8px !important;
+  }
+}
+
+html.harvous-4-shell .proto-editor-surface .scripture-pill:not(.scripture-pill-draft) {
+  border-radius: 999px !important;
+  padding-inline: 10px !important;
+  border-color: transparent !important;
+  background: var(--h4-tile) !important;
+  box-shadow: none !important;
+  font-weight: 620 !important;
+}
+
+/* The paper grows with the page and its foot, and the foot follows the writing. */
+html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) {
+  flex: 1 0 auto;
+}
+
+html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-editable {
+  flex: none;
+  height: auto;
+  min-height: 190px;
+}
+
+.h4-page-foot {
+  margin: 30px 12px 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-page-foot button {
+  cursor: pointer;
+}
+
+.h4-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.h4-topics > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tile) !important;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.h4-topics .h4-topics__add {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--h4-line);
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+}
+
+.h4-topics__edit {
+  margin: 4px 0 12px;
+}
+
+.h4-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.h4-foot-who {
+  position: relative;
+}
+
+.h4-foot-who .proto-note-destination {
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+
+.h4-page-foot > .h4-foot-row + *,
+.h4-foot-who + .h4-foot-row {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-foot-row__tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--h4-tile);
+}
+
+.h4-foot-row__words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.h4-foot-row__words > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-foot-row__words > strong {
+  font-size: 15.5px;
+  font-weight: 640;
+}
+
+.h4-foot-row__words > span {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+/* What the foot opens: the same paper as the page, not the old frosted panel. */
+html.harvous-4-shell :is(.proto-inspector-desktop, .proto-inspector-mobile-panel) {
+  background: var(--h4-page);
+  border-radius: 20px;
+}
+
+html.harvous-4-shell :is(.proto-inspector-desktop, .proto-inspector-mobile-panel)::before {
+  display: none;
+}
+
+html.harvous-4-shell .proto-inspector-section {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html.harvous-4-shell .proto-inspector-section + .proto-inspector-section {
+  border-top: 1px solid var(--h4-line);
+  border-radius: 0;
+}
+
+html.harvous-4-shell :is(.proto-inspector-section-title, .proto-inspector-connections-sublabel) {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 14px !important;
+  font-weight: 640 !important;
+}
+
+/* The page's menu. */
+.h4-page-cover__tools .proto-menu__popover {
+  min-width: 232px;
+  padding: 8px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--h4-page);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+}
+
+.h4-page-cover__tools .proto-menu-item {
+  min-height: 42px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* ─── The Bible, until it has a screen of its own ───────────────────────── */

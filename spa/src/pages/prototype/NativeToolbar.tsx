@@ -694,12 +694,15 @@ export default function NativeToolbar({ variant = 'detail' }: { variant?: Native
           onHome={openActivity}
           onRead={openReader}
           onWrite={() => openNote(onCompose)}
-          pageTools={
-            <>
-              {detailsOrb}
-              {noteActions}
-            </>
+          onHistory={
+            canShowHistory && toolbarNoteId
+              ? () => {
+                  setHistoryNoteId(toolbarNoteId);
+                  setHistoryOpen(true);
+                }
+              : null
           }
+          pageTools={noteActions}
         >
           {isOnReadPage ? detailsOrb : null}
           <PrototypeSyncStatusButton />
