@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import Icon from '@/components/react/Icon';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import { resolveClerkProfileImageUrl } from '../../../lib/clerk-profile-image';
 import { useProfile } from '../../../hooks/queries/useProfile';
@@ -13,6 +14,8 @@ import AccountChangePassword from './account/AccountChangePassword';
 import AccountSecurity from './account/AccountSecurity';
 
 const OwnAccountScreen = OWN_SIGN_IN ? lazy(() => import('./own-account/OwnAccountScreen')) : null;
+
+const More = HARVOUS_4 ? lazy(() => import('../../harvous4/settings/More')) : null;
 
 type AccountView = 'hub' | 'profile' | 'emails' | 'passkeys' | 'password' | 'security';
 
@@ -110,6 +113,7 @@ export default function PrototypeAccountPage() {
           </>
         )}
       </SettingsGroup>
+      {More ? <Suspense fallback={null}><More place="you" /></Suspense> : null}
     </SettingsShell>
   );
 }

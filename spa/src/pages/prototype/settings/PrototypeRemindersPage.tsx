@@ -9,7 +9,7 @@
  * Keeping them visually separate is what stops "turn off on this device" from reading as
  * "turn off reminders", which it is not.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { markOnboardingStep } from '../../../lib/proto-onboarding-sync';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
@@ -45,6 +45,9 @@ import { profileQueryKey, useProfile } from '../../../hooks/queries/useProfile';
 import PrototypeInstallWebAppSheet from '../PrototypeInstallWebAppSheet';
 import { SettingsGroup, SettingsIntro, SettingsRow, SettingsShell, SettingsToggleRow } from './SettingsShell';
 import { playSound } from '@/utils/sounds';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+
+const More = HARVOUS_4 ? lazy(() => import('../../harvous4/settings/More')) : null;
 
 /** Debounce on the schedule writes: a run of taps on the hour select is one edit, not six. */
 const SAVE_DEBOUNCE_MS = 500;
@@ -530,6 +533,8 @@ export default function PrototypeRemindersPage() {
         You won&rsquo;t get one on a day you have already opened Harvous, and reminders pause
         themselves if they go unopened.
       </p>
+
+      {More ? <Suspense fallback={null}><More place="study" /></Suspense> : null}
 
       <PrototypeInstallWebAppSheet open={sheetOpen} onClose={() => setSheetOpen(false)} platform={platform} />
     </SettingsShell>

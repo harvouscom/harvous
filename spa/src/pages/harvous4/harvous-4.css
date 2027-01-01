@@ -27,6 +27,7 @@
 }
 
 .h4,
+.h4-settings,
 html.harvous-4-writing .proto-shell-frame {
   --h4-font: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --h4-ground: #f1f0eb;
@@ -69,6 +70,7 @@ html.harvous-4-writing .proto-shell-frame {
 }
 
 :root[data-color-scheme='dark'] .h4,
+:root[data-color-scheme='dark'] .h4-settings,
 :root[data-color-scheme='dark'].harvous-4-writing .proto-shell-frame {
   --h4-ground: #17171a;
   --h4-page: #232327;
@@ -96,6 +98,7 @@ html.harvous-4-writing .proto-shell-frame {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-color-scheme='light']) .h4,
+  :root:not([data-color-scheme='light']) .h4-settings,
   :root:not([data-color-scheme='light']).harvous-4-writing .proto-shell-frame {
     --h4-ground: #17171a;
     --h4-page: #232327;
@@ -219,7 +222,8 @@ html.harvous-4-home .proto-shell-frame {
   display: none;
 }
 
-.h4 .h4-you {
+.h4 .h4-you,
+.h4-panel .h4-you {
   width: 36px;
   height: 36px;
   border-radius: 999px;
@@ -1136,6 +1140,178 @@ html.harvous-4-home .proto-shell-frame {
 
 .h4-leaf--right > .h4-pill {
   margin-top: 12px;
+}
+
+/* ─── Settings: the panel from your avatar, and the six places ─────────── */
+.proto-settings-modal.h4-settings,
+.proto-settings-sheet.h4-settings,
+.h4-half.h4-settings {
+  --pds-bg-page: var(--h4-page);
+  background: var(--h4-page);
+}
+
+:root[data-color-scheme='dark'] .h4-half .proto-seg-track::before {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme='light']) .h4-half .proto-seg-track::before {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.h4-you-wrap {
+  position: relative;
+}
+
+.h4-hang {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 372px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  border-radius: 22px;
+  background: var(--h4-page);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+}
+
+.h4-panel {
+  padding: 18px 18px 4px;
+}
+
+.h4-panel .proto-note-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  min-height: 46px;
+  padding: 8px 14px;
+  background: none;
+  text-align: left;
+}
+
+.h4-panel button.proto-note-row {
+  cursor: pointer;
+}
+
+.h4-panel button.proto-note-row:hover {
+  background: var(--h4-tint);
+}
+
+.h4-panel .proto-appearance-segmented {
+  margin-bottom: 14px;
+}
+
+.h4-half .h4-panel {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.h4-half__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.h4-half__grip {
+  display: block;
+  width: 42px;
+  height: 4px;
+  margin: 9px auto 0;
+  border-radius: 999px;
+  background: var(--h4-muted);
+  opacity: 0.45;
+}
+
+.h4-panel__you {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.h4-panel .h4-you {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  font-size: 21px;
+}
+
+.h4-panel__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.h4-panel__name > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-panel__name > strong {
+  font-size: 18px;
+  font-weight: 680;
+}
+
+.h4-panel__name > span {
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+.h4-panel .h4-panel__edit {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tint);
+  color: var(--h4-ink);
+  font: 640 14.5px var(--h4-font);
+}
+
+.h4-settings__back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 -8px 14px;
+  padding: 6px 12px 6px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--h4-ink);
+  font: 620 14.5px var(--h4-font);
+  cursor: pointer;
+}
+
+.h4-settings__back:hover {
+  background: var(--h4-tint);
+}
+
+.h4-settings__label {
+  margin: 22px 2px 8px;
+  color: var(--h4-muted);
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.h4-settings__note {
+  margin: -6px 2px 16px;
+  color: var(--h4-muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.h4-settings__more {
+  margin-top: 24px;
 }
 
 /* ─── The writing page ────────────────────────────────────────────────── */

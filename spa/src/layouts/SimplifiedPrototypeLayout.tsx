@@ -899,7 +899,7 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
   }, [paperStack, pathname, spaceSearchParam, setStackSheetOpen, chromeRouter]);
   const isSettingsRoute = isPrototypeSettingsPath(pathname);
   /** Desktop modal: keep last main paint under the settings portal. Mobile sheet keeps current Outlet. */
-  const desktopSettingsKeepAlive = isSettingsRoute && !isMobileSidebar;
+  const desktopSettingsKeepAlive = isSettingsRoute && (HARVOUS_4 || !isMobileSidebar);
   /**
    * Standing in a shared space with that space open.
    *
@@ -929,7 +929,7 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
   // Capture main-pane DOM before settings Outlet replaces home/note (see settings beforeLoad).
   useEffect(() => {
     const onFreeze = () => {
-      if (isMobileSidebar) return;
+      if (isMobileSidebar && !HARVOUS_4) return;
       freezeMainInnerIntoLayer(mainInnerRef.current, settingsFreezeLayerRef.current);
     };
     document.addEventListener(FREEZE_MAIN_FOR_SETTINGS_EVENT, onFreeze);
