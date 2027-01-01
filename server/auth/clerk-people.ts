@@ -41,6 +41,18 @@ async function askClerk<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
+/** Everybody Clerk has, oldest first, so somebody who signs up meanwhile lands at the end. */
+export async function allClerkPeople(pageSize = 500): Promise<ClerkPerson[]> {
+  const people = new Map<string, ClerkPerson>();
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await askClerk<ClerkPerson[]>(`/users?limit=${pageSize}&offset=${offset}&order_by=%2Bcreated_at`);
+    // No key, or no answer: a short list here would mean people who are never told.
+    if (!page) throw new Error('Clerk could not be asked for its people.');
+    for (const person of page) people.set(person.id, person);
+    if (page.length < pageSize) return [...people.values()];
+  }
+}
+
 /**
  * Write a Clerk person into our tables. Safe to repeat: someone already here is left as they are,
  * apart from picking up addresses added in Clerk since.

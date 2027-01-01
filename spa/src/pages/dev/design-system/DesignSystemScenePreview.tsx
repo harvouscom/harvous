@@ -5,6 +5,7 @@ import FamilyPrivacyScene from './FamilyPrivacyScene';
  */
 import { CalloutCard } from '../../prototype/callouts/PrototypeFeatureCallout';
 import { CALLOUTS, type Callout } from '../../prototype/callouts/callout-registry';
+import { signInMoveCallout } from '../../prototype/callouts/sign-in-move-callout';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import DeleteConfirmBar from '@/components/react/DeleteConfirmBar';
 import Icon from '@/components/react/Icon';
@@ -1774,7 +1775,7 @@ function FeatureCalloutScene() {
       </p>
       <PrototypeSectionHeader>Corner (desktop)</PrototypeSectionHeader>
       <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', padding: '12px 12px 0' }}>
-        {[...CALLOUTS, legal].map((callout) => (
+        {[...CALLOUTS, legal, signInMoveCallout('2099-03-01', 'ruth@example.com', {})!].map((callout) => (
           <div key={callout.id} style={{ width: 300 }}>
             <CalloutCard callout={callout} variant="corner" onDismiss={noop} onAct={noop} />
           </div>

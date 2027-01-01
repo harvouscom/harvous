@@ -52,6 +52,7 @@ import {
   type Callout,
   type CalloutActionContext,
 } from './callout-registry';
+import { SIGN_IN_MOVES_ON, signInMoveCallout } from './sign-in-move-callout';
 import { admitStackItems, readShownIds, rememberShownIds } from './callout-stack-admission';
 import { useAccountCreatedAt } from './use-account-created-at';
 import { useDiscoverListings } from '../../../hooks/queries/useDiscoverListings';
@@ -85,6 +86,9 @@ export function legalNoticeCallout(due: readonly LegalDocument[]): Callout | nul
 
 /** Settled when the app is built, so an app without our own sign-in asks nothing here. */
 const useHadHarvousBefore = OWN_SIGN_IN ? () => hadHarvousBefore(useUser().user) : () => false;
+
+/** The address a member will sign in with after the move. Asks nothing in a build with no date. */
+const useMainEmail = SIGN_IN_MOVES_ON && !OWN_SIGN_IN ? () => useUser().user?.primaryEmailAddress?.emailAddress : () => undefined;
 
 /**
  * What the Harvous 4 opening leaves behind: due for exactly the people who were shown it, which a
@@ -135,7 +139,7 @@ export function useActiveCallouts(): {
   /** The one to show, then its companion if it has one — at most two. */
   callouts: Callout[];
   dismiss: (callout: Callout) => void;
-  act: (callout: Callout) => void;
+  act: (callout: Callout, which?: 'action' | 'secondary') => void;
 } {
   const { state, hydrated } = useOnboardingState();
   const { isGuest } = useHarvousIdentity();
@@ -160,6 +164,8 @@ export function useActiveCallouts(): {
 
   /* Waits for both answers — the account's seen record and its legal standing — so neither a
      put-away card nor a feature card the notice should outrank flashes up first. */
+  const signInMove = signInMoveCallout(SIGN_IN_MOVES_ON, useMainEmail(), state.calloutsSeen);
+
   const { callout, companion, superseded } =
     hydrated && plusSettled && account.ready && (isGuest || legal.isFetched)
       ? pickCalloutWithSuperseded(
@@ -172,7 +178,7 @@ export function useActiveCallouts(): {
             now: Date.now(),
             accountCreatedAt: account.createdAt,
           },
-          [legalNotice, harvous4].filter((entry): entry is Callout => entry !== null),
+          [signInMove, legalNotice, harvous4].filter((entry): entry is Callout => entry !== null),
           readShownIds(),
         )
       : { callout: null, companion: null, superseded: [] };
@@ -203,7 +209,7 @@ export function useActiveCallouts(): {
   const dismiss = useCallback((callout: Callout) => markSeen(callout.id), [markSeen]);
 
   const act = useCallback(
-    (callout: Callout) => {
+    (callout: Callout, which: 'action' | 'secondary' = 'action') => {
       markSeen(callout.id);
       const ctx: CalloutActionContext = {
         openHomeTabs: () => {
@@ -219,7 +225,9 @@ export function useActiveCallouts(): {
           openExpandedSidebar('discover');
         },
       };
-      if ('href' in callout.action) {
+      if (which === 'secondary') {
+        callout.secondary?.run(ctx);
+      } else if ('href' in callout.action) {
         window.open(callout.action.href, '_blank', 'noopener,noreferrer');
       } else {
         callout.action.run(ctx);
@@ -247,6 +255,7 @@ function useCalloutStack() {
     illustration: callout.illustration,
     actionLabel: callout.action.label,
     act: () => act(callout),
+    secondary: callout.secondary && { label: callout.secondary.label, act: () => act(callout, 'secondary') },
     dismiss: () => dismiss(callout),
   }));
   /* Harvous 4's own card says what the release's would have. */
@@ -282,6 +291,7 @@ type CardContent = {
   body: string;
   illustration?: CalloutIllustrationKey;
   action: { label: string };
+  secondary?: { label: string; act?: () => void };
 };
 
 /** The card alone, for the design gallery and anything else that supplies its own answers. */
@@ -366,12 +376,17 @@ export function CalloutCard({
           {callout.action.label}
         </button>
       )}
+      {callout.secondary ? (
+        <button type="button" className="proto-callout__secondary" onClick={callout.secondary.act}>
+          {callout.secondary.label}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 function asContent(item: CalloutStackItem): CardContent {
-  return { title: item.title, body: item.body, illustration: item.illustration, action: { label: item.actionLabel } };
+  return { title: item.title, body: item.body, illustration: item.illustration, action: { label: item.actionLabel }, secondary: item.secondary };
 }
 
 /**

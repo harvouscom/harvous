@@ -62,7 +62,7 @@ export interface NoticeRecipient { email: string; notebookCount: number }
  * Stops at the first failure that would fail for everyone (bad token, throttled, Cloudflare down);
  * a bounce for one address is logged and the rest carry on.
  */
-export async function sendNotices(recipients: readonly NoticeRecipient[], emailFor: (r: NoticeRecipient) => Omit<OutgoingEmail, 'to'>,
+export async function sendNotices<T extends { email: string }>(recipients: readonly T[], emailFor: (r: T) => Omit<OutgoingEmail, 'to'>,
   sentLog: string, send: (email: OutgoingEmail) => Promise<SendResult>, now = () => new Date()) {
   const already = new Set(existsSync(sentLog)
     ? readFileSync(sentLog, 'utf8').split('\n').slice(1).map((line) => line.split(',')).filter((c) => c[2] === 'sent').map((c) => c[0])

@@ -564,6 +564,22 @@
 }
 
 /* Legal: the acknowledgement, in the one blue. */
+.proto-callout-art__code {
+  display: flex;
+  gap: 3px;
+}
+
+.proto-callout-art__code span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--pds-bg-chip);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .proto-callout-art__badge {
   position: absolute;
   right: 10px;
@@ -694,6 +710,8 @@
 }
 
 .proto-callout__body {
+  /* A long email address has to break rather than run off the card. */
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0 6px;
   font-size: 14px;
@@ -918,6 +936,25 @@
 
 .proto-callout-stack--open[data-direction='down'] {
   flex-direction: column;
+}
+
+.proto-callout__secondary {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 2px 0 0;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  font: 500 14px/1.3 var(--pds-font-body);
+  color: var(--pds-text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-callout__secondary:hover {
+    color: var(--pds-text-primary);
+  }
 }
 
 .proto-callout-stack__text-btn {
