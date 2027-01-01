@@ -133,6 +133,6 @@ describe('site requests — wiring', () => {
     const routes = src('server/routes/church-applications.ts');
     const at = routes.indexOf("app.post('/api/church-applications/intake'");
     expect(routes.slice(at, at + 600)).toContain('intakeSecretMatches(');
-    expect(routes).toContain('timingSafeEqual(a, b)');
+    expect(src('server/utils/site-intake.ts')).toContain('timingSafeEqual(a, b)');
   });
 });
