@@ -7,7 +7,7 @@
  */
 import PostalMime, { type Address, type Email } from 'postal-mime';
 import { bracketed, FILE_BUDGET, HqRoom } from './room';
-import { Slack, signedBySlack } from './slack';
+import { signed, Slack, signedBySlack } from './slack';
 import type { Env, InboundMail, Job, RoomAnswer } from './types';
 import { fromHtml, plain, withoutQuoted } from './words';
 
@@ -35,6 +35,17 @@ async function slackAsks(env: Env, ctx: Ctx, job: Job): Promise<Response> {
   const answer = (await room(env, job)) as RoomAnswer;
   if (answer.later) ctx.waitUntil(room(env, answer.later).catch((e) => console.error('[hq] later failed', e)));
   return answer.body ? Response.json(answer.body) : new Response(null, { status: 200 });
+}
+
+/** Harvous's API says a ticket or church request changed, so look now instead of at the next five minutes. */
+async function harvousChanged(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  const body = await request.text();
+  const ours = await signed(env.HARVOUS_ADMIN_SECRET ?? '', request.headers.get('x-hq-timestamp'), request.headers.get('x-hq-signature'), body);
+  if (!ours) return new Response('That request was not signed by Harvous.', { status: 403 });
+  const { what } = JSON.parse(body) as { what?: unknown };
+  if (what !== 'ticket' && what !== 'church') return new Response('Bad request', { status: 400 });
+  ctx.waitUntil(room(env, { kind: 'changed', what }).catch((e) => console.error('[hq] look failed', e)));
+  return new Response(null, { status: 202 });
 }
 
 const people = (list: Address[] | undefined): string[] => [
@@ -85,7 +96,9 @@ async function bringFiles(env: Env, channel: string, thread: string, mail: Email
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (request.method !== 'POST' || !pathname.startsWith('/slack/') || !Slack.configured(env)) return new Response('Not found', { status: 404 });
+    if (request.method !== 'POST' || !Slack.configured(env)) return new Response('Not found', { status: 404 });
+    if (pathname === '/harvous/changed') return harvousChanged(request, env, ctx);
+    if (!pathname.startsWith('/slack/')) return new Response('Not found', { status: 404 });
 
     const body = await request.text();
     if (!(await signedBySlack(env.SLACK_SIGNING_SECRET!, request.headers, body))) return new Response('That request was not signed by Slack.', { status: 403 });

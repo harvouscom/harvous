@@ -18,6 +18,7 @@ export type SupportTicketListItem = {
   userEmail: string | null;
   status: SupportTicketStatus;
   unread: boolean;
+  repliedAt: string | null;
   createdAt: string;
 };
 
@@ -34,7 +35,6 @@ export type SupportTicketDetail = SupportTicketListItem & {
   clientEnvironment: string | null;
   adminNote: string | null;
   adminReadAt: string | null;
-  repliedAt: string | null;
   closedAt: string | null;
   /**
    * The features this account can actually use right now.
@@ -69,6 +69,7 @@ function mapListRow(row: typeof SupportTickets.$inferSelect): SupportTicketListI
     userEmail: row.userEmail,
     status: row.status as SupportTicketStatus,
     unread: row.adminReadAt == null,
+    repliedAt: rowToIso(row.repliedAt),
     createdAt: rowToIso(row.createdAt) ?? '',
   };
 }
@@ -86,7 +87,6 @@ function mapDetailRow(
     clientEnvironment: row.clientEnvironment,
     adminNote: row.adminNote,
     adminReadAt: rowToIso(row.adminReadAt),
-    repliedAt: rowToIso(row.repliedAt),
     closedAt: rowToIso(row.closedAt),
     userFeatures: userMeta?.features ?? [],
     userAccountCreatedAt: rowToIso(userMeta?.createdAt ?? null),

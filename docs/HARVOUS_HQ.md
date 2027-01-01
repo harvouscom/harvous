@@ -7,8 +7,8 @@ The private Slack app that runs Harvous and Here's My Church, each from its own 
 | In `#hq`, or `#hmc` for Here's My Church | From | What you can do there |
 |---|---|---|
 | Email | `derek@harvous.com`, `hey@heresmychurch.com` | Reply in the thread to answer by email. `note:` keeps a message in Slack. Mark done, waiting or open |
-| Support tickets | Harvous, every 5 minutes | Reply by email, close, reopen, add a note |
-| Church requests | Harvous, every 5 minutes | Approve, decline with a note, email them, email the setup link |
+| Support tickets | Harvous, at once | Reply by email, close, reopen, add a note |
+| Church requests | Harvous, at once | Approve, decline with a note, email them, email the setup link |
 | Map edits and new churches | Here's My Church, every 30 minutes | Approve, correct first, reject, undo, check their website, compare duplicates |
 | "Still waiting" | 8 AM Central | Counts of what has waited too long. Nothing when nothing has |
 
@@ -29,7 +29,11 @@ Everything the review page does, and some it doesn't:
 
 The app also emails `derek@harvous.com` about each church request. HQ hides that email from Slack, since it posts the request itself, unless it is about a second person from a church already waiting.
 
-Something decided in an admin page instead is noticed on the next look, and its post is redrawn.
+Slack and the admin keep each other current:
+
+- **Changed in Harvous** (a new ticket or request, or one handled in the admin): the API tells the Worker at `/harvous/changed`, signed with `HARVOUS_ADMIN_SECRET`, and it reads the list again and redraws the post. `HQ_ORIGIN` in `fly.toml` says where the Worker is. It still looks every 5 minutes, for anything that missed.
+- **Handled in Slack:** the press goes through the admin API, which nudges every open admin page over live updates (the `admin` topic, `src/hooks/useAdminLive.ts`). A page waits while somebody is typing in it or has a question open.
+- Both say only what kind of thing changed (`server/utils/admin-changed.ts`). Changes to Here's My Church's map are still noticed on the next look.
 
 ## How it works
 

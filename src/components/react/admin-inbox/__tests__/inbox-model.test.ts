@@ -67,6 +67,7 @@ function ticket(over: Partial<SupportTicketListItem> = {}): SupportTicketListIte
     userEmail: 'mark@example.org',
     status: 'open',
     unread: false,
+    repliedAt: null,
     createdAt: day(-40),
     ...over,
   };

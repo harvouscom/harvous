@@ -27,6 +27,7 @@
  *   GET  /api/admin/reports/year/:year
  */
 
+import { adminChanged } from '../utils/admin-changed';
 import { Hono } from 'hono';
 import { notChildAccount } from '../family/identity';
 import { repairMissingNoteThreadJunctionsForUser } from '../utils/thread-junction-repair';
@@ -1308,6 +1309,7 @@ app.patch('/api/admin/support/tickets/:id', async (c) => {
 
     const ticket = await patchSupportTicket(id, patch);
     if (!ticket) return c.json({ error: 'Ticket not found' }, 404);
+    adminChanged(c, 'ticket');
     return c.json({ success: true, ticket });
   } catch (error: unknown) {
     console.error('[admin support ticket patch]', error);
@@ -1333,6 +1335,7 @@ app.post('/api/admin/support/tickets/:id/notes', async (c) => {
 
     const ticket = await addSupportTicketNote(id, note);
     if (!ticket) return c.json({ error: 'Ticket not found' }, 404);
+    adminChanged(c, 'ticket');
     return c.json({ success: true, ticket });
   } catch (error: unknown) {
     console.error('[admin support ticket add note]', error);
@@ -1398,6 +1401,7 @@ app.patch('/api/admin/diagnostics/issues/bulk', async (c) => {
     }
     const adminNotes = typeof body.adminNotes === 'string' ? body.adminNotes : null;
     const updated = await bulkUpdateDiagnosticIssueTriage(signatures, status, adminNotes);
+    adminChanged(c, 'problem');
     return c.json({ success: true, updated, status });
   } catch (error: unknown) {
     console.error('[admin diagnostics bulk triage]', error);
@@ -1421,6 +1425,7 @@ app.patch('/api/admin/diagnostics/issues/:signature', async (c) => {
     const adminNotes = typeof body.adminNotes === 'string' ? body.adminNotes : null;
 
     await updateDiagnosticIssueTriage(signature, status, adminNotes);
+    adminChanged(c, 'problem');
     return c.json({ success: true, issueSignature: signature, status });
   } catch (error: unknown) {
     console.error('[admin diagnostics triage]', error);

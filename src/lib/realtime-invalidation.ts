@@ -10,7 +10,9 @@ export type RealtimeInvalidationType =
   | 'thread:deleted'
   | 'space:updated'
   | 'userMetadata:updated'
-  | 'sync:batch';
+  | 'sync:batch'
+  /** On the admin's own topic only (admin-live.ts); `id` is what kind of thing. */
+  | 'admin:changed';
 
 /**
  * Optional changed-field snapshot so listeners can patch caches in place instead

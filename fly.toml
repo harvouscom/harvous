@@ -23,6 +23,8 @@ primary_region = 'iad'
   # Church staff lists live in Harvous's own tables, not Clerk organizations, which are switched off
   # in the live Clerk (docs/CLERK_EXIT.md, "Church staff lists").
   CHURCH_ROSTER = 'harvous'
+  # Harvous HQ in Slack, told at once when a ticket or church request changes (docs/HARVOUS_HQ.md).
+  HQ_ORIGIN = 'https://harvous-hq.harvous.workers.dev'
 
 [http_service]
   internal_port = 8080

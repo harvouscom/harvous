@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { getAuthenticatedAuth, requireAuth } from '../middleware/auth';
 import { rateLimit } from '@/utils/rate-limit';
 import { handleAPIError } from '@/utils/error-handling';
+import { adminChanged } from '../utils/admin-changed';
 import { createSupportTicket, validateCreateSupportTicketInput } from '../utils/support-ticket';
 
 const route = new Hono();
@@ -24,6 +25,7 @@ route.post('/api/support/tickets', requireAuth, rateLimit('write'), async (c) =>
       return c.json({ error: 'Support is temporarily unavailable' }, 503);
     }
 
+    adminChanged(c, 'ticket');
     return c.json({ success: true, id: result.id, ticketNumber: result.ticketNumber, createdAt: result.createdAt });
   } catch (error) {
     const standardError = handleAPIError(error, { endpoint: '/api/support/tickets', action: 'support_ticket' });

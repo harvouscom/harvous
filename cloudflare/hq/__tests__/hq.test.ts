@@ -21,6 +21,7 @@ let harvous: { method: string; path: string; body: any }[];
 let mapCalls: { path: string; body: any }[];
 let sent: any[];
 let tickets: any[];
+let listsHeld: Promise<void> | null;
 let requests: any[];
 let edits: any[];
 let approveAnswer: () => Response;
@@ -74,7 +75,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   calls = []; harvous = []; mapCalls = []; sent = []; tickets = []; requests = []; edits = []; waits = [];
   moved = []; churches = []; viewClosed = false;
-  ts = 1000; slackDown = false; sendFails = null;
+  ts = 1000; slackDown = false; sendFails = null; listsHeld = null;
   approveAnswer = () => Response.json({ success: true });
   mapAnswer = () => Response.json({ success: true });
 
@@ -97,6 +98,7 @@ beforeEach(() => {
       const path = url.pathname.replace('/api/admin/', '') + url.search;
       const body = init.body ? JSON.parse(init.body) : undefined;
       harvous.push({ method: init.method, path, body });
+      if (path.startsWith('support/tickets?')) await listsHeld;
       if (path.startsWith('support/tickets?')) return Response.json({ tickets: tickets.filter((t) => t.status === 'open') });
       if (path.startsWith('support/tickets/')) {
         const t = tickets.find((x) => x.id === path.split('/')[2]);
@@ -151,6 +153,13 @@ async function slack(path: string, body: string, secret = SECRET): Promise<any> 
   await settle();
   const text = await res.text();
   return { status: res.status, body: text ? (text.startsWith('{') ? JSON.parse(text) : text) : null };
+}
+/** As Harvous's API tells HQ (server/utils/admin-changed.ts). */
+async function changed(what: string, secret = 'admin'): Promise<number> {
+  const at = String(Math.floor(Date.now() / 1000));
+  const body = JSON.stringify({ what });
+  const headers = { 'x-hq-timestamp': at, 'x-hq-signature': `v0=${createHmac('sha256', secret).update(`v0:${at}:${body}`).digest('hex')}` };
+  return (await worker.fetch(new Request('https://hq.test/harvous/changed', { method: 'POST', body, headers }), env, ctx)).status;
 }
 const command = (text: string, user = 'U1', name = '/hq', channel = CHANNEL) =>
   slack('command', new URLSearchParams({ command: name, text, user_id: user, channel_id: channel, trigger_id: 'T', response_url: 'https://hooks.slack.com/x' }).toString());
@@ -353,6 +362,50 @@ describe('support tickets', () => {
     await room.run({ kind: 'tick', at: NOW });
     await room.run({ kind: 'tick', at: NOW + 300_000 });
     expect(of('chat.postMessage')).toHaveLength(10);
+  });
+});
+
+describe('when Harvous says something changed', () => {
+  it('posts a new ticket and redraws one answered or closed in admin, without waiting for the schedule', async () => {
+    tickets = [{ ...TICKET }];
+    expect(await changed('ticket')).toBe(202);
+    await settle();
+    expect(of('chat.postMessage')).toHaveLength(1);
+    tickets[0].repliedAt = '2026-12-28T15:30:00Z';
+    await changed('ticket');
+    await settle();
+    expect(words(of('chat.update').at(-1))).toContain('Replied');
+    tickets[0].status = 'closed';
+    await changed('ticket');
+    await settle();
+    expect(words(of('chat.update').at(-1))).toContain('✓ Closed');
+  });
+  it('redraws a church request approved in admin', async () => {
+    requests = [{ ...REQUEST }];
+    await tick();
+    requests[0].status = 'approved';
+    await changed('church');
+    await settle();
+    expect(words(of('chat.update').at(-1))).toContain('✓ Approved');
+  });
+  it('looks once more, not five times, when told five times at once', async () => {
+    tickets = [{ ...TICKET }];
+    let release = () => {};
+    listsHeld = new Promise((done) => (release = done));
+    for (let i = 0; i < 5; i++) await changed('ticket');
+    await vi.waitFor(() => expect(harvous).toHaveLength(1));
+    release();
+    await settle();
+    expect(harvous.filter((h) => h.path.startsWith('support/tickets?'))).toHaveLength(2);
+    expect(of('chat.postMessage')).toHaveLength(1);
+  });
+  it('believes only Harvous, and only about what it posts', async () => {
+    expect(await changed('ticket', 'guess')).toBe(403);
+    expect(await changed('map')).toBe(400);
+    env.HARVOUS_ADMIN_SECRET = undefined;
+    expect(await changed('ticket', '')).toBe(403);
+    await settle();
+    expect(harvous).toHaveLength(0);
   });
 });
 
