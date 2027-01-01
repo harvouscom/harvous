@@ -55,9 +55,9 @@ export function listenForScanText(onRequest: (request: ScanRequest) => void): ()
 }
 
 /** Ask the open blank note to take the scan. True when it did. */
-export function fillCurrentNote(contentHtml: string): boolean {
-  const event = new CustomEvent<{ contentHtml: string }>(SCAN_FILL_NOTE_EVENT, {
-    detail: { contentHtml },
+export function fillCurrentNote(contentHtml: string, title = ''): boolean {
+  const event = new CustomEvent<{ contentHtml: string; title: string }>(SCAN_FILL_NOTE_EVENT, {
+    detail: { contentHtml, title },
     cancelable: true,
   });
   return !window.dispatchEvent(event);

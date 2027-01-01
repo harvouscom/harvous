@@ -155,6 +155,8 @@ import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
 const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
 const Harvous4PageFoot = HARVOUS_4 ? lazy(() => import('../harvous4/PageFoot')) : null;
 const Harvous4FacingPage = HARVOUS_4 ? lazy(() => import('../harvous4/FacingPage')) : null;
+const Harvous4PagePhoto = HARVOUS_4 ? lazy(() => import('../harvous4/PagePhoto')) : null;
+/** Above the title, in Harvous 4. */
 const Harvous4PageDate = HARVOUS_4 ? lazy(() => import('../harvous4/PageDate')) : null;
 
 const DRAFT_NOTE_ID = 'note_draft';
@@ -807,22 +809,22 @@ export default function PrototypeNotePage() {
    * scan finished after the reader has moved on starts its own note instead.
    */
   const scanFillAllowedRef = useRef(false);
-  const handleApplyScan = useCallback((contentHtml: string) => {
-    setTemplatePrefill({ title: '', content: contentHtml, noteType: 'default' });
+  const handleApplyScan = useCallback((contentHtml: string, title: string) => {
+    setTemplatePrefill({ title, content: contentHtml, noteType: 'default' });
     setTemplateApplyEpoch((n) => n + 1);
-    setLiveNoteSnapshot({ title: '', content: contentHtml });
+    setLiveNoteSnapshot({ title, content: contentHtml });
     window.setTimeout(() => {
       const save = (window as Window & { noteSaveCallback?: (t: string, c: string) => unknown }).noteSaveCallback;
-      if (typeof save === 'function') void Promise.resolve(save('', contentHtml));
+      if (typeof save === 'function') void Promise.resolve(save(title, contentHtml));
     }, 0);
   }, []);
   useEffect(() => {
     const onFill = (event: Event) => {
       if (!scanFillAllowedRef.current) return;
-      const html = (event as CustomEvent<{ contentHtml?: string }>).detail?.contentHtml;
-      if (!html) return;
+      const detail = (event as CustomEvent<{ contentHtml?: string; title?: string }>).detail;
+      if (!detail?.contentHtml) return;
       event.preventDefault();
-      handleApplyScan(html);
+      handleApplyScan(detail.contentHtml, detail.title ?? '');
     };
     window.addEventListener(SCAN_FILL_NOTE_EVENT, onFill);
     return () => window.removeEventListener(SCAN_FILL_NOTE_EVENT, onFill);
@@ -3401,6 +3403,17 @@ export default function PrototypeNotePage() {
                 noteCreatedAtIso={editorNote.createdAt ?? null}
               />
               {showBlankNoteScanOffer ? <BlankNoteScanOffer /> : null}
+              {Harvous4PagePhoto ? (
+                <Suspense fallback={null}>
+                  <Harvous4PagePhoto
+                    noteId={isDraft ? null : noteId}
+                    title={liveNoteSnapshot?.title ?? prototypeDisplayTitle}
+                    html={liveNoteSnapshot?.content ?? editorNote.content ?? ''}
+                    createdAt={editorNote.createdAt ?? null}
+                    onSave={handleNoteSave}
+                  />
+                </Suspense>
+              ) : null}
               {Harvous4PageFoot && inspectorNote && !parkedBehindReader ? (
                 <Suspense fallback={null}>
                   <Harvous4PageFoot

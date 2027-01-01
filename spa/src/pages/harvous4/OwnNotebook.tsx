@@ -106,7 +106,7 @@ export default function OwnNotebook({ id }: { id: string }) {
       glyph={isYear ? 'hourglass' : starter?.glyph ?? glyphFor(title, id)}
       people={<span className="h4-nb__who">Only you</span>}
       onHome={() => void navigate({ to: prototypeHomeRouteTo() })}
-      more={isYear ? undefined : { label: 'Edit notebook', onOpen: () => (folder ? setMenu(true) : openTools()) }}
+      more={isYear ? undefined : { label: 'Edit notebook', onOpen: () => setMenu(true) }}
       left={
         <>
           <h2 className="h4-leaf__passage">{nextUp ? nextUp.title : latest ? latest.title : 'A clean first page'}</h2>
@@ -135,8 +135,8 @@ export default function OwnNotebook({ id }: { id: string }) {
         />
       }
     />
-    {menu && folder ? (
-      <NotebookMenu name={folder.name} pages={folder.pages.length} onPages={openTools} onClose={() => setMenu(false)} />
+    {menu && !isYear ? (
+      <NotebookMenu id={id} name={title} named={Boolean(folder)} pages={all.length} onPages={openTools} onClose={() => setMenu(false)} />
     ) : null}
     </>
   );

@@ -169,7 +169,7 @@ function Beside({ noteId, title, phone }: { noteId: string; title: string; phone
   );
 }
 
-function Before({ noteId, reference }: { noteId: string | null; reference: string }) {
+export function Before({ noteId, reference }: { noteId: string | null; reference: string }) {
   const navigate = useNavigate();
   const rows = (useNotesByReference(reference).data?.notes ?? []).filter((note) => note.id !== noteId).slice(0, 4).reverse();
   const [picked, setPicked] = useState<string | null>(null);

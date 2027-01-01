@@ -38,7 +38,7 @@ const INITIAL: ScanState = {
 /** Recognition is a nicety on top of the text; a slow server must not hold the review hostage. */
 const IDENTIFY_TIMEOUT_MS = 8000;
 
-async function identifyPassage(text: string, preferredTranslation: string): Promise<PassageIdentifyResult> {
+export async function identifyPassage(text: string, preferredTranslation: string): Promise<PassageIdentifyResult> {
   if (countProseWords(text) < PASSAGE_IDENTIFY_MIN_WORDS) return NO_PASSAGE;
   try {
     const request = api.post<PassageIdentifyResult>('/api/scripture/identify-passage', {

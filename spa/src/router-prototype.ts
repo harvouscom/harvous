@@ -24,6 +24,7 @@ import { toPrototypeSpaceSearchParam } from './utils/prototype-space-api-id';
 import { requestFreezeMainForSettings } from './lib/prototype-settings-main-keepalive';
 import { prototypeSettingsBibleRouteTo } from './pages/prototype/prototype-settings-bible-route';
 import { markPendingComposeSession } from './lib/pending-compose-session';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { sanitizeReadSearch } from './utils/reader-nav';
 import {
   legacySpaceNoteRedirectSearch,
@@ -158,7 +159,9 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute): AnyRoute[] {
         ref: typeof search.ref === 'string' ? search.ref : undefined,
         req: typeof search.req === 'string' ? search.req : undefined,
       }),
-    component: lazyRouteComponent(() => import('./pages/prototype/PrototypeReadPage')),
+    component: HARVOUS_4
+      ? lazyRouteComponent(() => import('./pages/harvous4/Chapter'))
+      : lazyRouteComponent(() => import('./pages/prototype/PrototypeReadPage')),
   });
 
   const prototypeFamilyBibleRoute = createRoute({
@@ -316,9 +319,12 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute): AnyRoute[] {
   const prototypeSettingsChildAccountsRoute = createRoute({
     getParentRoute: () => prototypeSettingsRoute,
     path: 'child-accounts',
-    validateSearch: (search: Record<string, unknown>): { child?: string; setup?: boolean } => ({
+    validateSearch: (search: Record<string, unknown>): { child?: string; setup?: boolean; pane?: string; open?: boolean } => ({
       ...(typeof search.child === 'string' ? { child: search.child } : {}),
       ...(search.setup === true ? { setup: true } : {}),
+      // Where the Harvous 4 family shelf opens a child's page.
+      ...(typeof search.pane === 'string' ? { pane: search.pane } : {}),
+      ...(search.open === true ? { open: true } : {}),
     }),
     component: lazyRouteComponent(() => import('./pages/prototype/settings/PrototypeChildAccountsPage')),
   });

@@ -3809,6 +3809,7 @@ route.post('/api/notes/:noteId/inline-image', requireAuth, rateLimit('write'), a
       noteId,
       bytes,
       mimeType,
+      page: formData.get('size') === 'page',
     });
 
     if (!result.ok) {

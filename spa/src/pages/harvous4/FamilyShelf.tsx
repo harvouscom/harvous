@@ -49,7 +49,7 @@ function ChildCover({ child, small = true }: { child: Child; small?: boolean }) 
 
 function ChildSheet({ child, onClose }: { child: Child; onClose: () => void }) {
   const navigate = useNavigate();
-  const go = (search: Record<string, string>) =>
+  const go = (search: Record<string, string | boolean>) =>
     void navigate({ to: prototypeHref('settings/child-accounts'), search: child.id ? { child: child.id, ...search } : {} } as any);
   const bibles = servedChildTranslations(child.bibleTranslations ?? []);
   const rows: { icon: IconName; title: string; line: string; pane: string }[] = [
@@ -65,7 +65,7 @@ function ChildSheet({ child, onClose }: { child: Child; onClose: () => void }) {
       onClose={onClose}
       foot={
         <>
-          <button type="button" className="h4-go" onClick={() => go({ open: 'true' })}>Open for {child.displayName}</button>
+          <button type="button" className="h4-go" onClick={() => go({ open: true })}>Open for {child.displayName}</button>
           <button type="button" className="h4-pill" onClick={() => go({ pane: 'notes' })}>Read pages</button>
         </>
       }
@@ -125,7 +125,7 @@ export default function FamilyShelf({ ours, now, onOpen }: {
           </button>
         ))}
         {parent && room ? (
-          <button type="button" className="h4-standing" onClick={() => void navigate({ to: prototypeHref('settings/child-accounts'), search: { setup: 'true' } } as any)}>
+          <button type="button" className="h4-standing" onClick={() => void navigate({ to: prototypeHref('settings/child-accounts'), search: { setup: true } } as any)}>
             <span className="h4-standing__cover"><span className="h4-blank h4-blank--child" aria-hidden><Icon name="plus" size={14} /></span></span>
             <span className="h4-standing__title">Add a child</span>
             <span className="h4-standing__line">Under 13</span>

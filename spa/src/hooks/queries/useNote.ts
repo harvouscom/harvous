@@ -565,6 +565,8 @@ export function seedNoteFromCreateResponse(
     collectionUserOverride: created.collectionUserOverride === true,
     resourceTitle: typeof created.resourceTitle === 'string' ? created.resourceTitle : null,
     version: typeof created.version === 'string' ? created.version : undefined,
+    /* Without this the page reads as someone else's until the details arrive. */
+    isOwnNote: true,
   };
   const threadContext = {
     id: 'thread_unorganized',
