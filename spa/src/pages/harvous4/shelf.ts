@@ -255,3 +255,28 @@ export function usualPages(notebooks: Notebook[]): number {
   const counts = notebooks.flatMap((n) => (n.pages ? [n.pages] : [])).sort((a, b) => a - b);
   return counts.length ? counts[Math.floor(counts.length / 2)] : 0;
 }
+
+/** The notebook a page lies in: the shared one it is open in, then a Thread someone named, then the year's. */
+export function notebookOfPage({
+  noteId, spaceId, navigation, threads, now,
+}: {
+  noteId: string | null;
+  spaceId: string | null;
+  navigation: NavigationData | undefined;
+  threads: StudyThreadCluster[];
+  now: Date;
+}): Notebook {
+  const all = buildNotebooks({ navigation, threads, plans: [], gatherings: [], noteCount: 0, now });
+  const bare = (id: string) => id.replace(/^space_/, '');
+  const shared = spaceId
+    ? all.find((n) => n.target.kind === 'space' && bare(n.target.space.id) === bare(spaceId))
+    : undefined;
+  const named = noteId
+    ? all.find(
+        (n) =>
+          n.target.kind === 'thread' &&
+          (n.id === noteId || threads.find((t) => t.id === n.id)?.memberIds.includes(noteId)),
+      )
+    : undefined;
+  return shared ?? named ?? all.find((n) => n.target.kind === 'all-notes')!;
+}
