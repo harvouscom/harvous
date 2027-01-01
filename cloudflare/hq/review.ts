@@ -20,7 +20,7 @@ import { clip, plain } from './words';
 export const MAP: ItemKind[] = ['map_church', 'map_edit', 'map_moved'];
 /** One look posts this many new edits; the rest are counted in one line. */
 const MOST_MAP_POSTS = 5;
-const PLAIN_FIELDS = ['name', 'denomination', 'phone', 'website', 'email', 'serviceTimes', 'pastorName', 'languages', 'ministries'];
+const PLAIN_FIELDS = ['name', 'denomination', 'phone', 'website', 'email', 'serviceTimes', 'pastorName', 'languages', 'ministries', 'attendance'];
 
 /** What the room does for every kind of item. */
 export interface Desk {
@@ -195,6 +195,9 @@ export class Review {
     if (typed.pin && !pin(typed.pin)) errors.pin = 'Write it as latitude, longitude, like 30.2672, -97.7431.';
     if (typed.website && !/^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(typed.website)) errors.website = 'That doesn’t look like a web address.';
     if (typed.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(typed.email)) errors.email = 'That doesn’t look like an email address.';
+    // Typed as people write it; the map keeps a plain number.
+    if (typed.attendance) typed.attendance = typed.attendance.replace(/[,\s]/g, '');
+    if (typed.attendance && !(/^\d+$/.test(typed.attendance) && +typed.attendance >= 1 && +typed.attendance <= 50_000)) errors.attendance = 'Write a number from 1 to 50,000.';
     if ('name' in typed && typed.name.length < 2) errors.name = 'Write the church’s name.';
     if (form === 'map_hide' && !typed.reason) errors.reason = 'Pick a reason.';
     if (Object.keys(errors).length) return { body: { response_action: 'errors', errors } };

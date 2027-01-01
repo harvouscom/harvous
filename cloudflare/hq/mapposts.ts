@@ -200,7 +200,7 @@ export function churchCard(c: ChurchOnMap, env: Env, said?: string): SlackMessag
     blocks: [
       ...(said ? [context(said)] : []),
       section(`*${plain(f.name)}*\n${plain(mapValue(f.address)) || '_No address_'}`),
-      section(clip(['denomination', 'serviceTimes', 'phone', 'website', 'email', 'pastorName', 'languages', 'ministries'].map(row).join('\n'), 2900)),
+      section(clip(['denomination', 'serviceTimes', 'phone', 'website', 'email', 'pastorName', 'languages', 'ministries', 'attendance'].map(row).join('\n'), 2900)),
       context(line([PRODUCT.hmc, ...notes])),
       actions(
         c.hidden ? button('Put back', 'map.restore', c.id, { primary: true }) : button('Edit church', 'map.edit', c.id, { primary: true }),
@@ -345,6 +345,7 @@ export function churchForm(meta: FormMeta, v: MapFields, opts: { adding?: boolea
     text('pastorName', 'Pastor', v.pastorName, { max: 120 }),
     text('languages', 'Languages', v.languages, { hint: 'Separate them with commas.' }),
     text('ministries', 'Ministries', v.ministries, { lines: true, hint: 'Separate them with commas.' }),
+    text('attendance', 'Attendance', v.attendance, { max: 10, hint: 'How many people on a usual week. Often an estimate.' }),
     ...(opts.where ? [context(plain(opts.where))] : []),
   ]);
 }
