@@ -32,7 +32,7 @@ Each event includes:
 
 ## Admin UI
 
-**Maintenance → Issue signals** (`/admin/maintenance`): grouped issues, sample events, triage actions.
+**System → Problems** (`/admin/maintenance`): grouped issues, sample events, triage actions.
 
 ## Database
 

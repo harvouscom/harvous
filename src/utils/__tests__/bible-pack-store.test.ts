@@ -58,7 +58,7 @@ const {
   requestPack,
 } = await import('../bible-pack-store');
 const { orderedCanonBooks } = await import('../bible-book-chapters');
-const { BIBLE_TEXT_REVISION_TAG } = await import('../bible-text-revision');
+const { bibleTextRevisionTag } = await import('../bible-text-revision');
 
 const BOOK_COUNT = orderedCanonBooks().length;
 
@@ -66,7 +66,7 @@ function payloadFor(book: string, translation = 'NLT') {
   return {
     book,
     translation,
-    version: `${translation}:100:${BIBLE_TEXT_REVISION_TAG}`,
+    version: `${translation}:100:${bibleTextRevisionTag(translation)}`,
     chapters: [{ chapter: 1, verses: [{ number: 1, text: `${book} 1:1` }] }],
   };
 }

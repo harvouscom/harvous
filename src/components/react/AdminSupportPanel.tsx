@@ -12,20 +12,14 @@ import { formatSupportTicketRef } from '@/utils/support-tickets';
 import '@/styles/admin-usage.css';
 import '@/styles/admin-support.css';
 
-function SupportGlassChip({
+function SupportChip({
   children,
   muted = false,
 }: {
   children: React.ReactNode;
   muted?: boolean;
 }) {
-  return (
-    <span
-      className={`proto-glass-surface proto-home-greeting__chip admin-support__chip${muted ? ' admin-support__chip--muted' : ''}`}
-    >
-      {children}
-    </span>
-  );
+  return <span className={`hq-chip${muted ? ' hq-chip--muted' : ''}`}>{children}</span>;
 }
 
 function SupportFilterChipBar({
@@ -42,83 +36,27 @@ function SupportFilterChipBar({
   ];
 
   return (
-    <div className="proto-chip-bar admin-support__chip-bar" role="tablist" aria-label="Ticket filter">
-      {filters.map((f) => {
-        const selected = filter === f.key;
-        return (
-          <button
-            key={f.key}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            className={`proto-chip${selected ? ' proto-chip--selected' : ''}`}
-            onClick={() => onFilter(f.key)}
-          >
-            {f.label}
-          </button>
-        );
-      })}
+    <div className="hq-seg" role="group" aria-label="Ticket filter">
+      {filters.map((f) => (
+        <button
+          key={f.key}
+          type="button"
+          aria-pressed={filter === f.key}
+          data-active={filter === f.key}
+          className="hq-seg__item"
+          onClick={() => onFilter(f.key)}
+        >
+          {f.label}
+        </button>
+      ))}
     </div>
-  );
-}
-
-function SupportInboxIntro({ unreadCount, openCount }: { unreadCount: number; openCount: number }) {
-  if (openCount === 0 && unreadCount === 0) {
-    return (
-      <p className="proto-home-greeting admin-support__intro">
-        No open tickets right now.
-      </p>
-    );
-  }
-
-  if (unreadCount > 0 && openCount === 0) {
-    return (
-      <p className="proto-home-greeting admin-support__intro">
-        No open tickets —{' '}
-        <SupportGlassChip>
-          {unreadCount} unread
-        </SupportGlassChip>{' '}
-        in closed tickets.
-      </p>
-    );
-  }
-
-  if (unreadCount > 0) {
-    return (
-      <p className="proto-home-greeting admin-support__intro">
-        You have{' '}
-        <SupportGlassChip>
-          {unreadCount} unread
-        </SupportGlassChip>
-        {openCount > unreadCount ? (
-          <>
-            {' '}
-            and{' '}
-            <SupportGlassChip>
-              {openCount} open
-            </SupportGlassChip>
-          </>
-        ) : null}{' '}
-        in your inbox.
-      </p>
-    );
-  }
-
-  return (
-    <p className="proto-home-greeting admin-support__intro">
-      All caught up on unread —{' '}
-      <SupportGlassChip>
-        {openCount} open
-      </SupportGlassChip>{' '}
-      {openCount === 1 ? 'ticket' : 'tickets'} awaiting reply.
-    </p>
   );
 }
 
 function formatWhen(iso: string): string {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleString();
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }
@@ -132,13 +70,7 @@ function formatFeatureLabel(key: string): string {
 
 function formatMemberSince(iso: string): string {
   try {
-    const date = new Date(iso);
-    const dateLabel = date.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-    return `${dateLabel} · ${relativeWhen(iso)}`;
+    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   } catch {
     return iso;
   }
@@ -189,10 +121,10 @@ function TicketListRow({
       <div className="admin-support__row-top">
         {ticket.unread ? <span className="admin-support__unread-dot" aria-hidden /> : null}
         <span className="admin-support__ticket-ref">#{ticketRef}</span>
-        {ticket.topic ? <SupportGlassChip>{ticket.topic}</SupportGlassChip> : null}
-        <SupportGlassChip muted={ticket.status === 'closed'}>
+        {ticket.topic ? <SupportChip>{ticket.topic}</SupportChip> : null}
+        <SupportChip muted={ticket.status === 'closed'}>
           {ticket.status === 'open' ? 'Open' : 'Closed'}
-        </SupportGlassChip>
+        </SupportChip>
         <span className="admin-support__when">{relativeWhen(ticket.createdAt)}</span>
       </div>
       <p className="admin-support__preview">{messagePreview(ticket.message)}</p>
@@ -204,7 +136,7 @@ function TicketListRow({
   );
 }
 
-function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () => void }) {
+export function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () => void }) {
   const detail = useAdminSupportTicket(ticketId);
   const update = useUpdateSupportTicket();
   const addNote = useAddSupportTicketNote();
@@ -262,75 +194,67 @@ function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () =>
       ) : null}
 
       <header className="admin-support__detail-header">
-        <div className="admin-support__detail-meta">
-          {ticket.topic ? <SupportGlassChip>{ticket.topic}</SupportGlassChip> : null}
-          <SupportGlassChip muted={ticket.status === 'closed'}>
-            {ticket.status === 'open' ? 'Open' : 'Closed'}
-          </SupportGlassChip>
-          {ticket.unread ? <SupportGlassChip>Unread</SupportGlassChip> : null}
-          {ticket.repliedAt ? (
-            <SupportGlassChip muted>
-              Replied {relativeWhen(ticket.repliedAt)}{' '}
-              <button
-                type="button"
-                className="admin-support__undo-replied"
-                onClick={() => update.mutate({ id: ticket.id, replied: false })}
-                disabled={update.isPending}
-              >
-                Undo
-              </button>
-            </SupportGlassChip>
-          ) : null}
-        </div>
-        <h2 className="admin-support__detail-user">{ticket.userName || 'Unknown user'}</h2>
-        {ticket.userEmail ? <p className="admin-support__detail-email">{ticket.userEmail}</p> : null}
-        <p className="admin-support__detail-when">{formatWhen(ticket.createdAt)}</p>
+        <h2 className="admin-support__detail-user">{ticket.userName || ticket.userEmail || 'Unknown user'}</h2>
+        <p className="admin-support__detail-email">
+          {[ticket.topic, `#${ticketRef}`, formatWhen(ticket.createdAt)].filter(Boolean).join(' · ')}
+        </p>
+        {ticket.status === 'closed' || ticket.repliedAt ? (
+          <div className="admin-support__detail-meta">
+            {ticket.status === 'closed' ? <SupportChip muted>Closed</SupportChip> : null}
+            {ticket.repliedAt ? (
+              <SupportChip muted>
+                Replied {relativeWhen(ticket.repliedAt)}
+                <button
+                  type="button"
+                  className="admin-support__undo-replied"
+                  onClick={() => update.mutate({ id: ticket.id, replied: false })}
+                  disabled={update.isPending}
+                >
+                  Undo
+                </button>
+              </SupportChip>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
-      <div className="admin-support__message">
-        <p className="admin-support__message-label">Message</p>
-        <p className="admin-support__message-body">{ticket.message}</p>
-      </div>
+      <p className="admin-support__message">{ticket.message}</p>
 
-      <dl className="admin-support__facts">
-        {ticket.appVersion ? (
-          <>
-            <dt>App version</dt>
-            <dd>{ticket.appVersion}</dd>
-          </>
+      <dl className="hq-facts">
+        {ticket.userEmail ? (
+          <div>
+            <dt>Email</dt>
+            <dd>{ticket.userEmail}</dd>
+          </div>
         ) : null}
-        <>
+        <div>
           <dt>Access</dt>
-          <dd>
-            {/* Rendered even when empty: "this person has no paid access" is the answer a
-                support agent needs, and an absent row reads as "we didn't check". */}
-            {ticket.userFeatures.length > 0 ? (
-              ticket.userFeatures.map((key) => (
-                <SupportGlassChip key={key}>{formatFeatureLabel(key)}</SupportGlassChip>
-              ))
-            ) : (
-              <SupportGlassChip>Free</SupportGlassChip>
-            )}
-          </dd>
-        </>
+          {/* Shown even when empty: "this person has no paid access" is the answer a support
+              agent needs, and a missing row reads as "we didn't check". */}
+          <dd>{ticket.userFeatures.length > 0 ? ticket.userFeatures.map(formatFeatureLabel).join(', ') : 'Free'}</dd>
+        </div>
         {ticket.userAccountCreatedAt ? (
-          <>
+          <div>
             <dt>Member since</dt>
             <dd>{formatMemberSince(ticket.userAccountCreatedAt)}</dd>
-          </>
+          </div>
         ) : null}
         {ticket.clientEnvironment ? (
-          <>
+          <div>
             <dt>Device</dt>
             <dd>{ticket.clientEnvironment}</dd>
-          </>
+          </div>
         ) : null}
-        <dt>Ticket</dt>
-        <dd>#{ticketRef}</dd>
+        {ticket.appVersion ? (
+          <div>
+            <dt>App version</dt>
+            <dd>{ticket.appVersion}</dd>
+          </div>
+        ) : null}
       </dl>
 
       <div className="admin-support__note">
-        <p className="admin-support__note-label">Triage notes</p>
+        <h3 className="admin-support__note-label">Notes</h3>
         {ticket.notes.length > 0 ? (
           <ul className="admin-support__note-list">
             {ticket.notes.map((entry) => (
@@ -340,16 +264,15 @@ function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () =>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="admin-support__muted">No triage notes yet.</p>
-        )}
+        ) : null}
         <textarea
           id={`admin-note-${ticket.id}`}
           className="admin-support__note-input"
           value={noteDraft}
           onChange={(e) => setNoteDraft(e.target.value)}
-          rows={3}
-          placeholder="Add a triage note…"
+          rows={2}
+          placeholder="A note only admins see"
+          aria-label="New note"
         />
         <button
           type="button"
@@ -361,14 +284,14 @@ function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () =>
         </button>
       </div>
 
-      <div className="admin-support__actions">
+      <footer className="hq-foot">
         {replyHref ? (
           <a
-            className="proto-settings-btn admin-support__reply-link"
+            className="admin-action-btn admin-action-btn--primary"
             href={replyHref}
             onClick={() => update.mutate({ id: ticket.id, replied: true })}
           >
-            Reply via email
+            Reply by email
           </a>
         ) : (
           <span className="admin-support__muted">No email on file for reply.</span>
@@ -399,10 +322,10 @@ function TicketDetail({ ticketId, onClose }: { ticketId: string; onClose?: () =>
             onClick={() => update.mutate({ id: ticket.id, read: false })}
             disabled={update.isPending}
           >
-            Mark as unread
+            Mark unread
           </button>
         ) : null}
-      </div>
+      </footer>
     </article>
   );
 }
@@ -414,8 +337,6 @@ export default function AdminSupportPanel() {
   const updateTicket = useUpdateSupportTicket();
 
   const tickets = list.data?.tickets ?? [];
-  const openCount = list.data?.openCount ?? 0;
-  const unreadCount = list.data?.unreadCount ?? 0;
 
   useEffect(() => {
     if (selectedId && !tickets.some((t) => t.id === selectedId)) {
@@ -424,7 +345,7 @@ export default function AdminSupportPanel() {
   }, [tickets, selectedId]);
 
   if (list.isLoading) {
-    return <p className="admin-support__muted">Loading support inbox…</p>;
+    return <p className="admin-support__muted">Loading…</p>;
   }
 
   if (list.isError) {
@@ -444,7 +365,9 @@ export default function AdminSupportPanel() {
       <div className={`admin-support__layout${selectedId ? ' admin-support__layout--detail' : ''}`}>
         <div className="admin-support__list" aria-label="Support tickets">
           {tickets.length === 0 ? (
-            <SupportInboxIntro unreadCount={unreadCount} openCount={openCount} />
+            <p className="admin-support__muted admin-support__none">
+              {filter === 'open' ? 'No open tickets.' : 'No tickets here.'}
+            </p>
           ) : (
             tickets.map((ticket) => (
               <TicketListRow
@@ -468,7 +391,7 @@ export default function AdminSupportPanel() {
           </div>
         ) : (
           <div className="admin-support__detail-pane admin-support__detail-pane--empty">
-            <p className="admin-support__muted">Select a ticket to view details.</p>
+            <p className="admin-support__muted">Pick a ticket to read it.</p>
           </div>
         )}
       </div>

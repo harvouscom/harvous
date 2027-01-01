@@ -113,14 +113,15 @@ export function AdminWindowRangePills({
   options?: readonly number[];
 }) {
   return (
-    <div className="admin-usage__window-chips" role="group" aria-label="Choose time window">
+    <div className="hq-seg" role="group" aria-label="Choose time window">
       {options.map((days) => {
         const isActive = value === days;
         return (
           <button
             key={days}
             type="button"
-            className={`proto-home-greeting__chip admin-usage__window-chip${isActive ? ' admin-usage__window-chip--active' : ' proto-glass-surface'}`}
+            className="hq-seg__item"
+            data-active={isActive}
             aria-pressed={isActive}
             onClick={() => onChange(days)}
           >

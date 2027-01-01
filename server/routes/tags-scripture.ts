@@ -36,7 +36,8 @@ import { identifyPassage, parsePassageIdentifyParams } from '../utils/scripture-
 import { nowISO } from '../db/dates';
 import { updateCanonicalNoteInTransaction } from '../utils/note-version-service';
 import { broadcastCanonicalNoteInvalidation } from '../utils/broadcast-shared-space-note';
-import { BIBLE_TEXT_REVISION_TAG } from '@/utils/bible-text-revision';
+import { bibleTextRevisionTag } from '@/utils/bible-text-revision';
+import { cleanVerseText } from '@/utils/strip-footnote-markers';
 import {
   dedupeNoteTagsForResponse,
   getOrCreateTag,
@@ -379,7 +380,7 @@ app.get('/api/scripture/book', async (c) => {
         current = { chapter: row.chapter, verses: [] };
         chapters.push(current);
       }
-      current.verses.push({ number: row.verse, text: row.text });
+      current.verses.push({ number: row.verse, text: cleanVerseText(row.text, translation) });
     }
 
     c.res.headers.set('Cache-Control', 'public, max-age=86400, immutable');
@@ -387,7 +388,7 @@ app.get('/api/scripture/book', async (c) => {
     return c.json({
       book,
       translation,
-      version: `${translation}:${rows.length}:${BIBLE_TEXT_REVISION_TAG}`,
+      version: `${translation}:${rows.length}:${bibleTextRevisionTag(translation)}`,
       chapters,
     });
   } catch (error) {
@@ -503,7 +504,7 @@ app.get('/api/scripture/chapter', async (c) => {
       chapterCount,
       hasPrevChapter: chapter > 1,
       hasNextChapter: chapterCount != null ? chapter < chapterCount : false,
-      verses: rows.map((r) => ({ number: r.verse, text: r.text })),
+      verses: rows.map((r) => ({ number: r.verse, text: cleanVerseText(r.text, translation) })),
     });
   } catch (error) {
     const standardError = handleAPIError(error, { endpoint: '/api/scripture/chapter', action: 'fetch_chapter' });

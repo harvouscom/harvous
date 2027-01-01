@@ -34,7 +34,10 @@ function Row({ email, onOpen, onDuplicate, busy }: { email: AdminEmailRow; onOpe
           {sent && email.sentAt ? `Sent ${day(email.sentAt)} to ${(email.sentTo ?? 0).toLocaleString()} people` : `Changed ${day(email.updatedAt)}`}
         </span>
       </button>
-      <span className="admin-emails__state" data-state={email.status}>{sent ? 'Sent' : 'Draft'}</span>
+      <span className="hq-chip">
+        <span className="hq-dot" data-stage={sent ? 'paid' : undefined} aria-hidden />
+        {sent ? 'Sent' : 'Draft'}
+      </span>
       <div className="admin-emails__row">
         {sent ? null : (
           <button
@@ -119,10 +122,8 @@ export default function AdminEmailsPage() {
   if (!admin.data?.isAdmin) return <AdminShell title="Emails"><p className="admin-emails__quiet">This page is for Harvous admins.</p></AdminShell>;
   if (!id) return <AdminShell title="Emails"><List open={show} /></AdminShell>;
   return (
-    <div className="admin-page">
-      <div className="admin-page__content-wrap">
-        <article className="admin-page__paper admin-emails__paper"><Open id={id} open={show} close={() => show()} /></article>
-      </div>
+    <div className="admin-emails__paper">
+      <Open id={id} open={show} close={() => show()} />
     </div>
   );
 }

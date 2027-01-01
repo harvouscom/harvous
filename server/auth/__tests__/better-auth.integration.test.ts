@@ -23,6 +23,12 @@ vi.mock('../sign-in-email', () => ({
     mail.sent.push({ to, code });
   },
 }));
+const files = vi.hoisted(() => new Map<string, Buffer>());
+vi.mock('../../utils/object-storage', () => ({
+  isObjectStorageConfigured: () => true,
+  putObject: async (_bucket: string, key: string, body: Buffer) => void files.set(key, body),
+  removeObjects: async (_bucket: string, keys: string[]) => keys.forEach((key) => files.delete(key)),
+}));
 vi.mock('@clerk/backend', async (original) => ({
   ...(await original<typeof import('@clerk/backend')>()),
   // A Clerk session token in these tests is just the user id.
@@ -289,6 +295,70 @@ run('own sign-in', () => {
       const { cookie } = await signIn(email);
       return { email, cookie, id: (await whoami(cookie)).userId as string };
     }
+
+    describe('the photo', () => {
+      const picture = async (width = 900, height = 600) => {
+        const { default: sharp } = await import('sharp');
+        return sharp({ create: { width, height, channels: 3, background: '#2bb5ff' } })
+          .withExif({ IFD0: { Make: 'Phone' } }).jpeg().toBuffer();
+      };
+      const send = (bytes: Buffer | null, cookie: string) => {
+        const form = new FormData();
+        if (bytes) form.append('file', new File([new Uint8Array(bytes)], 'photo'));
+        return app.request(`${ORIGIN}/api/own-account/photo`, { method: 'POST', body: form, headers: { Origin: ORIGIN, Cookie: cookie } });
+      };
+      const imageOf = async (id: string) => (await db.select().from(AuthUsers).where(eq(AuthUsers.id, id)))[0]?.image;
+      const keyOf = (url?: string | null) => url!.split('/attachments/')[1];
+
+      it('is made square, loses what the phone wrote in it, and shows for everyone else', async () => {
+        const { cookie, id } = await someone('photo');
+        await getCachedUserData(id);
+        expect((await send(await picture(), cookie)).status).toBe(200);
+        const url = await imageOf(id);
+        expect(url).toMatch(/\/attachments\/profile-photos\/[0-9a-f-]{36}\.jpg$/);
+        expect(url).not.toContain(id);
+        const { default: sharp } = await import('sharp');
+        const kept = await sharp(files.get(keyOf(url))!).metadata();
+        expect([kept.width, kept.height, kept.format, kept.exif]).toEqual([512, 512, 'jpeg', undefined]);
+        expect((await getCachedUserData(id)).profileImageUrl).toBe(url);
+      });
+
+      it('leaves no old file behind when it is changed, removed, or the account goes', async () => {
+        const { cookie, id } = await someone('photo-old');
+        await getCachedUserData(id);
+        await send(await picture(), cookie);
+        const first = keyOf(await imageOf(id));
+        await send(await picture(300, 800), cookie);
+        const second = keyOf(await imageOf(id));
+        expect([files.has(first), files.has(second)]).toEqual([false, true]);
+        expect((await own('/photo/remove', {}, cookie)).status).toBe(200);
+        expect([await imageOf(id), files.has(second)]).toEqual([null, false]);
+        expect((await db.select().from(UserMetadata).where(eq(UserMetadata.userId, id)))[0].profileImageUrl).toBeNull();
+        await send(await picture(), cookie);
+        const third = keyOf(await imageOf(id));
+        await deleteOwnSignIn(id);
+        expect(files.has(third)).toBe(false);
+      });
+
+      it('says no to what is not a picture, and to anyone signed out', async () => {
+        const { cookie, id } = await someone('photo-no');
+        for (const bytes of [Buffer.from('<svg onload="x">'), null]) {
+          const res = await send(bytes, cookie);
+          expect([res.status, (await res.json()).code]).toEqual([400, 'NOT_A_PICTURE']);
+        }
+        expect((await send(Buffer.alloc(10 * 1024 * 1024 + 20_000), cookie)).status).toBe(413);
+        expect(await imageOf(id)).toBeNull();
+        expect((await send(await picture(), '')).status).toBe(401);
+        vi.stubEnv('BETTER_AUTH', '');
+        expect((await send(await picture(), cookie)).status).toBe(404);
+      });
+
+      it('can’t be pointed at another server', async () => {
+        const { cookie, id } = await someone('photo-url');
+        expect((await post('/api/auth/update-user', { image: 'https://elsewhere.example/x.png' }, cookie)).status).toBe(404);
+        expect(await imageOf(id)).toBeNull();
+      });
+    });
 
     it('answers nobody who is signed out, and nothing while it is off', async () => {
       expect((await app.request(`${ORIGIN}/api/own-account`)).status).toBe(401);

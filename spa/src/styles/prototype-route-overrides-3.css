@@ -32,23 +32,18 @@ html.harvous-prototype-route .passage-context-strip__row .scripture-pill-chrome_
 }
 
 /* Settings nav icons — explicit colors (never inherit from button) */
-html.harvous-prototype-route .proto-settings__nav-item .proto-settings__nav-icon span:not(.proto-admin-sidebar__badge),
+html.harvous-prototype-route .proto-settings__nav-item .proto-settings__nav-icon span,
 html.harvous-prototype-route .proto-settings__nav-item .proto-settings__nav-icon svg,
 html.harvous-prototype-route .proto-settings__nav-item .proto-settings__nav-icon path {
   color: var(--pds-text-secondary) !important;
   fill: currentColor !important;
 }
 
-html.harvous-prototype-route .proto-settings__nav-item[data-active='true'] .proto-settings__nav-icon span:not(.proto-admin-sidebar__badge),
+html.harvous-prototype-route .proto-settings__nav-item[data-active='true'] .proto-settings__nav-icon span,
 html.harvous-prototype-route .proto-settings__nav-item[data-active='true'] .proto-settings__nav-icon svg,
 html.harvous-prototype-route .proto-settings__nav-item[data-active='true'] .proto-settings__nav-icon path {
   color: var(--pds-text-primary) !important;
   fill: currentColor !important;
-}
-
-html.harvous-prototype-route .proto-settings__nav-item .proto-settings__nav-icon .proto-admin-sidebar__badge,
-html.harvous-prototype-route .proto-settings__nav-item[data-active='true'] .proto-settings__nav-icon .proto-admin-sidebar__badge {
-  color: var(--pds-on-accent) !important;
 }
 
 /* A chip's unread count sits on the accent, so it reads in the on-accent colour. The blanket

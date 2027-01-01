@@ -142,6 +142,23 @@ The full list goes to `raw/red-letter-report.txt`. Hand corrections go in `src/d
 
 2. Ensure the translation id exists in `src/data/translations.ts` (registry + copyright strings).
 
+### Correcting text that is already live
+
+The seed only inserts, so a corrected `.json` file does not reach verses already in Postgres, and
+readers keep their own copies (offline packs, and chapters cached for a day). A correction needs
+all three:
+
+1. The `.json` file, so a fresh database starts correct.
+2. A file in `server/db/manual` that updates the rows, run with the "Database change" workflow
+   (`check` first, then `apply`). `clean-csb-footnote-markers.sql` is the example.
+3. A bump in `src/utils/bible-text-revision.ts`, for that translation alone where only one
+   changed, so stored copies are fetched again.
+
+The CSB's footnote numbers ("through him [4] who") were removed this way in January 2027. Until
+the rows are updated, and for any copy restored from before, `cleanVerseText`
+(`src/utils/strip-footnote-markers.ts`) removes them wherever verse text is handed out, and a test
+in `src/utils/__tests__/bible-text-spacing.test.ts` fails if a marker comes back in any file.
+
 
 ### Child Notebook import
 

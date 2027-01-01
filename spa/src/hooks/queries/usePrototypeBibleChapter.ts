@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { api } from '../../lib/api';
 import { adjacentChapter, isDeuterocanonPassage } from '@/utils/bible-book-chapters';
 import { translationHasDeuterocanon } from '@/data/translations';
-import { BIBLE_TEXT_REVISION, scriptureBookUrl } from '@/utils/bible-text-revision';
+import { bibleTextRevision, scriptureBookUrl } from '@/utils/bible-text-revision';
 import { useIsCatholic } from '../useTradition';
 
 export interface BibleChapterVerse {
@@ -100,7 +100,7 @@ export function bibleChapterQueryOptions(
         book: book!,
         chapter: String(chapter),
         translation,
-        rev: String(BIBLE_TEXT_REVISION),
+        rev: String(bibleTextRevision(translation)),
       });
       const response = await api.get<BibleChapterResponse>(
         `/api/scripture/chapter?${params.toString()}`,

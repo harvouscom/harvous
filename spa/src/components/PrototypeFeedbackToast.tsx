@@ -28,7 +28,7 @@ function useMainPaneCenter(active: boolean): number | null {
 
   useEffect(() => {
     if (!active || typeof window === 'undefined') return undefined;
-    const pane = document.querySelector('.proto-main-pane');
+    const pane = document.querySelector('.proto-main-pane, .hq-main');
     if (!pane) {
       setCenter(null);
       return undefined;

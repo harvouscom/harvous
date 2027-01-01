@@ -1,6 +1,4 @@
 /* Admin › Emails: the list, and writing in the email itself. */
-.admin-page:has(.admin-emails) .admin-page__content-wrap { max-width: 1280px; }
-.admin-page__paper.admin-emails__paper { padding: 0; }
 .admin-emails { display: flex; flex-direction: column; gap: var(--pds-space-5); }
 .admin-emails > section { display: flex; flex-direction: column; gap: var(--pds-space-3); }
 .admin-emails h2 { margin: 0; }
@@ -25,8 +23,6 @@
 .admin-emails__list img { border-radius: 8px; box-shadow: 0 0 0 0.5px var(--pds-border); }
 .admin-emails__open { flex: 1 1 200px; min-width: 0; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 15px; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .admin-emails__open strong { display: block; font-weight: 600; }
-.admin-emails__state { padding: 2px 8px; border-radius: 999px; background: var(--pds-warning-bg); color: var(--pds-warning); font-size: 12px; font-weight: 500; }
-.admin-emails__state[data-state='sent'] { background: var(--pds-success-bg); color: var(--pds-success); }
 
 /* Writing */
 .admin-emails--builder { gap: 0; container-type: inline-size; }
