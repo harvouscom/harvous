@@ -15,7 +15,7 @@ import { useHarvousIdentity } from '../../hooks/useHarvousIdentity';
 import PrototypeGuestHome from './PrototypeGuestHome';
 import { useEnterSpaceParam } from './use-enter-space-param';
 
-const Harvous4Home = HARVOUS_4 ? lazy(() => import('../harvous4/Harvous4Home')) : null;
+const Harvous4Page = HARVOUS_4 ? lazy(() => import('../harvous4/Harvous4Page')) : null;
 
 /**
  * The main pane on `/`.
@@ -52,6 +52,13 @@ export default function PrototypeHomePage() {
     : resolveMainPaneSurface({ location, isSharedSpace });
 
   if (surface === 'space-hub') {
+    if (Harvous4Page && !fixtureMode) {
+      return (
+        <Suspense fallback={<ProtoSpaceLoading />}>
+          <Harvous4Page shared />
+        </Suspense>
+      );
+    }
     /*
      * A shared space's own surface, where the personal feed used to sit.
      *
@@ -92,10 +99,10 @@ export default function PrototypeHomePage() {
     return <PrototypeGuestHome />;
   }
 
-  if (Harvous4Home) {
+  if (Harvous4Page) {
     return (
       <Suspense fallback={<ProtoSpaceLoading />}>
-        <Harvous4Home />
+        <Harvous4Page shared={false} />
       </Suspense>
     );
   }

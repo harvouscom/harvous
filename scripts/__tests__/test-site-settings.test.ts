@@ -34,6 +34,13 @@ describe('test site settings', () => {
   it('stops at a missing key, a pasted line break or a token Cloudflare refuses', async () => {
     await expect(testSiteSettings({ ...env, TEST_SITE_EMAIL_TOKEN: '' }, answers('/user/'))).rejects.toThrow('TEST_SITE_EMAIL_TOKEN');
     await expect(testSiteSettings({ ...env, ACCESS_AUD: 'a\nB=c' }, answers('/user/'))).rejects.toThrow('not one line');
-    await expect(testSiteSettings(env, answers('nowhere'))).rejects.toThrow('TEST_SITE_R2_TOKEN');
+    await expect(testSiteSettings(env, answers('nowhere'))).rejects.toThrow(/TEST_SITE_R2_TOKEN.*TEST_SITE_EMAIL_TOKEN/);
+  });
+
+  it('says which wrong thing was pasted, never the thing', async () => {
+    const pasted = 'ab'.repeat(32);
+    const error = await testSiteSettings({ ...env, TEST_SITE_R2_TOKEN: pasted }, answers('nowhere')).catch((e: Error) => e.message);
+    expect(error).toContain('Secret Access Key');
+    expect(error).not.toContain(pasted);
   });
 });

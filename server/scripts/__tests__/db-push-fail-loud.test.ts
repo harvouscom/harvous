@@ -29,6 +29,14 @@ describe('db-push fail-loud preload', () => {
     expect(status).toBe(1);
   });
 
+  it("leaves Postgres's notices at 0", () => {
+    const { status } = run(`
+      console.log({ severity: 'NOTICE', code: '42622', message: 'identifier will be truncated' });
+      process.exit(0);
+    `);
+    expect(status).toBe(0);
+  });
+
   it('fails even when nothing calls process.exit', () => {
     expect(run(`console.error(new Error('boom'));`).status).toBe(1);
   });

@@ -18,11 +18,14 @@
  *
  * Only an error *object* reaching the console counts. drizzle-kit's own messages are strings and
  * it already exits 1 on the failures it means to report; an aborted prompt exits 0 with no error
- * logged and stays 0.
+ * logged and stays 0. Postgres's notices are objects too (a name cut to 63 characters, on every
+ * push to an empty database), and nothing failed, so they don't count.
  */
 'use strict';
 
 let failed = false;
+
+const NOT_ERRORS = new Set(['WARNING', 'NOTICE', 'INFO', 'LOG', 'DEBUG']);
 
 function isErrorLike(value) {
   if (value instanceof Error) return true;
@@ -30,6 +33,7 @@ function isErrorLike(value) {
   return (
     value !== null &&
     typeof value === 'object' &&
+    !NOT_ERRORS.has(value.severity) &&
     typeof value.message === 'string' &&
     (typeof value.stack === 'string' || typeof value.code === 'string')
   );

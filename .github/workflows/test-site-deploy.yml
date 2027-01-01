@@ -27,7 +27,8 @@ jobs:
 
       # Refuses if the address is the live database (server/utils/require-db-target.ts).
       - name: Bring the test database's tables up to date
-        run: npm run db:push -- --force
+        # Called directly because `npm run db:push -- --force` hands --force to the second command.
+        run: npx tsx server/scripts/db-push-guarded.ts --force && npm run db:rls
         env:
           SUPABASE_DIRECT_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
 
@@ -76,11 +77,19 @@ jobs:
           secrets: REALTIME_SECRET
           command: deploy --config wrangler.test-site.jsonc --var ACCESS_TEAM_DOMAIN:${{ vars.TEST_SITE_ACCESS_TEAM_DOMAIN }} --var ACCESS_AUD:${{ vars.TEST_SITE_ACCESS_AUD }}
 
-      # Neither address may open for someone who hasn't come through Access.
+      # No address may open for someone who hasn't come through Access. A new address answers 404
+      # for a minute before it exists, so anything but a locked or an open door is asked again.
       - name: Check the door is locked
         run: |
           for url in https://harvous-test-site.harvous.workers.dev/ https://harvous-test-site.fly.dev/api/votd/today https://next.harvous.com/api/votd/today https://next.harvous.com/; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$url")
-            echo "$code $url"
-            case "$code" in 302|401|403) ;; *) echo "::error::$url is open to anyone ($code)"; exit 1 ;; esac
+            for try in $(seq 12); do
+              code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$url" || true)
+              echo "$code $url"
+              case "$code" in
+                302|401|403) continue 2 ;;
+                2*) echo "::error::$url is open to anyone ($code)"; exit 1 ;;
+              esac
+              sleep 10
+            done
+            echo "::error::$url never showed a locked door ($code)"; exit 1
           done

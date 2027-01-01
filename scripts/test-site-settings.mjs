@@ -17,15 +17,25 @@ export const r2Keys = (token, id) => ({
   R2_SECRET_ACCESS_KEY: createHash('sha256').update(token).digest('hex'),
 });
 
-async function tokenId(token, accountId, fetchImpl) {
+/** Says which of the things on Cloudflare's page was pasted, without saying the thing. */
+export function looksLike(token) {
+  if (/^[0-9a-f]{32}$/.test(token)) return 'it looks like the Access Key ID, not the token value';
+  if (/^[0-9a-f]{64}$/.test(token)) return 'it looks like the Secret Access Key, not the token value';
+  if (/^https?:/.test(token)) return 'it looks like an address, not the token value';
+  return /^[\w-]{40,80}$/.test(token) ? 'it has the shape of a token' : 'it does not have the shape of a token';
+}
+
+async function tokenId(name, token, accountId, fetchImpl) {
+  const answers = [];
   for (const owner of ['user', `accounts/${accountId}`]) {
     const response = await fetchImpl(`https://api.cloudflare.com/client/v4/${owner}/tokens/verify`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const body = await response.json().catch(() => null);
     if (body?.success && body.result?.status === 'active') return body.result.id;
+    answers.push(body?.errors?.[0]?.code ?? body?.result?.status ?? response.status);
   }
-  throw new Error('Cloudflare does not recognize TEST_SITE_R2_TOKEN');
+  throw new Error(`Cloudflare does not recognize ${name} (${answers.join(', ')}): ${looksLike(token)}`);
 }
 
 export async function testSiteSettings(env, fetchImpl = fetch) {
@@ -37,6 +47,14 @@ export async function testSiteSettings(env, fetchImpl = fetch) {
   const databaseUrl = need('TEST_SITE_DATABASE_URL');
   const accountId = need('CLOUDFLARE_ACCOUNT_ID');
   const r2Token = need('TEST_SITE_R2_TOKEN');
+  const emailToken = need('TEST_SITE_EMAIL_TOKEN');
+  // Both are checked before either is reported, so one run names every wrong key.
+  const [r2, email] = await Promise.allSettled([
+    tokenId('TEST_SITE_R2_TOKEN', r2Token, accountId, fetchImpl),
+    tokenId('TEST_SITE_EMAIL_TOKEN', emailToken, accountId, fetchImpl),
+  ]);
+  const wrong = [r2, email].filter((check) => check.status === 'rejected').map((check) => check.reason.message);
+  if (wrong.length) throw new Error(wrong.join('. '));
   return {
     PLANETSCALE_DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: madeFrom(databaseUrl, 'sign-in'),
@@ -44,9 +62,9 @@ export async function testSiteSettings(env, fetchImpl = fetch) {
     ACCESS_TEAM_DOMAIN: need('ACCESS_TEAM_DOMAIN'),
     ACCESS_AUD: need('ACCESS_AUD'),
     CLOUDFLARE_ACCOUNT_ID: accountId,
-    CLOUDFLARE_EMAIL_API_TOKEN: need('TEST_SITE_EMAIL_TOKEN'),
+    CLOUDFLARE_EMAIL_API_TOKEN: emailToken,
     R2_ACCOUNT_ID: accountId,
-    ...r2Keys(r2Token, await tokenId(r2Token, accountId, fetchImpl)),
+    ...r2Keys(r2Token, r2.value),
   };
 }
 
