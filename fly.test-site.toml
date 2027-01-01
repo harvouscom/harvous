@@ -1,41 +1,41 @@
-# The API of the private Harvous 4 test site (docs/TEST_SITE.md). Apart from `harvous`, the live one:
-# its own machine, database, files and secrets. server/test-site.ts refuses to start it otherwise.
+# fly.toml app configuration file generated for harvous-test-site on 2027-01-01T19:11:54Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
 app = 'harvous-test-site'
 primary_region = 'iad'
 
 [build]
-
 [env]
+  ALLOWED_ORIGINS = 'https://next.harvous.com'
   API_PORT = '8080'
-  NODE_ENV = 'production'
-  HARVOUS_TEST_SITE = 'on'
-  HARVOUS_DATABASE = 'planetscale'
   BETTER_AUTH = 'on'
   CHURCH_ROSTER = 'harvous'
   CSRF_ENFORCE = 'true'
+  HARVOUS_DATABASE = 'planetscale'
+  HARVOUS_TEST_SITE = 'on'
+  NODE_ENV = 'production'
   POLAR_ENV = 'sandbox'
   PUBLIC_APP_ORIGIN = 'https://next.harvous.com'
-  ALLOWED_ORIGINS = 'https://next.harvous.com'
   REALTIME_ORIGIN = 'https://harvous-test-site.harvous.workers.dev'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # Sleeps when nobody is testing. The first page after a quiet spell takes a few seconds, and
-  # reminders only go out while it is awake.
   auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
 
   [[http_service.checks]]
-    grace_period = '20s'
     interval = '30s'
-    method = 'GET'
     timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
     path = '/api/health'
 
 [[vm]]
   size = 'shared-cpu-1x'
-  memory = '1gb'
+  memory = '256mb'
   cpus = 1
