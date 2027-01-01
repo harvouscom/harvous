@@ -83,7 +83,7 @@ export function useRequestDecisions(): {
       <AdminDialog
         open={Boolean(approving)}
         title={approving ? `Approve ${approving.name}?` : 'Approve'}
-        description="This creates its Clerk organization with the applicant as admin, starts a 30-day pilot, adds service times from the directory, and connects everyone who already picked it."
+        description="This makes the applicant its admin, starts a 30-day pilot, adds service times from the directory, and connects everyone who already picked it."
         confirmLabel="Approve"
         busy={decide.isPending}
         onConfirm={confirmApprove}

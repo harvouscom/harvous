@@ -36,10 +36,9 @@ import { requireHarvousAdmin, getHarvousSystemUserId } from '../utils/harvous-ad
 import { getAuth } from '../middleware/auth';
 import {
   ClerkOrgError,
-  fetchClerkOrganization,
-  fetchClerkOrganizations,
+  createClerkOrganization,
+  deleteClerkOrganization,
   fetchClerkOrgMemberships,
-  isValidClerkOrgId,
 } from '../utils/clerk-org';
 import { syncChurchStaffForOrg } from '../utils/church-staff-sync';
 import { deriveChurchCountry } from '../utils/church-country';
@@ -74,7 +73,7 @@ import {
 import { churchJoinUrl, findLiveJoinLink } from '../utils/church-join-link';
 import { getPublicAppOrigin } from '../utils/public-app-origin';
 import { churchPlans } from '@/lib/billing-plans';
-import { ChurchApplications, UserMetadata, inArray, desc } from '../db';
+import { ChurchApplications, UserMetadata, inArray, desc, sql } from '../db';
 
 const app = new Hono();
 
@@ -186,49 +185,18 @@ app.get('/api/admin/churches/hmc/search', async (c) => {
   }
 });
 
-// ─── GET /api/admin/churches/clerk-orgs ─────────────────────────────────────
-/**
- * Clerk organizations available to register, for the admin picker. Churches are
- * onboarded manually, so the admin selects an org by name rather than pasting
- * an opaque org_ id. Already-registered orgs are flagged, not hidden, so the
- * picker explains why one isn't selectable.
- */
-app.get('/api/admin/churches/clerk-orgs', async (c) => {
-  const gate = await requireHarvousAdmin(c);
-  if (gate) return gate;
-
-  try {
-    let orgs;
-    try {
-      orgs = await fetchClerkOrganizations();
-    } catch (error) {
-      const resp = clerkErrorResponse(c, error);
-      if (resp) return resp;
-      throw error;
-    }
-
-    const registered = new Set(
-      (await db.select({ orgId: Churches.orgId }).from(Churches)).map((row) => row.orgId),
-    );
-
-    return c.json({
-      success: true,
-      orgs: orgs.map((org) => ({ ...org, registered: registered.has(org.id) })),
-    });
-  } catch (error: any) {
-    const standardError = handleAPIError(error, { endpoint: '/api/admin/churches/clerk-orgs', action: 'list_clerk_orgs' });
-    return c.json({ error: standardError.message, code: standardError.code }, 500);
-  }
-});
-
 // ─── POST /api/admin/churches ───────────────────────────────────────────────
+/**
+ * Register a church that didn't send a request. Its staff list starts with one admin: the account
+ * behind `adminEmail`, or whoever is registering it when that is left out.
+ */
 app.post('/api/admin/churches', async (c) => {
   const gate = await requireHarvousAdmin(c);
   if (gate) return gate;
 
   try {
     const body = await c.req.json().catch(() => ({} as any));
-    const orgId = typeof body.orgId === 'string' ? body.orgId.trim() : '';
+    const adminEmail = typeof body.adminEmail === 'string' ? body.adminEmail.trim().toLowerCase() : '';
     const hmcChurchIdRaw =
       typeof body.hmcChurchId === 'string' ? body.hmcChurchId.trim() || null : null;
     let name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -236,10 +204,6 @@ app.post('/api/admin/churches', async (c) => {
     let state = typeof body.state === 'string' ? body.state.trim() || null : null;
     let country = typeof body.country === 'string' ? body.country.trim() || null : null;
     let hmcChurchId: string | null = null;
-
-    if (!isValidClerkOrgId(orgId)) {
-      return c.json({ error: 'orgId must be a Clerk organization id (org_…)', code: 'INVALID_ORG_ID' }, 400);
-    }
 
     if (hmcChurchIdRaw) {
       const hmc = await hmcGetChurchByIdForDenorm(hmcChurchIdRaw);
@@ -263,9 +227,6 @@ app.post('/api/admin/churches', async (c) => {
     const titleValidation = validateTitle(name, true);
     if (!titleValidation.isValid) return c.json({ error: titleValidation.error, code: titleValidation.code }, 400);
 
-    const existing = first(await db.select({ id: Churches.id }).from(Churches).where(eq(Churches.orgId, orgId)).limit(1));
-    if (existing) return c.json({ error: 'A church is already registered for this organization', code: 'CHURCH_EXISTS' }, 409);
-
     if (hmcChurchId) {
       const hmcTaken = first(
         await db
@@ -279,39 +240,57 @@ app.post('/api/admin/churches', async (c) => {
       }
     }
 
-    // Verify the org actually exists in Clerk before registering. Fail closed:
-    // the admin created it in the dashboard moments ago, so a retry is cheap.
-    let clerkOrg;
+    let adminUserId = getAuth(c)?.userId ?? null;
+    if (adminEmail) {
+      const accounts = await db
+        .select({ userId: UserMetadata.userId })
+        .from(UserMetadata)
+        .where(sql`lower(${UserMetadata.email}) = ${adminEmail}`)
+        .limit(2);
+      if (accounts.length === 0) {
+        return c.json({ error: 'No Harvous account uses that email. They need to sign up first.', code: 'NO_ACCOUNT_YET' }, 422);
+      }
+      if (accounts.length > 1) {
+        return c.json({ error: 'More than one account uses that email.', code: 'AMBIGUOUS_ACCOUNT' }, 422);
+      }
+      adminUserId = accounts[0].userId;
+    }
+    // The secret-bearer admin path has no account behind it, and a church needs a person in charge.
+    if (!adminUserId) return c.json({ error: 'Add the email of the person who runs it', code: 'ADMIN_REQUIRED' }, 400);
+
+    let orgId: string;
     try {
-      clerkOrg = await fetchClerkOrganization(orgId);
+      orgId = (await createClerkOrganization({ name, createdByUserId: adminUserId })).id;
     } catch (error) {
       const resp = clerkErrorResponse(c, error);
       if (resp) return resp;
       throw error;
     }
-    if (!clerkOrg) return c.json({ error: 'No Clerk organization found with that id', code: 'CLERK_ORG_NOT_FOUND' }, 422);
 
     const now = nowISO();
-    // The secret-bearer admin path has no userId — fall back to the system user for the audit anchor.
-    const createdBy = getAuth(c)?.userId ?? getHarvousSystemUserId();
+    let church: typeof Churches.$inferSelect;
+    try {
+      church = first(await db.insert(Churches).values({
+        id: `chur_${crypto.randomUUID()}`,
+        orgId,
+        hmcChurchId,
+        name,
+        city,
+        state,
+        country,
+        // Whoever runs it: createdBy counts as staff (church-staff.ts).
+        createdBy: adminUserId,
+        billingPlan: null,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      }).returning())!;
+    } catch (error) {
+      await deleteClerkOrganization(orgId).catch(() => undefined);
+      throw error;
+    }
 
-    const church = first(await db.insert(Churches).values({
-      id: `chur_${crypto.randomUUID()}`,
-      orgId,
-      hmcChurchId,
-      name,
-      city,
-      state,
-      country,
-      createdBy,
-      billingPlan: null,
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    }).returning())!;
-
-    // Echo Clerk's own name so the admin can eyeball a mismatch with the registered name.
-    return c.json({ success: true, church, clerkOrg: { name: clerkOrg.name, slug: clerkOrg.slug } });
+    return c.json({ success: true, church });
   } catch (error: any) {
     const hmc = hmcErrorResponse(c, error);
     if (hmc) return hmc;
@@ -859,7 +838,10 @@ app.get('/api/admin/churches/:churchId', async (c) => {
         return { userId: m.userId, role: m.role, name, email: row?.email ?? null };
       });
     } catch (error) {
-      staffError = error instanceof ClerkOrgError ? 'Clerk is unavailable, so staff could not load.' : 'Staff could not load.';
+      if (!(error instanceof ClerkOrgError)) staffError = 'Staff could not load.';
+      else if (error.code === 'CLERK_ORGS_NOT_ENABLED') {
+        staffError = 'Organizations are switched off in Clerk, so staff could not load.';
+      } else staffError = 'Clerk is unavailable, so staff could not load.';
     }
 
     return c.json({

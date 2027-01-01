@@ -426,7 +426,7 @@ export default function AdminChurchDetail({
                 ))}
               </ul>
             ) : !staffError ? (
-              <p className="admin-churches__muted">No staff in its Clerk organization yet.</p>
+              <p className="admin-churches__muted">No staff yet.</p>
             ) : null}
             <p className="admin-churches__muted">{staff.length} of 20 staff seats used.</p>
             {syncWarnings ? (
@@ -442,8 +442,8 @@ export default function AdminChurchDetail({
             <div className="admin-churches__section-head">
               <h3 id="ch-details" className="admin-churches__h3">Church details</h3>
               <div className="admin-churches__actions">
-                <button type="button" className="admin-action-btn" onClick={() => copy(church.orgId, 'Clerk org id')}>
-                  Copy Clerk org id
+                <button type="button" className="admin-action-btn" onClick={() => copy(church.orgId, 'Organization id')}>
+                  Copy org id
                 </button>
                 <button
                   type="button"

@@ -4,7 +4,6 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  useClerkOrgs,
   useRegisterChurch,
   useUpdateAdminChurch,
   useRefreshAdminChurchHmc,
@@ -22,8 +21,7 @@ export function RegisterChurchForm({
   initialPick?: HmcChurchPick | null;
 }) {
   const register = useRegisterChurch();
-  const clerkOrgs = useClerkOrgs();
-  const [orgId, setOrgId] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
   const [hmcPick, setHmcPick] = useState<HmcChurchPick | null>(initialPick);
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
@@ -32,56 +30,26 @@ export function RegisterChurchForm({
 
   const searchHmc = useCallback((q: string, st: string) => searchAdminHmcChurches(q, st), []);
 
-  /** Selecting an org prefills the church name with the Clerk org's name when unlinked. */
-  const handleSelectOrg = (nextOrgId: string) => {
-    setOrgId(nextOrgId);
-    const picked = clerkOrgs.data?.orgs.find((org) => org.id === nextOrgId);
-    if (picked && !hmcPick && !name.trim()) setName(picked.name);
-  };
-
-  const selectable = (clerkOrgs.data?.orgs ?? []).filter((org) => !org.registered);
-  const clerkError = clerkOrgs.isError ? (clerkOrgs.error as Error).message : null;
   const linked = Boolean(hmcPick);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orgId.trim()) return;
-    if (hmcPick) {
-      register.mutate(
-        { orgId: orgId.trim(), hmcChurchId: hmcPick.id },
-        {
-          onSuccess: (data) => {
-            window.toast?.success(`Registered — linked to Here’s My Church (${data.church.name})`);
-            setOrgId('');
-            setHmcPick(null);
-            setName('');
-            setCity('');
-            setState('');
-            setCountry('');
-            onRegistered(data.church.id);
-          },
-          onError: (err) => window.toast?.error(err.message),
-        },
-      );
-      return;
-    }
-    if (!name.trim()) return;
+    if (!hmcPick && !name.trim()) return;
     register.mutate(
       {
-        orgId: orgId.trim(),
-        name: name.trim(),
-        city: city.trim() || undefined,
-        state: state.trim() || undefined,
-        country: country.trim() || undefined,
+        adminEmail: adminEmail.trim() || undefined,
+        ...(hmcPick
+          ? { hmcChurchId: hmcPick.id }
+          : {
+              name: name.trim(),
+              city: city.trim() || undefined,
+              state: state.trim() || undefined,
+              country: country.trim() || undefined,
+            }),
       },
       {
         onSuccess: (data) => {
-          window.toast?.success(`Registered — Clerk org: ${data.clerkOrg.name}`);
-          setOrgId('');
-          setName('');
-          setCity('');
-          setState('');
-          setCountry('');
+          window.toast?.success(`${data.church.name} is registered`);
           onRegistered(data.church.id);
         },
         onError: (err) => window.toast?.error(err.message),
@@ -92,40 +60,9 @@ export function RegisterChurchForm({
   return (
     <form className="admin-publish__form admin-churches__form-flat" onSubmit={onSubmit}>
       <div className="admin-publish__field">
-        <label className="admin-publish__label" htmlFor="church-org-id">
-          Clerk organization
-        </label>
-        {clerkError ? (
-          <p className="admin-publish__message admin-publish__message--error">{clerkError}</p>
-        ) : (
-          <select
-            id="church-org-id"
-            className="admin-publish__select"
-            value={orgId}
-            onChange={(e) => handleSelectOrg(e.target.value)}
-            required
-            disabled={clerkOrgs.isLoading}
-          >
-            <option value="">{clerkOrgs.isLoading ? 'Loading organizations…' : 'Select an organization…'}</option>
-            {selectable.map((org) => (
-              <option key={org.id} value={org.id}>
-                {org.name}
-                {typeof org.memberCount === 'number' ? ` · ${org.memberCount}/20 staff` : ''}
-              </option>
-            ))}
-          </select>
-        )}
-        {!clerkError && !clerkOrgs.isLoading && selectable.length === 0 ? (
-          <p className="admin-publish__message">
-            No unregistered organizations. Create one in the Clerk dashboard first.
-          </p>
-        ) : null}
-      </div>
-
-      <div className="admin-publish__field">
-        <span className="admin-publish__label">Here’s My Church (source of truth)</span>
+        <span className="admin-publish__label">Here’s My Church listing</span>
         <p className="admin-churches__hint admin-churches__hint--spaced">
-          Prefer linking a directory church so name and location stay accurate for same-name campuses.
+          Pick its listing if it has one, so its name and place stay right.
         </p>
         {hmcPick ? (
           <div className="admin-churches__stack">
@@ -134,7 +71,7 @@ export function RegisterChurchForm({
               {[hmcPick.city, hmcPick.state].filter(Boolean).join(', ')} · <code>{hmcPick.id}</code>
             </p>
             <button type="button" className="admin-action-btn" onClick={() => setHmcPick(null)}>
-              Clear HMC link
+              Pick another
             </button>
           </div>
         ) : (
@@ -146,7 +83,7 @@ export function RegisterChurchForm({
         <>
           <div className="admin-publish__field">
             <label className="admin-publish__label" htmlFor="church-name">
-              Church name (manual fallback)
+              Or type its name
             </label>
             <input
               id="church-name"
@@ -191,10 +128,28 @@ export function RegisterChurchForm({
         </>
       ) : null}
 
+      <div className="admin-publish__field">
+        <label className="admin-publish__label" htmlFor="church-admin-email">
+          Who runs it
+        </label>
+        <p className="admin-churches__hint admin-churches__hint--spaced">
+          The email on their Harvous account. They become its admin. Leave it empty to run it yourself for now.
+        </p>
+        <input
+          id="church-admin-email"
+          type="email"
+          className="admin-publish__input"
+          value={adminEmail}
+          onChange={(e) => setAdminEmail(e.target.value)}
+          placeholder="name@church.org"
+          autoComplete="off"
+        />
+      </div>
+
       <button
         type="submit"
         className="admin-action-btn admin-action-btn--emphasis"
-        disabled={register.isPending || !orgId || (!hmcPick && !name.trim())}
+        disabled={register.isPending || (!hmcPick && !name.trim())}
       >
         {register.isPending ? 'Registering…' : 'Register church'}
       </button>

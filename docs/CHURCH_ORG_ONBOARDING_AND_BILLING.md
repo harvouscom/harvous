@@ -63,8 +63,10 @@ The billing code is complete and dormant. Turning it on is configuration, not de
    meeting day, and service times — because organizing the calendar sermons are scheduled
    into is that role's whole job; `org:teacher` unlocks seeing the plan and publishing, but
    not reshaping what the church teaches. None of the three gets roster or billing access.
-4. **Register the church** at `/admin/churches` — pick the org from the list (no pasting
-   opaque `org_` ids) and link its Here's My Church record so name and location stay accurate.
+4. **Register the church** at `/admin/churches`: link its Here's My Church record so name and
+   location stay accurate, and give the email of the person who runs it (they need a Harvous
+   account). Its staff list is created with them as admin. Since 2027-01-01 staff lists live in
+   Harvous, so the Clerk steps above no longer apply (docs/CLERK_EXIT.md).
 5. **Start the pilot** — "Start 30-day pilot" or "90 days". Without this the church is
    unsponsored and its staff cannot create anything.
 6. **Create the first ministry channel.** Either the staff member does it from the My Church

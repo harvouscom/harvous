@@ -50,7 +50,6 @@ or not at all.
 
 ### Left for later
 
-- The "Register church" picker in admin still lists Clerk organizations.
 - The invite email moves to Resend with the other account emails.
 
 ## Sign-in

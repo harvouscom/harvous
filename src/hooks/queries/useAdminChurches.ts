@@ -100,26 +100,6 @@ export type StaffSyncResult = {
   warnings: string[];
 };
 
-export type ClerkOrgOption = {
-  id: string;
-  name: string;
-  slug: string | null;
-  memberCount?: number;
-  registered: boolean;
-};
-
-/** Clerk orgs available to register — powers the admin picker (no id pasting). */
-export function useClerkOrgs() {
-  const admin = useHarvousAdminCheck();
-  return useQuery({
-    queryKey: ['admin', 'churches', 'clerk-orgs'],
-    queryFn: () => adminApiGet<{ success: boolean; orgs: ClerkOrgOption[] }>('/api/admin/churches/clerk-orgs'),
-    enabled: admin.data?.isAdmin === true,
-    staleTime: 30_000,
-    retry: false,
-  });
-}
-
 export function useAdminChurches() {
   const admin = useHarvousAdminCheck();
   return useQuery({
@@ -165,17 +145,15 @@ export function useRegisterChurch() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: {
-      orgId: string;
+      /** Who runs it. Left out, it is whoever is registering it. */
+      adminEmail?: string;
       name?: string;
       city?: string;
       state?: string;
       country?: string;
       hmcChurchId?: string;
     }) =>
-      adminApiPost<{ success: boolean; church: AdminChurch; clerkOrg: { name: string; slug: string | null } }>(
-        '/api/admin/churches',
-        body,
-      ),
+      adminApiPost<{ success: boolean; church: AdminChurch }>('/api/admin/churches', body),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] }),
   });
 }
