@@ -8,6 +8,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { requestId } from 'hono/request-id';
+import { defaultCache } from './middleware/default-cache';
 import { clerkAuth } from './middleware/auth';
 // CSRF re-enabled 2026-09-04 and ENFORCING in production: the Fly secret
 // CSRF_ENFORCE=true was set the same day (verified 2026-11-22 — a POST from an
@@ -111,15 +112,7 @@ app.use('/api/*', cors());
 app.use('/api/*', csrfProtection); // enforcing via CSRF_ENFORCE=true on Fly — see import comment
 app.use('/api/*', clerkAuth);
 
-// Default cache headers for GET responses — individual endpoints can override
-// by setting Cache-Control before returning. This avoids redundant refetches
-// for endpoints that return user-specific data unlikely to change within seconds.
-app.use('/api/*', async (c, next) => {
-  await next();
-  if (c.req.method === 'GET' && !c.res.headers.has('Cache-Control')) {
-    c.res.headers.set('Cache-Control', 'private, max-age=30, stale-while-revalidate=60');
-  }
-});
+app.use('/api/*', defaultCache);
 
 // Register routes
 app.route('/', health);
