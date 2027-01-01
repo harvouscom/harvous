@@ -9,6 +9,7 @@
  *   - `ChurchServiceChoices`: the one service a congregant attends (day + time, natural key).
  *   - `ChurchServiceTimeSpaces`: channels and groups that meet during a service.
  *   - `ChurchApplications`: a church asking to join Harvous, approved by a Harvous admin.
+ *   - `ChurchAdminNotes`, `ChurchInvoices`: a Harvous admin's notes and invoice records per church.
  *
  * Every statement is idempotent (IF NOT EXISTS), and the set runs in one transaction.
  *
@@ -85,6 +86,32 @@ export const ADDITIVE_CHURCH_PILOT_DDL = [
   `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "startWhen" text`,
   `ALTER TABLE "ChurchApplications" ADD COLUMN IF NOT EXISTS "sundaySize" text`,
   `CREATE INDEX IF NOT EXISTS "ChurchApplications_contactEmailIndex" ON "ChurchApplications" (lower("contactEmail")) WHERE "applicantUserId" IS NULL`,
+
+  // Concierge records on /admin/churches (Dec 2026): notes about a church, and invoices for one
+  // that pays by invoice. Admin-only; readers treat a missing table as "none yet".
+  `CREATE TABLE IF NOT EXISTS "ChurchAdminNotes" (
+    "id" text PRIMARY KEY,
+    "churchId" text NOT NULL,
+    "body" text NOT NULL,
+    "createdByUserId" text NOT NULL,
+    "createdAt" timestamptz NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS "ChurchAdminNotes_churchIdIndex" ON "ChurchAdminNotes" ("churchId")`,
+  `ALTER TABLE "ChurchAdminNotes" ENABLE ROW LEVEL SECURITY`,
+  `CREATE TABLE IF NOT EXISTS "ChurchInvoices" (
+    "id" text PRIMARY KEY,
+    "churchId" text NOT NULL,
+    "amountCents" integer NOT NULL,
+    "reference" text,
+    "sentAt" timestamptz NOT NULL,
+    "paidAt" timestamptz,
+    "coversUntil" timestamptz,
+    "createdByUserId" text NOT NULL,
+    "createdAt" timestamptz NOT NULL,
+    "updatedAt" timestamptz
+  )`,
+  `CREATE INDEX IF NOT EXISTS "ChurchInvoices_churchIdIndex" ON "ChurchInvoices" ("churchId")`,
+  `ALTER TABLE "ChurchInvoices" ENABLE ROW LEVEL SECURITY`,
 ] as const;
 
 export async function runAddChurchPilotSchema(

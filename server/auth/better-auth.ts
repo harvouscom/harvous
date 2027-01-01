@@ -50,6 +50,7 @@ const LIMITS: Record<string, { max: number; windowMs: number }> = {
   '/sign-in/email': { max: 10, windowMs: 15 * 60_000 },
   // Codes sent from Settings, counted for the person asking and for the address (own-account.ts).
   '/own-account/code': { max: 5, windowMs: 15 * 60_000 },
+  '/own-account/photo': { max: 20, windowMs: 60 * 60_000 },
 };
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
@@ -127,7 +128,8 @@ function build() {
     trustedOrigins: [origin],
     telemetry: { enabled: false },
     // Settings does these itself (server/routes/own-account.ts), and asks for a recent sign-in first.
-    disabledPaths: ['/passkey/delete-passkey', '/passkey/update-passkey', '/change-password'],
+    // `/update-user` would let someone point their photo, which other people load, at any server.
+    disabledPaths: ['/passkey/delete-passkey', '/passkey/update-passkey', '/change-password', '/update-user'],
     database: withKnownPeople(
       drizzleAdapter(db, {
         provider: 'pg',

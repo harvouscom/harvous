@@ -29,8 +29,9 @@ describe('church admin route contracts', () => {
     // present, just conditional on a missing/invalid cron secret (see handleHmcSyncDenorm),
     // so it isn't matched by the literal always-runs `gates` regex above — hence the >= below.
     // + /billing (manual invoice plan), gated like /pilot.
-    expect(endpoints.length).toBe(15);
-    expect(gates.length).toBeGreaterThanOrEqual(12);
+    // + one church's page, its notes and invoices (Dec 2026), each gated the same way.
+    expect(endpoints.length).toBe(19);
+    expect(gates.length).toBeGreaterThanOrEqual(16);
     expect(route()).not.toContain('requireAuth');
   });
 

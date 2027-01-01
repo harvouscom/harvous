@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { bookChapterCount } from '../../src/utils/bible-book-chapters';
 import { isWithheldTranslation } from '@/data/translations';
+import { cleanVerseText } from '@/utils/strip-footnote-markers';
 import { allChildBibleTranslations, childBibleTranslations, legacyChildBibleTranslations, type ChildBibleTranslation, type ChildPassage } from '../../shared/child-notebook';
 import { BibleVerses, FamilyChildBibleReadings, FamilyChildBibleThoughts } from '../db/schema';
 import type { Child, FamilyTx } from './service';
@@ -47,7 +48,7 @@ export async function readChapter(tx: FamilyTx, passage: ChildPassage) {
   const verses = await tx.select({ verse: BibleVerses.verse, text: BibleVerses.text })
     .from(BibleVerses).where(chapterWhere(passage)).orderBy(asc(BibleVerses.verse));
   if (!verses.length) throw new HTTPException(404, { message: 'This chapter is unavailable. Try another chapter or translation.' });
-  return { verses };
+  return { verses: verses.map((v) => ({ verse: v.verse, text: cleanVerseText(v.text, passage.translation) })) };
 }
 
 const readingFields = {

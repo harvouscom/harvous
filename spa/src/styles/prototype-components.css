@@ -5568,7 +5568,7 @@ html.harvous-prototype-route
 
 /* Nested note list under each URL row */
 
-/* Account edit-photo badge — accent gradient matching scripture confirm orb. */
+/* Account edit-photo badge. */
 .proto-account-photo-badge {
   position: absolute;
   right: -2px;
@@ -5582,8 +5582,9 @@ html.harvous-prototype-route
   border-radius: 50%;
   /* Grey with an ink glyph, in step with the other confirm/affordance marks. A
      blue gradient badge on a photo drew more attention than editing the photo
-     deserves. */
-  background: var(--pds-bg-chip);
+     deserves. The page colour under the chip's see-through grey keeps the photo from
+     showing through it. */
+  background: linear-gradient(var(--pds-bg-chip), var(--pds-bg-chip)), var(--pds-bg-page);
   color: var(--pds-text-primary);
 }
 

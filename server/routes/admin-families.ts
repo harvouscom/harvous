@@ -36,6 +36,7 @@ import {
   sql,
   inArray,
   isNull,
+  isNotNull,
   or,
 } from '../db';
 import { nowISO } from '../db/dates';
@@ -111,9 +112,18 @@ app.get('/api/admin/families', async (c) => {
         familyIds = rows.map((r) => r.familyId);
       }
     } else {
-      // No query: the most recently active families — open requests and frozen ones first.
-      const rows = await db.select({ id: Families.id }).from(Families).orderBy(desc(Families.updatedAt)).limit(25);
-      familyIds = rows.map((r) => r.id);
+      // No query: the most recently active families — open requests and frozen ones first —
+      // plus every family with an escalated request, however long ago it was active, because
+      // the admin inbox reads this list for what is waiting on Harvous.
+      const [rows, escalated] = await Promise.all([
+        db.select({ id: Families.id }).from(Families).orderBy(desc(Families.updatedAt)).limit(25),
+        db
+          .selectDistinct({ id: FamilyRoleRequests.familyId })
+          .from(FamilyRoleRequests)
+          .where(and(eq(FamilyRoleRequests.status, 'pending'), isNotNull(FamilyRoleRequests.escalatedAt)))
+          .limit(50),
+      ]);
+      familyIds = [...new Set([...escalated.map((r) => r.id), ...rows.map((r) => r.id)])];
     }
     if (familyIds.length === 0) return c.json({ families: [] });
 

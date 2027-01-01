@@ -1,10 +1,15 @@
 /** The last look: the real email, as one person would get it, and who it's from, who gets it and when. */
 import { useId, useState, type ReactNode } from 'react';
-import { useEmailAudience, useEmailPeople, type AdminEmail, type EmailPerson } from '@/hooks/queries/useAdminEmails';
+import { useEmailAudience, useEmailPeople, useEmailSending, type AdminEmail, type EmailPerson } from '@/hooks/queries/useAdminEmails';
 import { emailProblems, fillFor, renderEmail, type EmailDraft } from '@/utils/email-blocks';
+import { toast } from '@/utils/toast';
 import { deliveryProblems, EMAIL_LAST_VISIT, EMAIL_WHO, type EmailDelivery } from '@/utils/email-delivery';
 
+const PRIMARY = 'proto-settings-btn proto-ink-on-accent';
 const INPUT = 'proto-settings-field__input';
+const SECONDARY = 'proto-settings-btn proto-settings-btn--secondary';
+const say = (error: unknown) => toast.error(error instanceof Error ? error.message : 'That didn’t work');
+const moment = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const n = (value: number) => value.toLocaleString();
 
 function Field({ name, children }: { name: string; children: (id: string) => ReactNode }) {
@@ -110,7 +115,75 @@ function Delivery({ delivery: d, onChange }: { delivery: EmailDelivery; onChange
   );
 }
 
-export default function EmailReview({ draft, phone, sent, onDelivery }: { draft: EmailDraft; phone: boolean; sent: AdminEmail | null; onDelivery: (part: Partial<EmailDelivery>) => void }) {
+/** The send itself. Two presses, and the second says how many people. */
+function Send({ id, delivery, ready, save }: { id: string; delivery: EmailDelivery; ready: boolean; save: () => Promise<number | null> }) {
+  const audience = useEmailAudience(delivery, true);
+  const { send } = useEmailSending(id);
+  const [sure, setSure] = useState(false);
+  const who = audience.data;
+  if (!who) return null;
+  if (who.notReady) return <p className="admin-emails__quiet">{who.notReady} Send test still works.</p>;
+  const people = who.reached;
+  async function go() {
+    const version = await save();
+    if (version === null) return void toast.error('It has to be saved first.');
+    send.mutate({ version, people }, { onError: say, onSettled: () => setSure(false) });
+  }
+  return (
+    <div className="admin-emails__send">
+      {sure ? (
+        <>
+          <p>
+            Send to <strong>{n(people)} {people === 1 ? 'person' : 'people'}</strong>{delivery.at ? ` on ${moment(delivery.at)}` : ''}? {delivery.at ? 'You can stop it until then.' : 'It waits 10 minutes first, so you can stop it.'}
+          </p>
+          <div className="admin-emails__row">
+            <button type="button" className={SECONDARY} disabled={send.isPending} onClick={() => setSure(false)}>Not yet</button>
+            <button type="button" className={PRIMARY} disabled={send.isPending || audience.isFetching} onClick={() => void go()}>{send.isPending ? 'Starting…' : 'Yes, send'}</button>
+          </div>
+        </>
+      ) : (
+        <button type="button" className={PRIMARY} disabled={!ready || !people || audience.isPlaceholderData} onClick={() => setSure(true)}>{delivery.at ? 'Schedule' : 'Send to list'}</button>
+      )}
+    </div>
+  );
+}
+
+/** After it's approved: getting ready, waiting for its time, or gone. */
+function Going({ email }: { email: AdminEmail }) {
+  const { stop } = useEmailSending(email.id);
+  const people = `${n(email.sentTo ?? 0)} ${email.sentTo === 1 ? 'person' : 'people'}`;
+  if (email.status !== 'sent') {
+    const late = Boolean(email.sendAt && new Date(email.sendAt) <= new Date());
+    return (
+      <>
+        <h2 className="pds-title">{email.status === 'preparing' ? 'Getting ready' : late ? 'Going out' : 'Scheduled'}</h2>
+        <p role="status">
+          {email.status === 'preparing' ? 'Handing it to Resend. This takes about a minute, and you can leave this page.' : late ? `On its way to ${people}.` : `Goes to ${people} on ${moment(email.sendAt!)}.`}
+        </p>
+        {email.problem ? <p className="admin-emails__problems admin-emails__problems--one" role="alert">{email.problem}</p> : null}
+        <button type="button" className={SECONDARY} disabled={stop.isPending} onClick={() => stop.mutate(undefined, { onError: say })}>{stop.isPending ? 'Stopping…' : 'Stop it'}</button>
+        <p className="admin-emails__quiet">{late ? 'What already went out can’t be taken back. Stop it keeps the rest from going.' : 'Stop it makes this a draft again.'}</p>
+      </>
+    );
+  }
+  const totals = [
+    ['Opens', n(email.opens)],
+    ['Button presses', n(email.presses)],
+    ['Came back', email.cameBack === null ? 'After a week' : `${n(email.cameBack)} of ${n(email.away ?? 0)}`],
+  ];
+  return (
+    <>
+      <h2 className="pds-title">Sent</h2>
+      <p>{email.stopped ? `Stopped partway through ${people}` : `To ${people}`}{email.sentAt ? `, ${moment(email.sentAt)}` : ''}.</p>
+      <dl className="admin-emails__totals">
+        {totals.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <p className="admin-emails__quiet">Totals only, never who. Opens are rough: some inboxes hide pictures, and some load them before anyone looks. Came back counts members who had been away a week or more and were in Harvous within a week.</p>
+    </>
+  );
+}
+
+export default function EmailReview({ email, draft, phone, save, onDelivery }: { email: AdminEmail; draft: EmailDraft; phone: boolean; save: () => Promise<number | null>; onDelivery: (part: Partial<EmailDelivery>) => void }) {
   const [person, setPerson] = useState<EmailPerson | null>(null);
   const [height, setHeight] = useState(900);
   const address = useEmailAudience(draft.delivery, true).data?.address ?? '';
@@ -137,17 +210,13 @@ export default function EmailReview({ draft, phone, sent, onDelivery }: { draft:
         />
       </div>
       <aside className="admin-emails__panel admin-emails__panel--review">
-        <h2 className="pds-title">{sent ? 'Sent' : 'Delivery'}</h2>
-        {sent ? (
-          <p>
-            {sent.sentAt ? `${new Date(sent.sentAt).toLocaleDateString(undefined, { dateStyle: 'long' })}, to ` : 'To '}
-            {n(sent.sentTo ?? 0)} people.
-          </p>
-        ) : (
+        {email.status !== 'draft' ? <Going email={email} /> : (
           <>
+            <h2 className="pds-title">Delivery</h2>
+            {email.problem ? <p className="admin-emails__problems admin-emails__problems--one" role="alert">{email.problem}</p> : null}
             <Delivery delivery={draft.delivery} onChange={onDelivery} />
             {problems.length ? <ul className="admin-emails__problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
-            <p className="admin-emails__quiet">Sending to the list isn’t on yet. Send test emails only you.</p>
+            <Send id={email.id} delivery={draft.delivery} ready={!problems.length} save={save} />
           </>
         )}
       </aside>

@@ -40,11 +40,14 @@ vi.mock('../../db', async () => {
     db: {
       select: () => selectChain(),
       delete: (table: Table) => ({
-        where: async () => {
-          const name = getTableName(table);
-          if (name === failTable) throw new Error('boom');
-          deletedTables.push(name);
-          order.push(`db:${name}`);
+        where: () => {
+          const done = (async () => {
+            const name = getTableName(table);
+            if (name === failTable) throw new Error('boom');
+            deletedTables.push(name);
+            order.push(`db:${name}`);
+          })();
+          return Object.assign(done, { returning: () => done.then(() => []) });
         },
       }),
     },

@@ -5,7 +5,7 @@ off, so merging changes nothing for anyone using Harvous today.
 
 | Piece | Setting | State |
 |---|---|---|
-| Church staff lists | `CHURCH_ROSTER=harvous` | Built, off |
+| Church staff lists | `CHURCH_ROSTER=harvous` | On, set in `fly.toml` |
 | Sign-in, server side (Better Auth) | `BETTER_AUTH=on` | Built, off |
 | Sign-in and new account screens, the Harvous 4 opening | `VITE_BETTER_AUTH=on`, when the app is built | Built, off |
 | Account settings: emails, passkeys, password, devices | same two settings | Built, off |
@@ -25,13 +25,22 @@ What staff notice: nothing, except that new invites come from Harvous and open
 `/churches/team/:token` instead of Clerk's page. Invites Clerk already sent still work, through the
 `organizationMembership.created` webhook. Changes made in Clerk's dashboard no longer count.
 
-### Turning it on
+### How it was turned on (2027-01-01)
 
-1. Apply `server/db/manual/create-church-staff.sql` with the "Database change" workflow (check, then
-   apply). Without the tables the setting is ignored and a warning is logged.
-2. Confirm Fly has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN`. Without them an invite
-   fails with a message and is not saved.
-3. Set `CHURCH_ROSTER=harvous` on Fly. Open one church's staff page and compare it with Clerk.
+Organizations were never switched on in the live Clerk, so no staff list loaded there and no church
+could be approved. Derek chose Harvous's own lists over switching them on.
+
+1. `create-church-staff.sql` was applied with the "Database change" workflow.
+2. `start-new-hope-staff.sql` started New Hope's list with Derek's live account as admin. Its
+   organization only ever existed in Clerk's development instance, so there was nothing to copy.
+3. `CHURCH_ROSTER = 'harvous'` was added to `fly.toml`.
+
+Invites need `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` on Fly. Without them an invite
+fails with a message and is not saved.
+
+Any other church that was registered before this still tries Clerk first and fails. Start its list the
+same way, with its admin chosen on purpose. Check its current leaders first: a sync takes away space
+access from a leader who is not on the list, unless the space was granted to them.
 
 ### Undoing it
 
@@ -93,19 +102,22 @@ what they were doing. Nobody is asked for an old password: the code replaces it.
 A removed address stays in `AuthEmailAliases` with `removedAt` set. Clerk may still list it, and
 without the mark the next lookup there would put it back. Anyone can claim it again, with a code.
 
+A profile photo is made square, stripped of its location, and kept as `profile-photos/<random>.jpg`
+beside the inline note images, so it is served at `/attachments/`. Replacing it, removing it or
+deleting the account deletes the file (`server/auth/own-photo.ts`).
+
 Deleting an account is in Settings › My Notes, which already removes our sign-in along with the rest.
 
 ### Not ready to turn on until
 
-1. Changing the profile photo works. It still goes to Clerk.
-2. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
-3. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
-4. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
+1. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
+2. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
+3. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
    (32 random bytes) is on Fly. Changing that secret later signs everyone out.
-5. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
-6. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
+4. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
+5. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
    real phone, in the installed app too.
-7. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
+6. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
    (2026-11-22).
 
 ### Before Clerk is closed
@@ -113,7 +125,8 @@ Deleting an account is in Settings › My Notes, which already removes our sign-
 - Bring everyone across, not only those who came back. `importClerkPerson` is safe to repeat.
 - **Turn off Clerk's webhook first.** `user.deleted` deletes that person's Harvous account, so
   removing users from Clerk with the webhook on would delete their notes.
-- Copy profile pictures. `AuthUsers.image` still points at Clerk's servers.
+- Copy profile pictures with `savePhoto`. Until someone changes theirs, `AuthUsers.image` still points
+  at Clerk's servers.
 
 ## Checking against a real database
 

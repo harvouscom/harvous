@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import { respaceFromSource, stripBollsHtml, wordKey } from '../../../scripts/respace-bible-from-bolls';
+import { hasFootnoteMarkers } from '../strip-footnote-markers';
 
 type Verse = { book: string; chapter: number; verse: number; text: string };
 const load = (id: string): Verse[] =>
@@ -128,6 +129,35 @@ describe('Bible JSON spacing', () => {
     const count = (id: string) => load(id).reduce((n, v) => n + (v.text.match(/\[/g)?.length ?? 0), 0);
     expect(count('AMP')).toBe(21551);
     expect(count('NASB')).toBe(10229);
-    expect(count('CSB')).toBe(7495);
+    // Mark 16:8, Mark 16:9 and John 7:52: the notes on the two passages early manuscripts lack.
+    // It was 7,495 while the CSB still carried a "[4]" for every footnote it did not have.
+    expect(count('CSB')).toBe(3);
+  });
+
+  it('carries no footnote numbers into any translation', () => {
+    const ids = readdirSync(resolve(__dirname, '../../../server/data/bibles'))
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => name.replace(/\.json$/, ''));
+    expect(ids).toContain('CSB');
+    for (const id of ids) {
+      expect(load(id).filter((v) => hasFootnoteMarkers(v.text)).map((v) => `${id} ${v.book} ${v.chapter}:${v.verse}`)).toEqual([]);
+    }
+  });
+
+  it('leaves the CSB spaced as if the numbers had never been there', () => {
+    expect(text('CSB', 'Philippians', 4, 13)).toBe('I am able to do all things through him who strengthens me.');
+    expect(text('CSB', 'Genesis', 1, 1)).toBe('In the beginning God created the heavens and the earth.');
+    expect(text('CSB', 'Exodus', 16, 36)).toBe('(They used a measure called an omer, which held two quarts.)');
+    expect(text('CSB', 'Matthew', 10, 8)).toBe(
+      'Heal the sick, raise the dead, cleanse those with leprosy, drive out demons. Freely you received, freely give.',
+    );
+    expect(text('CSB', 'Genesis', 19, 18)).toBe('But Lot said to them, “No, my lords — please.');
+    expect(text('CSB', '1 Chronicles', 15, 4)).toBe('Then he gathered together the descendants of Aaron and the Levites:');
+  });
+
+  it('brackets the longer ending of Mark where it starts and ends', () => {
+    expect(text('CSB', 'Mark', 16, 8)).toMatch(/afraid\. \[Some of the earliest mss conclude with 16:8\.\]$/);
+    expect(text('CSB', 'Mark', 16, 9)).toMatch(/^\[Early on the first day of the week/);
+    expect(text('CSB', 'Mark', 16, 20)).toMatch(/signs\.\]$/);
   });
 });

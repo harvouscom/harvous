@@ -9,6 +9,8 @@
  *   POST /api/own-account/password/remove
  *   POST /api/own-account/passkeys/rename|remove  (adding one is Better Auth's /api/auth/passkey/*)
  *   POST /api/own-account/devices/sign-out
+ *   POST /api/own-account/photo            — a picture, as a form with `file`
+ *   POST /api/own-account/photo/remove
  *
  * A session lasts a year, so being signed in is not enough to change how an account is signed in to.
  * Those changes need a sign-in within the hour, and answer SIGN_IN_AGAIN without one. The app then
@@ -22,7 +24,7 @@ import { isBetterAuthEnabled } from '../auth/config';
 const app = new Hono();
 const HOUR = 60 * 60_000;
 
-const no = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 503, code: string) =>
+const no = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503, code: string) =>
   c.json({ error: code, code }, status);
 
 /** Who is asking, straight from the session. Never a Clerk one: those accounts change things in Clerk. */
@@ -210,6 +212,30 @@ change('/passkeys/remove', { recent: true, body: z.object({ id: z.string() }) },
 // Signing a device out only ever closes a door, so it asks nothing more.
 change('/devices/sign-out', { recent: false, body: z.object({ id: z.string() }) }, async (c, { user }, { id }) => {
   await db.delete(AuthSessions).where(and(eq(AuthSessions.userId, user.id), eq(AuthSessions.id, id)));
+  return done(c);
+});
+
+app.post('/api/own-account/photo', async (c) => {
+  if (!isBetterAuthEnabled()) return no(c, 404, 'NOT_FOUND');
+  c.header('Cache-Control', 'no-store');
+  const asker = await whoAsks(c);
+  if (!asker) return no(c, 401, 'SIGNED_OUT');
+  const { takeAttempt } = await import('../auth/better-auth');
+  if (!takeAttempt('/own-account/photo', asker.user.id)) return no(c, 429, 'TOO_MANY');
+  const { PHOTO_MAX_BYTES, savePhoto } = await import('../auth/own-photo');
+  // Said before it is read, with room for the form around the file.
+  if (Number(c.req.header('content-length') ?? 0) > PHOTO_MAX_BYTES + 10_000) return no(c, 413, 'PHOTO_TOO_BIG');
+  const file = (await c.req.formData().catch(() => null))?.get('file');
+  if (!file || typeof file === 'string' || file.size === 0) return no(c, 400, 'NOT_A_PICTURE');
+  if (file.size > PHOTO_MAX_BYTES) return no(c, 413, 'PHOTO_TOO_BIG');
+  const answer = await savePhoto(asker.user.id, Buffer.from(await file.arrayBuffer()));
+  if (answer === 'not-a-picture') return no(c, 400, 'NOT_A_PICTURE');
+  return answer === 'ok' ? done(c) : no(c, 503, 'PHOTO_NOT_SAVED');
+});
+
+change('/photo/remove', { recent: false, body: nothing }, async (c, { user }) => {
+  const { removePhoto } = await import('../auth/own-photo');
+  await removePhoto(user.id);
   return done(c);
 });
 

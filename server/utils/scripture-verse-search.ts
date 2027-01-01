@@ -16,6 +16,7 @@ import { DEUTEROCANON_TRANSLATIONS } from '@/data/translations';
 import { getTranslation, isWithheldTranslation } from '@/data/translations';
 import { MIN_SEARCH_QUERY_LENGTH } from '@/utils/search-query';
 import { VERSE_MATCH_END, VERSE_MATCH_START } from '@/utils/verse-search-snippet';
+import { cleanVerseText } from '@/utils/strip-footnote-markers';
 
 export const VERSE_SEARCH_DEFAULT_LIMIT = 20;
 export const VERSE_SEARCH_MAX_LIMIT = 25;
@@ -170,7 +171,7 @@ export async function searchBibleVerses(params: {
       chapter: row.chapter,
       verse: row.verse,
       reference: verseReference(row.book, row.chapter, row.verse),
-      snippet: row.snippet,
+      snippet: cleanVerseText(row.snippet, translation),
       translation,
     })),
   };

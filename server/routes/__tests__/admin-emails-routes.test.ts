@@ -1,4 +1,4 @@
-/** Admin › Emails: only an admin gets in, and nothing here can email anyone but that admin. */
+/** Admin › Emails: only an admin gets in, and the list is reached only through the sender. */
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +48,8 @@ describe('admin emails', () => {
     ['PUT', '/e1'],
     ['DELETE', '/e1'],
     ['POST', '/e1/test'],
+    ['POST', '/e1/send'],
+    ['POST', '/e1/stop'],
   ])('%s /api/admin/emails%s refuses anyone who isn’t an admin', async (method, path) => {
     expect((await send(method, path, method === 'GET' ? undefined : good)).status).toBe(401);
   });
@@ -95,6 +97,14 @@ describe('admin emails', () => {
     state.reads = [[{ ...EMAIL_STARTERS[1], subject: '' }]];
     expect((await send('POST', '/e1/test')).status).toBe(400);
     expect(state.sent).toEqual([]);
+  });
+
+  it('won’t send to the list without the count that was approved, or before it’s set up', async () => {
+    state.admin = true;
+    expect((await send('POST', '/e1/send', { version: 1 })).status).toBe(400);
+    state.reads = [[{ ...EMAIL_STARTERS[1], id: 'e1', status: 'draft', version: 1 }]];
+    const res = await send('POST', '/e1/send', { version: 1, people: 3 });
+    expect([res.status, (await res.json()).code]).toEqual([503, 'NOT_SET_UP']);
   });
 
   it('sends in one place only, to the signed-in admin', () => {

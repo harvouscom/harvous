@@ -8,14 +8,18 @@ import { useHarvousAdminCheck } from './useVotdPreview';
 
 export type AdminEmailRow = {
   id: string;
-  status: 'draft' | 'sent';
+  status: 'draft' | 'preparing' | 'scheduled' | 'sent';
   subject: string;
   picture: string;
   sentAt: string | null;
   sentTo: number | null;
+  sendAt: string | null;
+  opens: number;
+  presses: number;
+  cameBack: number | null;
   updatedAt: string;
 };
-export type AdminEmail = AdminEmailRow & EmailDraft & { version: number };
+export type AdminEmail = AdminEmailRow & EmailDraft & { version: number; away: number | null; problem: string | null; stopped: boolean };
 export type EmailAudience = {
   /** How many the chosen settings reach, out of everyone who may be emailed. */
   reached: number;
@@ -24,9 +28,13 @@ export type EmailAudience = {
   bounced: number;
   children: number;
   address: string;
+  /** Why this server can't email the list yet. */
+  notReady: string | null;
   tags: string[];
 };
 export type EmailPerson = { id: string; name: string; email: string; values: EmailTagValues };
+
+export const EMAIL_STATE = { draft: 'Draft', preparing: 'Getting ready', scheduled: 'Scheduled', sent: 'Sent' } as const;
 
 const KEY = ['admin', 'emails'] as const;
 const path = (id: string) => `/api/admin/emails/${encodeURIComponent(id)}`;
@@ -58,7 +66,7 @@ export function useEmailPeople(q: string) {
   });
 }
 
-/** Read fresh each time it's opened and never refetched under the writer: the editor holds the words from then on. */
+/** Read fresh each time it's opened and never refetched under the writer: the editor holds the words from then on. Once approved it's watched until it has gone. */
 export function useAdminEmail(id: string) {
   const admin = useHarvousAdminCheck();
   return useQuery({
@@ -69,6 +77,7 @@ export function useAdminEmail(id: string) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    refetchInterval: ({ state }) => (state.data?.status === 'preparing' ? 2000 : state.data?.status === 'scheduled' ? 30_000 : false),
   });
 }
 
@@ -87,6 +96,24 @@ export function useDeleteEmail() {
     mutationFn: (id: string) => api.delete<{ ok: true }>(path(id)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] }),
   });
+}
+
+/** Send it to the list, or stop it. The answer is the email as it now stands. */
+export function useEmailSending(id: string) {
+  const queryClient = useQueryClient();
+  const done = {
+    onSuccess: (email: AdminEmail) => {
+      queryClient.setQueryData([...KEY, 'one', id], email);
+      void queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] });
+    },
+    // Who it goes to, or how far it got, may be what changed.
+    onError: () => void queryClient.invalidateQueries({ queryKey: [...KEY, 'audience'] }),
+  };
+  const post = (what: string, body?: unknown) => api.post<{ email: AdminEmail }>(`${path(id)}/${what}`, body).then((r) => r.email);
+  return {
+    send: useMutation({ mutationFn: (approved: { version: number; people: number }) => post('send', approved), ...done }),
+    stop: useMutation({ mutationFn: () => post('stop'), ...done }),
+  };
 }
 
 export const saveEmail = (id: string, draft: EmailDraft & { version: number }) => api.put<{ version: number }>(path(id), draft);
