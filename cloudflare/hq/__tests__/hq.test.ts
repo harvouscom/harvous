@@ -2,6 +2,7 @@
 import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { changes } from '../review';
 import worker, { HqRoom } from '../worker';
 import { signedBySlack } from '../slack';
 import { emailHtml, emailText, fromHtml, fromRichText, withoutQuoted } from '../words';
@@ -12,6 +13,7 @@ const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 
 const SECRET = 'shh';
 const CHANNEL = 'C1';
+const MAP_CHANNEL = 'C2';
 const NOW = Date.parse('2026-12-28T16:00:00Z');
 
 let calls: { method: string; body: any }[];
@@ -22,7 +24,10 @@ let tickets: any[];
 let requests: any[];
 let edits: any[];
 let approveAnswer: () => Response;
-let mapAnswer: () => Response;
+let moved: any[];
+let churches: any[];
+let viewClosed: boolean;
+let mapAnswer: (path: string, body: any) => Response;
 let slackDown: boolean;
 let sendFails: Error | null;
 let env: any;
@@ -56,6 +61,10 @@ function slackApi(method: string, body: any): any {
       return { ok: true, user: { name: 'x', profile: { real_name: body.user === 'U1' ? 'Derek' : 'Stranger', email: body.user === 'U1' ? 'Me@Team.test' : 'no@else.test' } } };
     case 'files.getUploadURLExternal':
       return { ok: true, upload_url: 'https://files.slack.com/upload/1', file_id: 'F1' };
+    case 'views.open':
+      return { ok: true, view: { id: 'V9' } };
+    case 'views.update':
+      return viewClosed ? { ok: false, error: 'not_found' } : { ok: true };
     default:
       return { ok: true };
   }
@@ -64,6 +73,7 @@ function slackApi(method: string, body: any): any {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   calls = []; harvous = []; mapCalls = []; sent = []; tickets = []; requests = []; edits = []; waits = [];
+  moved = []; churches = []; viewClosed = false;
   ts = 1000; slackDown = false; sendFails = null;
   approveAnswer = () => Response.json({ success: true });
   mapAnswer = () => Response.json({ success: true });
@@ -104,7 +114,7 @@ beforeEach(() => {
   const sql = memory();
   env = {
     SLACK_BOT_TOKEN: 'xoxb', SLACK_SIGNING_SECRET: SECRET, SLACK_CHANNEL: CHANNEL, HQ_TEAM: 'me@team.test',
-    HARVOUS_ADMIN_SECRET: 'admin', HMC_MODERATOR_KEY: 'mod',
+    HARVOUS_ADMIN_SECRET: 'admin', HMC_CHANNEL: MAP_CHANNEL,
     HARVOUS_API: 'https://harvous.fly.dev', HARVOUS_APP: 'https://app.harvous.com', HMC_SITE: 'https://heresmychurch.com',
     MAILBOXES: {
       'derek@harvous.com': { product: 'harvous' },
@@ -119,10 +129,10 @@ beforeEach(() => {
     },
     HMC_API: {
       fetch: async (url: string, init: any) => {
-        const path = new URL(url).pathname.replace('/moderate/', '');
-        if (init.headers['x-moderator-key'] !== 'mod') return Response.json({ error: 'Unauthorized' }, { status: 401 });
-        mapCalls.push({ path, body: init.body ? JSON.parse(init.body) : undefined });
-        return path === 'pending' ? Response.json({ pendingSuggestions: edits, pendingChurches: [] }) : mapAnswer();
+        const path = new URL(url).pathname.replace('/moderate/', '') + new URL(url).search;
+        const body = init.body ? JSON.parse(init.body) : undefined;
+        mapCalls.push({ path, body });
+        return path === 'pending' ? Response.json({ pendingSuggestions: edits, pendingChurches: churches, pendingReverifyChurches: moved }) : mapAnswer(path, body);
       },
     },
   };
@@ -142,8 +152,8 @@ async function slack(path: string, body: string, secret = SECRET): Promise<any> 
   const text = await res.text();
   return { status: res.status, body: text ? (text.startsWith('{') ? JSON.parse(text) : text) : null };
 }
-const command = (text: string, user = 'U1', name = '/hq') =>
-  slack('command', new URLSearchParams({ command: name, text, user_id: user, channel_id: CHANNEL, trigger_id: 'T', response_url: 'https://hooks.slack.com/x' }).toString());
+const command = (text: string, user = 'U1', name = '/hq', channel = CHANNEL) =>
+  slack('command', new URLSearchParams({ command: name, text, user_id: user, channel_id: channel, trigger_id: 'T', response_url: 'https://hooks.slack.com/x' }).toString());
 const interact = (payload: any) => slack('interactive', new URLSearchParams({ payload: JSON.stringify({ user: { id: 'U1' }, trigger_id: 'T', response_url: 'https://hooks.slack.com/x', ...payload }) }).toString());
 const press = (action_id: string, value: string, whisper = false) =>
   interact({ type: 'block_actions', actions: [{ action_id, value }], channel: { id: CHANNEL }, container: { is_ephemeral: whisper, message_ts: '1.1' } });
@@ -258,7 +268,8 @@ describe('mail', () => {
   it("answers for Here's My Church from its own sender, with replies to its address", async () => {
     await receive({}, 'Hi', 'hmc@harvous.com');
     expect(words(of('chat.postMessage')[0])).toContain("Here's My Church");
-    await say('Hello', '1001.000100');
+    expect(of('chat.postMessage')[0].channel).toBe(MAP_CHANNEL);
+    await say('Hello', '1001.000100', { channel: MAP_CHANNEL });
     expect(sent[0]).toMatchObject({ from: { email: 'updates@mail.heresmychurch.com' }, replyTo: 'hey@heresmychurch.com' });
   });
   it('never loses mail Slack could not take, and takes it on a second try', async () => {
@@ -413,6 +424,165 @@ describe("Here's My Church's map", () => {
     edits.push(edit(4, { field: 'reportClosed', proposedValue: 'true' }));
     await tick(30);
     expect(words(of('chat.postMessage').at(-1))).toContain('Take it off the map?');
+  });
+  it('keeps to its own channel, where /hq is about the map', async () => {
+    edits.push(edit(3));
+    await tick(30);
+    expect(of('chat.postMessage').map((m) => m.channel)).toEqual([MAP_CHANNEL, MAP_CHANNEL]);
+    await command('', 'U1', '/hq', MAP_CHANNEL);
+    expect(words(of('chat.postEphemeral').at(-1))).toContain('Review (3)');
+    mapAnswer = () => Response.json({ results: [{ id: 'TX-9', name: 'Grace Church', city: 'Austin', state: 'TX' }] });
+    await command('grace austin', 'U1', '/hq', MAP_CHANNEL);
+    expect(mapCalls.at(-1)?.path).toContain('/churches/search?limit=8&q=grace%20austin');
+    expect(words(of('chat.postEphemeral').at(-1))).toContain('map.show');
+    await command('map add Grace Church');
+    expect(of('views.open').at(-1).view).toMatchObject({ callback_id: 'map_add' });
+    expect(words(of('views.open').at(-1))).toContain('"initial_value":"Grace Church"');
+  });
+});
+
+const CHURCH = {
+  id: 'community-TX-9', shortId: '99999999', country: 'us', state: 'TX', lat: 30.1, lng: -97.2,
+  fields: {
+    name: 'Grace Church', address: JSON.stringify({ address: '1 Main St', city: 'Austin', state: 'TX', postcode: '78701', lat: 30.1, lng: -97.2 }),
+    phone: '512-555-0100', website: 'https://grace.org', email: '', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', pastorName: '', languages: 'English', ministries: '',
+  },
+};
+const FORM = { name: 'Grace Church', street: '1 Main St', city: 'Austin', postcode: '78701', pin: '30.1, -97.2', denomination: 'Baptist', serviceTimes: 'Sunday 9:00 AM', phone: '512-555-0100', website: 'https://grace.org', email: '', pastorName: '', languages: 'English', ministries: '' };
+let hash = 0;
+const send = (callback_id: string, meta: any, typed: Record<string, string>, id = 'V9') =>
+  interact({
+    type: 'view_submission',
+    view: {
+      id, callback_id, hash: `h${++hash}`, private_metadata: JSON.stringify({ place: { channel: MAP_CHANNEL, user: 'U1', ts: '', responseUrl: '', whisper: false }, ...meta }),
+      state: { values: Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, { value: k === 'reason' ? { selected_option: { value: v } } : { value: v || null } }])) },
+    },
+  });
+
+describe('reviewing churches from Slack', () => {
+  const church = (fields = {}) => ({ ...CHURCH, fields: { ...CHURCH.fields, ...fields } });
+  const window = () => of('views.update').at(-1).view;
+
+  it('edits a church: sends only what changed, posts it, and undoes it', async () => {
+    mapAnswer = (path) => (path === 'church/edit' ? Response.json({ success: true, church: church({ phone: '1' }), before: { phone: '512-555-0100' }, after: { phone: '1' }, errors: [] }) : Response.json({ church: church() }));
+    await press('map.edit', CHURCH.id);
+    expect(window().callback_id).toBe('map_edit');
+    expect(words(window())).toContain('512-555-0100');
+    const answer = await send('map_edit', { church: CHURCH.id }, { ...FORM, phone: '1' });
+    expect(answer.body.response_action).toBe('update');
+    expect(mapCalls.at(-1)).toEqual({ path: 'church/edit', body: { churchId: CHURCH.id, fields: { phone: '1' }, was: { phone: '512-555-0100' } } });
+    expect(words(window())).toContain('Saved');
+    const post = of('chat.postMessage').at(-1);
+    expect(post.channel).toBe(MAP_CHANNEL);
+    expect(words(post)).toContain('512-555-0100 → *1*');
+
+    const undo = post.blocks.at(-1).elements.find((e: any) => e.action_id === 'map.undo');
+    await press('map.undo', undo.value);
+    expect(mapCalls.at(-1)?.body).toEqual({ churchId: CHURCH.id, fields: { phone: '512-555-0100' }, was: { phone: '1' } });
+    expect(words(of('chat.update').at(-1))).toContain('Undone by Derek');
+  });
+
+  it('keeps what was typed when the church changed meanwhile, even in a closed window', async () => {
+    mapAnswer = (path) => (path === 'church/edit' ? Response.json({ error: 'Changed' }, { status: 409 }) : Response.json({ church: church({ phone: '2' }) }));
+    await press('map.edit', CHURCH.id);
+    await send('map_edit', { church: CHURCH.id }, { ...FORM, phone: '1' });
+    expect(words(window())).toContain('Somebody changed this church');
+    expect(words(window())).toContain('"initial_value":"1"');
+    viewClosed = true;
+    await send('map_edit', { church: CHURCH.id }, { ...FORM, phone: '1' });
+    expect(words(of('chat.postEphemeral').at(-1))).toContain('Nothing was saved');
+  });
+
+  it('places the pin again for a new street, and not for a new postcode', () => {
+    const at = (typed: any) => JSON.parse(changes(CHURCH as any, { ...FORM, ...typed }).fields.address);
+    expect(at({ postcode: '78702' })).toMatchObject({ postcode: '78702', lat: 30.1, lng: -97.2, state: 'TX' });
+    expect(at({ street: '2 Oak St' }).lat).toBeUndefined();
+    expect(at({ street: '2 Oak St', pin: '30.5, -97.5' })).toMatchObject({ lat: 30.5, lng: -97.5 });
+    expect(changes(CHURCH as any, FORM).fields).toEqual({});
+  });
+
+  it('adds a church, asking first when one like it is there', async () => {
+    mapAnswer = (_path, body) => (body.confirmAdd ? Response.json({ success: true, church: church() }) : Response.json({ similar: [{ id: 'TX-1', name: 'Grace Chapel', city: 'Austin', state: 'TX' }] }));
+    const typed = { ...FORM, state: 'TX', pin: '' };
+    expect((await send('map_add', {}, { ...typed, pin: 'over there' })).body.errors).toHaveProperty('pin');
+    await send('map_add', {}, typed);
+    expect(window().callback_id).toBe('map_add_anyway');
+    expect(words(window())).toContain('Grace Chapel');
+    expect(of('chat.postMessage')).toHaveLength(0);
+    await send('map_add_anyway', {}, {});
+    expect(mapCalls.at(-1)?.body).toMatchObject({ name: 'Grace Church', address: '1 Main St', city: 'Austin', confirmAdd: true });
+    expect(words(of('chat.postMessage').at(-1))).toContain('Derek added');
+  });
+
+  it('corrects an edit before approving it', async () => {
+    edits = [edit(1)];
+    await tick();
+    mapAnswer = () => Response.json({ success: true, before: '444', after: '556' });
+    await press('map.fix', 'map_edit:TX-1|phone', true);
+    expect(of('views.open').at(-1).view.callback_id).toBe('map_fix');
+    await send('map_fix', { item: 'map_edit:TX-1|phone' }, { value: '556' });
+    expect(mapCalls.at(-1)).toEqual({ path: 'approve/suggestion', body: { churchId: 'TX-1', field: 'phone', value: '556', reviewVersion: 'v1' } });
+    await press('map.undo', 'map_edit:TX-1|phone');
+    expect(mapCalls.at(-1)?.body).toEqual({ churchId: 'TX-1', fields: { phone: '444' }, was: { phone: '556' } });
+  });
+
+  it('corrects a new church as it joins the map', async () => {
+    churches = [{ id: 'community-TX-5', name: 'Hope', address: '1 Main St', city: 'Austin', state: 'TX', lat: 30, lng: -97 }];
+    await tick();
+    mapAnswer = (path) => Response.json(path === 'church/edit' ? { success: true, church: church({ name: 'Hope Church' }), before: { name: 'Hope' }, after: { name: 'Hope Church' }, errors: [] } : { success: true });
+    await press('map.fix', 'map_church:community-TX-5');
+    const boxes = { ...FORM, name: 'Hope Church', postcode: '', pin: '30, -97', denomination: '', serviceTimes: '', phone: '', website: '', languages: '' };
+    await send('map_edit', { item: 'map_church:community-TX-5' }, boxes);
+    expect(mapCalls.slice(-2)).toEqual([
+      { path: 'approve/church', body: { churchId: 'community-TX-5' } },
+      { path: 'church/edit', body: { churchId: 'community-TX-5', fields: { name: 'Hope Church' } } },
+    ]);
+  });
+
+  it('takes a church off the map with a reason, and puts it back', async () => {
+    mapAnswer = () => Response.json({ success: true, church: church() });
+    await press('map.hide', JSON.stringify([CHURCH.id, 'Grace Church']));
+    expect((await send('map_hide', { church: CHURCH.id }, {})).body.errors).toHaveProperty('reason');
+    await send('map_hide', { church: CHURCH.id }, { reason: 'reportClosed' });
+    expect(mapCalls.at(-1)).toEqual({ path: 'church/hide', body: { churchId: CHURCH.id, reason: 'reportClosed' } });
+    expect(words(of('chat.postMessage').at(-1))).toContain('Put back');
+    await press('map.restore', CHURCH.id);
+    expect(mapCalls.at(-2)).toEqual({ path: 'restore', body: { churchId: CHURCH.id } });
+  });
+
+  it('lets a rejected edit through after all', async () => {
+    edits = [edit(1)];
+    await tick();
+    await press('map.reject', 'map_edit:TX-1|phone');
+    mapAnswer = () => Response.json({ success: true, church: church(), before: { phone: '444' }, after: { phone: '555' }, errors: [] });
+    await press('map.apply', 'map_edit:TX-1|phone');
+    expect(mapCalls.at(-1)).toEqual({ path: 'church/edit', body: { churchId: 'TX-1', fields: { phone: '555' } } });
+  });
+
+  it('shows details, history, what their website says, and both sides of a duplicate', async () => {
+    edits = [edit(1), edit(2, { field: 'reportDuplicate', proposedValue: 'TX-3' })];
+    moved = [{ churchId: 'TX-7', name: 'Old Hall', address: '9 Elm', city: 'Waco', state: 'TX' }];
+    await tick();
+    const said = () => words(of('chat.postEphemeral').at(-1));
+    mapAnswer = (path) =>
+      Response.json(
+        path === 'evidence' ? { evidence: { verdict: 'contradicted', reason: 'Another number', quote: 'Call 777', sourceUrl: 'https://grace.org' } }
+        : path.startsWith('/audit') ? { entries: [{ action: 'field_updated', field: 'phone', old_value: '1', new_value: '2', actor_type: 'ip', created_at: '2026-12-01T00:00:00Z' }] }
+        : path === 'hidden' ? { hidden: [{ churchId: 'TX-8', name: 'Gone', city: 'Waco', state: 'TX', reason: 'reportClosed', hiddenAt: NOW }] }
+        : { church: church() },
+      );
+    await press('map.show', CHURCH.id);
+    expect(said()).toContain('Baptist');
+    await press('map.history', CHURCH.id);
+    expect(said()).toContain('a visitor: Phone: 1 → 2');
+    await press('map.check', 'map_edit:TX-1|phone');
+    expect(said()).toContain('something else');
+    await press('map.compare', 'map_edit:TX-2|reportDuplicate');
+    expect(said()).toContain('Said to be the same church');
+    await command('map hidden');
+    expect(said()).toContain('Closed, or doesn’t exist');
+    await press('item.show', 'map_moved:TX-7');
+    expect(words(calls.at(-1))).toContain('moved away from here');
   });
 });
 

@@ -1,4 +1,5 @@
-import type { ChurchRequest, MapEdit, NewChurch, Problem, Ticket } from './apps';
+import type { ChurchRequest, Problem, Ticket } from './apps';
+import { mapLine, mapPost } from './mapposts';
 import type { ItemKind, ItemRow, ThreadRow } from './store';
 import type { Block, Env, InboundMail, Member, Product, SlackMessage } from './types';
 import { clip, oneLine, plain } from './words';
@@ -192,112 +193,15 @@ function church(item: ItemRow, env: Env): SlackMessage {
   };
 }
 
-const FIELD: Record<string, string> = {
-  name: 'Name', website: 'Website', address: 'Address', attendance: 'Attendance', denomination: 'Denomination', serviceTimes: 'Service times',
-  languages: 'Languages', ministries: 'Ministries', pastorName: 'Pastor', phone: 'Phone', email: 'Email', homeCampusId: 'Main campus',
-  reportClosed: 'Closed, or doesn’t exist', reportDuplicate: 'Duplicate of another church', reportOutOfScope: 'Out of scope', reportRelocated: 'Moved',
-};
-const ENGINE: Record<string, string> = { approve: 'approve', reject: 'reject', hide: 'hide it', wait: 'wait', escalate: 'ask a person' };
-/** Approving one of these takes the church off the map (it can be restored from the review page). */
-const REMOVES = new Set(['reportClosed', 'reportDuplicate', 'reportOutOfScope']);
-
-export function mapValue(value: unknown): string {
-  const text = Array.isArray(value) ? value.join(', ') : String(value ?? '');
-  if (text.trim().startsWith('{')) {
-    try {
-      const a = JSON.parse(text);
-      return [a.address, a.city, a.state].filter(Boolean).join(', ') || text;
-    } catch {
-      // Not an address after all: show it as it came.
-    }
-  }
-  return text;
-}
-
-const churchUrl = (env: Env, id: string, state?: string, shortId?: string) =>
-  // community-CC-REGION-… and CC-REGION-… ids are abroad; the review page finds any church, so only build what is certain.
-  shortId && state && /^[A-Z]{2}$/.test(state) && /^(community-)?[A-Z]{2}-\d/.test(id) ? `${env.HMC_SITE}/US/${state}/${shortId}` : `${env.HMC_SITE}/review`;
-
-function mapButtons(item: ItemRow, approve: string, confirm: Confirm | undefined, url: string, walking: boolean): Block {
-  return actions(
-    item.open && button(approve, 'map.approve', item.key, { primary: true, confirm }),
-    item.open &&
-      button('Reject', 'map.reject', item.key, item.kind === 'map_church' ? { confirm: { title: 'Reject this church?', text: 'It won’t go on the map, and this can’t be undone here.', yes: 'Reject church' } } : {}),
-    walking && button('Skip', 'map.next', item.key),
-    link(url.endsWith('/review') ? 'Open review' : 'Open church', url),
-  );
-}
-
-function mapChurch(item: ItemRow, env: Env, walking: boolean): SlackMessage {
-  const c: NewChurch = item.data;
-  return {
-    text: `New church on the map: ${plain(c.name)}`,
-    blocks: [
-      section(
-        line(
-          [
-            `:round_pushpin: *${plain(c.name)}*, a new church for the map`,
-            plain(line([c.address, c.city, c.state], ', ')),
-            plain(line([c.denomination, c.serviceTimes && clip(mapValue(c.serviceTimes), 300)])),
-            c.website && plain(c.website),
-          ],
-          '\n',
-        ),
-      ),
-      context(line([PRODUCT.hmc, item.open ? 'Waiting for review' : plain(item.note ?? 'Reviewed')])),
-      mapButtons(item, 'Add to map', undefined, `${env.HMC_SITE}/review`, walking),
-    ],
-  };
-}
-
-function mapEdit(item: ItemRow, env: Env, walking: boolean): SlackMessage {
-  const e: MapEdit = item.data;
-  const field = FIELD[e.field] ?? e.field;
-  const report = e.field.startsWith('report');
-  const name = e.churchName || e.churchId;
-  const removes = REMOVES.has(e.field);
-  const proposed = clip(mapValue(e.proposedValue), 1200);
-  const current = clip(mapValue(e.currentValue), 600);
-  return {
-    text: `Map edit: ${plain(name)}, ${field}`,
-    blocks: [
-      section(
-        line(
-          [
-            `${report ? ':triangular_flag_on_post:' : ':pencil2:'} *${plain(name)}*${e.churchCity ? `, ${plain(line([e.churchCity, e.churchState], ', '))}` : ''}`,
-            report && e.field !== 'reportRelocated' ? `Reported: *${field}*` : `*${field}*`,
-            !report && current && `Now: ${plain(current)}`,
-            e.field === 'reportRelocated' || !report ? `${report ? 'New address' : 'Change to'}: ${plain(proposed)}` : proposed && !/^(true|1|yes)$/i.test(proposed) ? `> ${plain(oneLine(proposed))}` : null,
-          ],
-          '\n',
-        ),
-      ),
-      context(
-        line([
-          PRODUCT.hmc,
-          item.open ? 'Waiting for review' : plain(item.note ?? 'Reviewed'),
-          e.votes && e.votes > 1 && `${e.votes} people said so`,
-          e.engine?.outcome && ENGINE[e.engine.outcome] && `The checker would ${ENGINE[e.engine.outcome]}`,
-        ]),
-      ),
-      mapButtons(
-        item,
-        removes ? 'Take off map' : 'Approve edit',
-        removes ? { title: 'Take it off the map?', text: `${name} disappears from the map. It can be put back from the review page.`, yes: 'Take off map' } : undefined,
-        churchUrl(env, e.churchId, e.churchState, e.churchShortId),
-        walking,
-      ),
-    ],
-  };
-}
-
 /** One item's post. `walking` is the /hq map answer, which moves to the next one. */
 export function itemPost(item: ItemRow, env: Env, walking = false): SlackMessage {
   const draw: Record<ItemKind, () => SlackMessage> = {
     ticket: () => ticket(item, env),
     church: () => church(item, env),
-    map_church: () => mapChurch(item, env, walking),
-    map_edit: () => mapEdit(item, env, walking),
+    map_church: () => mapPost(item, env, walking),
+    map_edit: () => mapPost(item, env, walking),
+    map_moved: () => mapPost(item, env, walking),
+    map_change: () => mapPost(item, env, walking),
   };
   return draw[item.kind]();
 }
@@ -309,10 +213,8 @@ export function itemLine(item: ItemRow): string {
       return `:speech_balloon: ${ticketRef(d)} ${plain(d.userName || d.userEmail || 'Someone')}: ${plain(clip(oneLine(d.message ?? ''), 90))}`;
     case 'church':
       return `:church: ${plain(d.name)}${d.applicantName ? `, ${plain(d.applicantName)}` : ''}`;
-    case 'map_church':
-      return `:round_pushpin: ${plain(d.name)}${d.city ? `, ${plain(d.city)}` : ''}`;
-    case 'map_edit':
-      return `:pencil2: ${plain(d.churchName || d.churchId)}: ${FIELD[d.field] ?? plain(d.field)}`;
+    default:
+      return `:round_pushpin: ${mapLine(item)}`;
   }
 }
 
@@ -405,7 +307,7 @@ export function menu(counts: { tickets: number; churches: number; map: number; m
 
 // ── Forms ──
 
-const input = (id: string, label: string, element: Block, optional = false): Block => ({
+export const input = (id: string, label: string, element: Block, optional = false): Block => ({
   type: 'input',
   block_id: id,
   optional,
@@ -413,7 +315,7 @@ const input = (id: string, label: string, element: Block, optional = false): Blo
   element: { action_id: 'value', ...element },
 });
 
-const modal = (callback: string, title: string, submit: string, meta: unknown, blocks: Block[]) => ({
+export const modal = (callback: string, title: string, submit: string, meta: unknown, blocks: Block[]) => ({
   type: 'modal',
   callback_id: callback,
   private_metadata: JSON.stringify(meta),
