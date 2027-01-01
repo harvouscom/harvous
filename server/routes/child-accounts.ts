@@ -9,6 +9,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
 import { createClerkClient } from '@clerk/backend';
+import { ownPerson } from '../auth/people';
 import { and, eq, gt, desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client';
@@ -140,13 +141,10 @@ route.get(`${base}/status`, requireAuth, async (c) => {
   }
 });
 
-/** The parent's proven address, from whichever sign-in they used. */
-async function confirmedEmail({ userId, source }: { userId: string; source?: string }): Promise<string | undefined> {
-  if (source === 'harvous') {
-    const { findAuthUserById } = await import('../auth/clerk-people');
-    const user = await findAuthUserById(userId);
-    return user?.emailVerified ? user.email : undefined;
-  }
+/** The parent's proven address. */
+async function confirmedEmail(userId: string): Promise<string | undefined> {
+  const own = await ownPerson(userId);
+  if (own) return own.email ?? undefined;
   const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY! });
   const user = await clerk.users.getUser(userId);
   return user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId && e.verification?.status === 'verified')?.emailAddress;
@@ -157,7 +155,7 @@ route.post(`${base}/verification`, requireAuth, async (c) => {
   if (!await canEnrollChild(parentId(c))) return c.json(needsPlus, 402);
   if (!await isFamilyParent(parentId(c))) return c.json(needsFamily, 409);
   const input = z.object({ location: z.literal('US') }).strict().parse(await c.req.json());
-  const email = await confirmedEmail(getAuthenticatedAuth(c));
+  const email = await confirmedEmail(parentId(c));
   if (!email) throw new HTTPException(403, { message: 'Verify your account email before setting up a child account.' });
   const id = crypto.randomUUID();
   await db.transaction(async (tx) => {

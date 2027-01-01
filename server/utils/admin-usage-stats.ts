@@ -4,6 +4,7 @@
  */
 
 import { createClerkClient } from '@clerk/backend';
+import { countPeople } from '../auth/people';
 import {
   db,
   Notes,
@@ -194,9 +195,9 @@ async function fetchPaidAccountCounts(): Promise<{ paid: number; billing: number
   }
 }
 
-async function getClerkTotalUserCount(): Promise<number | null> {
+async function getTotalUserCount(): Promise<number | null> {
   const clerkSecretKey = process.env.CLERK_SECRET_KEY;
-  if (!clerkSecretKey) return null;
+  if (!clerkSecretKey) return countPeople(null);
   try {
     const clerkClient = createClerkClient({ secretKey: clerkSecretKey });
     const result = await Promise.race([
@@ -205,7 +206,7 @@ async function getClerkTotalUserCount(): Promise<number | null> {
         setTimeout(() => reject(new Error('clerk timeout')), 2500);
       }),
     ]);
-    return result.totalCount ?? 0;
+    return await countPeople(result.totalCount ?? 0);
   } catch {
     return null;
   }
@@ -883,7 +884,7 @@ export async function getUsageOverview(daysParam: number): Promise<UsageOverview
     studyThreadEntries,
     recallMetrics,
   ] = await runBounded([
-    () => getClerkTotalUserCount(),
+    () => getTotalUserCount(),
     () =>
       db.execute<{
         total_accounts: number;

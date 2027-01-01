@@ -14,3 +14,12 @@ export function isBetterAuthEnabled(env: NodeJS.ProcessEnv = process.env): boole
 export function hasOwnSessionCookie(cookieHeader: string | undefined): boolean {
   return /(?:^|;\s*)(?:__Secure-)?harvous\.session_token=/.test(cookieHeader ?? '');
 }
+
+/** Whether apps connect with our own sign-in. Only once the released app has it, or nobody could say yes. */
+export function isOwnConnectorSignIn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isBetterAuthEnabled(env) && env.CONNECTOR_SIGN_IN?.trim() === 'harvous';
+}
+
+/** Our sign-in's name as an authorization server. Apps compare it letter for letter. */
+export const connectIssuer = (env: NodeJS.ProcessEnv = process.env) =>
+  `${(env.PUBLIC_APP_ORIGIN?.trim() || 'https://app.harvous.com').replace(/\/+$/, '')}/api/auth`;

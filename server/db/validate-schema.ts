@@ -37,6 +37,27 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   AuthPasskeys: [
     'id', 'userId', 'name', 'publicKey', 'credentialID', 'counter', 'deviceType', 'backedUp', 'transports', 'aaguid', 'createdAt',
   ],
+  AuthConnectClients: [
+    'id', 'clientId', 'clientSecret', 'clientDiscoveryId', 'disabled', 'skipConsent', 'enableEndSession', 'subjectType', 'scopes', 'clientCredentialsScopes', 'userId', 'createdAt', 'updatedAt', 'name', 'uri', 'icon', 'contacts', 'tos', 'policy', 'softwareId', 'softwareVersion', 'softwareStatement', 'redirectUris', 'postLogoutRedirectUris', 'backchannelLogoutUri', 'backchannelLogoutSessionRequired', 'tokenEndpointAuthMethod', 'applicationType', 'jwks', 'jwksUri', 'grantTypes', 'responseTypes', 'requirePKCE', 'dpopBoundAccessTokens', 'referenceId', 'metadata',
+  ],
+  AuthConnectResources: [
+    'id', 'identifier', 'name', 'accessTokenTtl', 'refreshTokenTtl', 'signingAlgorithm', 'signingKeyId', 'allowedScopes', 'customClaims', 'dpopBoundAccessTokensRequired', 'disabled', 'createdAt', 'updatedAt', 'policyVersion', 'metadata',
+  ],
+  AuthConnectClientResources: [
+    'id', 'clientId', 'resourceId', 'metadata', 'createdAt',
+  ],
+  AuthConnectRefreshTokens: [
+    'id', 'token', 'clientId', 'sessionId', 'userId', 'referenceId', 'authorizationCodeId', 'resources', 'requestedUserInfoClaims', 'expiresAt', 'createdAt', 'revoked', 'rotatedAt', 'rotationReplayResponse', 'rotationReplayExpiresAt', 'authTime', 'confirmation', 'scopes',
+  ],
+  AuthConnectAccessTokens: [
+    'id', 'token', 'clientId', 'sessionId', 'userId', 'referenceId', 'authorizationCodeId', 'resources', 'requestedUserInfoClaims', 'refreshId', 'expiresAt', 'createdAt', 'revoked', 'confirmation', 'scopes',
+  ],
+  AuthConnectConsents: [
+    'id', 'clientId', 'userId', 'referenceId', 'resources', 'requestedUserInfoClaims', 'scopes', 'createdAt', 'updatedAt',
+  ],
+  AuthConnectAssertions: [
+    'id', 'expiresAt',
+  ],
   ChurchStaffRosters: ['orgId', 'source', 'createdAt'],
   ChurchStaff: ['id', 'orgId', 'userId', 'role', 'createdAt', 'updatedAt'],
   ChurchStaffInvites: [
@@ -429,6 +450,13 @@ async function main() {
     'AuthAccounts',
     'AuthVerifications',
     'AuthPasskeys',
+    'AuthConnectClients',
+    'AuthConnectResources',
+    'AuthConnectClientResources',
+    'AuthConnectRefreshTokens',
+    'AuthConnectAccessTokens',
+    'AuthConnectConsents',
+    'AuthConnectAssertions',
     'ChurchStaffRosters',
     'ChurchStaff',
     'ChurchStaffInvites',

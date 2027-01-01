@@ -156,6 +156,8 @@
     "test:family": "vitest run server/family/__tests__ spa/src/pages/family/__tests__"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@better-auth/passkey": "1.7.32",
     "@capacitor/android": "^8.1.0",
     "@capacitor/cli": "^8.1.0",

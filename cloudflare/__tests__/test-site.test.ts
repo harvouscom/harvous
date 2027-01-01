@@ -22,4 +22,13 @@ describe('the Worker', () => {
   it('serves live Harvous as before', async () => {
     expect(await (await get('/', '')).text()).toBe('the app');
   });
+
+  it('tells a connecting app about our sign-in, not the app’s own page', async () => {
+    const upstream = vi.fn(async (request: Request) => new Response(new URL(request.url).pathname));
+    vi.stubGlobal('fetch', upstream);
+    for (const path of ['/.well-known/oauth-authorization-server/api/auth', '/.well-known/openid-configuration/api/auth']) {
+      expect(await (await get(path, '')).text()).toBe(path);
+    }
+    expect(await (await get('/.well-known/other', '')).text()).toBe('the app');
+  });
 });

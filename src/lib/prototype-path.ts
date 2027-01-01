@@ -71,6 +71,7 @@ export function prototypeLogicalPath(pathname: string): string {
 const NON_PROTOTYPE_PREFIXES = [
   '/sign-in',
   '/sign-up',
+  '/connect',
   '/spaces/join',
   '/shared/',
   '/invitations/',

@@ -1,5 +1,6 @@
 /**
- * OAuth discovery for the Connector. Clerk is the authorization server; this API is only
+ * OAuth discovery for the Connector. Clerk is the authorization server, or our own sign-in once
+ * `CONNECTOR_SIGN_IN=harvous` (server/auth/connect.ts). With Clerk, this API is only
  * the protected resource, so all it publishes is where to go (RFC 9728) and, for older
  * clients that still look for authorization-server metadata on the resource's own origin,
  * a cached copy of Clerk's.
@@ -8,6 +9,7 @@
  * lines, and the published package's token verifier predates resource (audience) binding.
  */
 
+import { connectIssuer, isOwnConnectorSignIn } from '../auth/config';
 import { clerkPublishableKey, connectorResourceUrl } from './config';
 
 /** Clerk's Frontend API origin, encoded in the publishable key (`pk_live_<base64 host$>`). */
@@ -21,10 +23,11 @@ export function protectedResourceMetadata(
   publishableKey = clerkPublishableKey(),
   resourceUrl = connectorResourceUrl(),
 ) {
-  if (!publishableKey) return null;
+  const issuer = isOwnConnectorSignIn() ? connectIssuer() : publishableKey && clerkFrontendApiUrl(publishableKey);
+  if (!issuer) return null;
   return {
     resource: resourceUrl,
-    authorization_servers: [clerkFrontendApiUrl(publishableKey)],
+    authorization_servers: [issuer],
     bearer_methods_supported: ['header'],
     scopes_supported: ['profile', 'email'],
     resource_name: 'Harvous',

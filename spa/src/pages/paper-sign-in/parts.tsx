@@ -91,7 +91,7 @@ export function CodeBoxes({
   );
 }
 
-const line = {
+export const line = {
   fill: 'none',
   stroke: 'currentColor',
   strokeWidth: 1.9,

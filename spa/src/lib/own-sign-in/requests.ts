@@ -15,6 +15,7 @@ export type Problem =
   | 'offline'
   | 'not-a-picture'
   | 'too-big'
+  | 'old-link'
   | 'other';
 
 /** What went wrong, in words that say what to do next. Empty when there is nothing to say. */
@@ -32,6 +33,7 @@ const WORDS: Record<Problem, string> = {
   offline: 'You seem to be offline. Try again when you’re connected.',
   'not-a-picture': 'We couldn’t open that picture. Try another one.',
   'too-big': 'That picture is too big. Try one under 10 MB.',
+  'old-link': 'This link has run out. Go back to the app and connect again.',
   other: 'Something went wrong. Please try again.',
 };
 

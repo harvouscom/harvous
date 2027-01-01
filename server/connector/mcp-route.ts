@@ -4,8 +4,8 @@
  *
  *   POST /mcp                                     MCP Streamable HTTP, stateless, JSON responses
  *   GET|DELETE /mcp                               405 (no sessions, no standalone SSE stream)
- *   GET /.well-known/oauth-protected-resource[/mcp]   RFC 9728 metadata → Clerk
- *   GET /.well-known/oauth-authorization-server   Clerk's metadata, cached, for older clients
+ *   GET /.well-known/oauth-protected-resource[/mcp]   RFC 9728 metadata → who signs people in
+ *   GET /.well-known/oauth-authorization-server   Clerk's metadata, cached, for older clients; or our own
  *
  * Served at https://mcp.harvous.com (DNS straight to Fly; the Cloudflare Worker only fronts
  * app.harvous.com). Stateless by design: a fresh McpServer + transport per request, so any
@@ -22,6 +22,7 @@ import { SERVER_INSTRUCTIONS, serverInfo } from './config';
 import { CONNECTOR_ICON_PNG_BASE64 } from './icon';
 import { authenticateConnectorRequest, unauthorizedResponse, type ConnectorAuth } from './auth';
 import { hasConnectorAccess, notSubscribedMessage } from './access';
+import { isOwnConnectorSignIn } from '../auth/config';
 import { authorizationServerMetadata, protectedResourceMetadata } from './oauth-metadata';
 import { registerConnectorTools } from './tools';
 import { registerConnectorPrompts } from './prompts';
@@ -112,7 +113,16 @@ function serveProtectedResource(c: Context) {
 connector.get('/.well-known/oauth-protected-resource', serveProtectedResource);
 connector.get('/.well-known/oauth-protected-resource/mcp', serveProtectedResource);
 
+// Where apps look for our own sign-in, whose name ends in /api/auth. The Worker sends these here.
+for (const path of ['/.well-known/oauth-authorization-server/api/auth', '/.well-known/openid-configuration/api/auth']) {
+  connector.get(path, async (c) => {
+    if (!isOwnConnectorSignIn()) return c.json({ error: 'Not found' }, 404);
+    return (await import('../auth/connect')).connectServerMetadata(c.req.raw);
+  });
+}
+
 connector.get('/.well-known/oauth-authorization-server', async (c) => {
+  if (isOwnConnectorSignIn()) return (await import('../auth/connect')).connectServerMetadata(c.req.raw);
   try {
     const body = await authorizationServerMetadata();
     if (!body) return c.json({ error: 'Connector is not configured' }, 503);

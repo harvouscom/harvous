@@ -4,11 +4,12 @@
  *   POST /api/auth-move/session — swaps a live Clerk session for ours, asking the person nothing
  *   GET  /api/auth-move/live    — a two-minute token for opening a live-updates socket
  *   *    /api/auth/*            — Better Auth (codes, passkeys, passwords, sign-out)
+ *                             and, with CONNECTOR_SIGN_IN=harvous, apps connecting (auth/connect.ts)
  */
 import { Hono } from 'hono';
 import { getAuth } from '../middleware/auth';
 import { getClientIP } from '@/utils/rate-limit';
-import { isBetterAuthEnabled } from '../auth/config';
+import { isBetterAuthEnabled, isOwnConnectorSignIn } from '../auth/config';
 import { createLiveToken } from '../auth/live-token';
 
 const app = new Hono();
@@ -42,6 +43,11 @@ app.get('/api/auth-move/live', async (c) => {
   return c.json({ token: createLiveToken(auth.userId) });
 });
 
+app.get('/api/auth/.well-known/openid-configuration', async (c) => {
+  if (!isOwnConnectorSignIn()) return c.json(OFF, 404);
+  return (await import('../auth/connect')).connectServerMetadata(c.req.raw);
+});
+
 app.all('/api/auth/*', async (c) => {
   if (!isBetterAuthEnabled()) return c.json(OFF, 404);
   const { CLIENT_IP_HEADER, handleAuthRequest } = await import('../auth/better-auth');
@@ -49,7 +55,15 @@ app.all('/api/auth/*', async (c) => {
   headers.delete(CLIENT_IP_HEADER);
   const ip = getClientIP(c.req.raw);
   if (ip) headers.set(CLIENT_IP_HEADER, ip);
-  const response = await handleAuthRequest(new Request(c.req.raw, { headers }));
+  let request: Request | null = new Request(c.req.raw, { headers });
+  if (isOwnConnectorSignIn()) {
+    const { clearOldConnections, connectRequest } = await import('../auth/connect');
+    request = connectRequest(request);
+    if (!request) return c.json(OFF, 404);
+    void clearOldConnections().catch((error) => console.error('[auth] clearing old connections failed', error instanceof Error ? error.message : error));
+  }
+  let response = await handleAuthRequest(request);
+  if (isOwnConnectorSignIn()) response = (await import('../auth/connect')).connectAnswer(response);
   if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
   return response;
 });

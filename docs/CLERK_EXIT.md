@@ -9,6 +9,7 @@ off, so merging changes nothing for anyone using Harvous today.
 | Sign-in, server side (Better Auth) | `BETTER_AUTH=on` | Built, off |
 | Sign-in and new account screens, the Harvous 4 opening | `VITE_BETTER_AUTH=on`, when the app is built | Built, off |
 | Account settings: emails, passkeys, password, devices | same two settings | Built, off |
+| Connecting an app (Claude, ChatGPT, Cursor) | `CONNECTOR_SIGN_IN=harvous` | Built, off |
 
 ## Church staff lists
 
@@ -107,16 +108,45 @@ deleting the account deletes the file (`server/auth/own-photo.ts`).
 
 Deleting an account is in Settings › My Notes, which already removes our sign-in along with the rest.
 
+### Who someone is
+
+`server/auth/people.ts` answers for the parts of the server that used to ask Clerk: admin checks, church
+applications, a parent's address, the profile page and the user counts. They still ask Clerk about
+anyone not brought across yet.
+
+These still use Clerk alone, and go or change when it closes: the nightly Audienceful sync (leaves with
+Audienceful), `server/routes/migrations.ts`, `server/routes/debug.ts`, and Clerk's webhook.
+
+### Connecting an app
+
+Claude and the other apps that use the Connector sign people in with Clerk today. With
+`CONNECTOR_SIGN_IN=harvous`, new connections use our sign-in (`server/auth/connect.ts`): the app
+registers itself, sends the person to `/connect`, and gets a token for an hour that it renews for 90
+days. `/connect` is `spa/src/pages/paper-sign-in/ConnectApp.tsx`, in builds with `VITE_BETTER_AUTH=on`.
+
+- **Apps already connected through Clerk may ask to connect once more.** Their token is still taken, but
+  when it runs out most apps look up who signs people in and find us, where their renewal isn't known.
+- The page shows an app's real icon (`server/connector/app-icons.ts`, from the app's own
+  website) only when the address it returns to proves which app it is. A name proves nothing.
+- The person is asked every time an app connects. An app on a computer can't prove which app it is.
+- Signing out of Harvous doesn't disconnect an app. Settings › Connector does, as it does today.
+- Tokens are kept as hashes. The library's routes for managing apps are closed.
+- An app looks for our sign-in at `app.harvous.com/.well-known/oauth-authorization-server/api/auth`.
+  The Cloudflare Worker passes that to the API, so the Worker must be deployed first.
+
+To turn it on: apply `create-connect-tables.sql`, release the app with our sign-in, then set
+`CONNECTOR_SIGN_IN=harvous` on Fly. Connect Claude, ChatGPT and Cursor once each and ask for a note.
+To undo it, remove the setting. New connections go through Clerk again, and ones made meanwhile keep
+working for as long as their hour lasts.
+
 ### Not ready to turn on until
 
-1. The Connector's sign-in accepts our session. It reads Clerk tokens directly.
-2. Admin checks and scripts that ask Clerk about a user (`@clerk/backend` in `server/`) ask our tables.
-3. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
+1. `create-auth-tables.sql` is applied with the "Database change" workflow, and `BETTER_AUTH_SECRET`
    (32 random bytes) is on Fly. Changing that secret later signs everyone out.
-4. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
-5. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
+2. The server setting is on before an app built with `VITE_BETTER_AUTH=on` is released.
+3. A passkey, the email button and the hand-over from Clerk have been tried with a real account on a
    real phone, in the installed app too.
-6. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
+4. The email limit has been raised. Cloudflare Email Sending allowed 200 a day when last checked
    (2026-11-22).
 
 ### Before Clerk is closed
@@ -132,4 +162,5 @@ Deleting an account is in Settings › My Notes, which already removes our sign-
 `church-roster-store.integration.test.ts` and `church-team-invite.integration.test.ts` run only when
 `ROSTER_TEST_DATABASE_URL` names a local, disposable Postgres with the schema pushed.
 
-`server/auth/__tests__/better-auth.integration.test.ts` does the same with `AUTH_TEST_DATABASE_URL`.
+`server/auth/__tests__/better-auth.integration.test.ts` does the same with `AUTH_TEST_DATABASE_URL`, and so do
+`connect.integration.test.ts` and `people.integration.test.ts` beside it.
