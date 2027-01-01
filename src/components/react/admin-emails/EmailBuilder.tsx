@@ -9,7 +9,7 @@ import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import Placeholder from '@tiptap/extension-placeholder';
 import Icon, { type IconName } from '@/components/react/Icon';
-import { saveEmail, useTestEmail, type AdminEmail } from '@/hooks/queries/useAdminEmails';
+import { EMAIL_STATE, saveEmail, useTestEmail, type AdminEmail } from '@/hooks/queries/useAdminEmails';
 import { emailLink, type EmailDraft, type EmailNode } from '@/utils/email-blocks';
 import { cleanDelivery } from '@/utils/email-delivery';
 import { toast } from '@/utils/toast';
@@ -119,7 +119,7 @@ function useAutosave(email: AdminEmail) {
     };
   }, [flush]);
 
-  return { state, change, flush };
+  return { state, change, flush, version: () => version.current };
 }
 
 type MenuItem = { name: string; icon?: IconName; note?: string; pick: () => void };
@@ -240,11 +240,12 @@ function Marks({ editor, menu, setMenu }: MenuProps) {
 const SAVED = { saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved yet', changed: 'Changed in another tab' };
 
 export default function EmailBuilder({ email, onClose, onDuplicate }: { email: AdminEmail; onClose: () => void; onDuplicate: () => void }) {
-  const sent = email.status === 'sent';
+  /** Approved, so its words are settled: getting ready, waiting for its time, or gone. */
+  const sent = email.status !== 'draft';
   const [draft, setDraft] = useState<EmailDraft>({ subject: email.subject, preview: email.preview, picture: email.picture, body: email.body, delivery: cleanDelivery(email.delivery) });
   const [panel, setPanel] = useState<PanelName>(null);
   const [menu, setMenu] = useState<MenuName>(null);
-  const [review, setReview] = useState(sent);
+  const [review, setReview] = useState(sent || Boolean(email.problem));
   const [phone, setPhone] = useState(false);
   const save = useAutosave(email);
   const test = useTestEmail(email.id);
@@ -311,7 +312,7 @@ export default function EmailBuilder({ email, onClose, onDuplicate }: { email: A
     <div className="admin-emails admin-emails--builder">
       <div className="admin-emails__bar">
         <button type="button" className={SECONDARY} onClick={onClose}>Emails</button>
-        <span className="admin-emails__quiet" role="status">{sent ? 'Sent' : SAVED[save.state]}</span>
+        <span className="admin-emails__quiet" role="status">{sent ? EMAIL_STATE[email.status] : SAVED[save.state]}</span>
         {review ? null : <Marks editor={editor} menu={menu} setMenu={setMenu} />}
         <span className="admin-emails__space" />
         <div className="proto-chip-bar admin-emails__width" role="group" aria-label="Width">{width(false, 'Computer')}{width(true, 'Phone')}</div>
@@ -328,7 +329,7 @@ export default function EmailBuilder({ email, onClose, onDuplicate }: { email: A
           <button type="button" className={SECONDARY} onClick={() => window.location.reload()}>Load newest</button>
         </div>
       ) : null}
-      {review ? <EmailReview draft={draft} phone={phone} sent={sent ? email : null} onDelivery={(part) => edit({ delivery: cleanDelivery({ ...latest.current.delivery, ...part }) })} /> : null}
+      {review ? <EmailReview draft={draft} phone={phone} email={email} save={async () => ((await save.flush()) ? save.version() : null)} onDelivery={(part) => edit({ delivery: cleanDelivery({ ...latest.current.delivery, ...part }) })} /> : null}
       {/* Hidden, not gone, so coming back finds the cursor and undo where they were. */}
       {sent ? null : (
         <div className="admin-emails__desk" hidden={review}>

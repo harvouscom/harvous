@@ -59,5 +59,7 @@ export function deliveryProblems(delivery: EmailDelivery, now = new Date()): str
   if (!delivery.fromName.trim()) problems.push('Say who it’s from.');
   if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(delivery.replyTo)) problems.push('Replies need an address to go to.');
   if (delivery.at && new Date(delivery.at) <= now) problems.push('The time to send has passed.');
+  // As far ahead as Resend takes one.
+  if (delivery.at && new Date(delivery.at).getTime() > now.getTime() + 30 * 86_400_000) problems.push('Pick a time within 30 days.');
   return problems;
 }

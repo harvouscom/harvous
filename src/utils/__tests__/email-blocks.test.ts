@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EMAIL_PICTURES } from '@/data/email-pictures';
 import { EMAIL_STARTERS } from '@/data/email-starters';
 import { emailTagValues } from '@/data/email-tags';
-import { cleanEmailBody, emailLink, emailProblems, fillFor, fillWithResend, renderEmail, type EmailNode } from '../email-blocks';
+import { cleanEmailBody, emailLink, emailProblems, emailPresses, fillFor, personalFills, renderEmail, type EmailNode } from '../email-blocks';
 import { cleanDelivery, DEFAULT_DELIVERY, deliveryProblems } from '../email-delivery';
 
 const p = (text: string, marks?: EmailNode['marks']): EmailNode => ({ type: 'paragraph', content: [{ type: 'text', text, ...(marks ? { marks } : {}) }] });
@@ -56,6 +56,25 @@ describe('renderEmail', () => {
   });
 });
 
+describe('counting', () => {
+  const body = doc(
+    { type: 'emailButton', attrs: { label: 'Open', href: 'app.harvous.com/a' } },
+    { type: 'emailDiscover', attrs: { slug: 'psalms', title: 'Psalms', line: '' } },
+    p('site', [{ type: 'link', attrs: { href: 'harvous.com/plain' } }]),
+  );
+
+  it('is only in a mailing, never in a test or a preview', () => {
+    const plain = renderEmail(draft(body), footer);
+    expect(plain.html).not.toContain('/api/e/');
+    const out = renderEmail(draft(body), footer, fillFor({}), { pixel: 'https://x.co/api/e/1/o.gif', press: (n) => `https://x.co/api/e/1/${n}` });
+    expect(out.html).toContain('src="https://x.co/api/e/1/o.gif"');
+    expect(emailPresses(body)).toEqual(['https://app.harvous.com/a', 'https://harvous.com/discover/psalms/']);
+    for (const n of [0, 1]) expect(out.html).toContain(`href="https://x.co/api/e/1/${n}"`);
+    expect(out.html).toContain('href="https://harvous.com/plain"');
+    expect(out.text).not.toContain('/api/e/');
+  });
+});
+
 describe('emailLink', () => {
   it.each([
     ['harvous.com', 'https://harvous.com/'],
@@ -104,8 +123,18 @@ describe('merge tags', () => {
   });
 
   it('can leave the filling in to Resend', () => {
-    const out = renderEmail(draft(body), footer, fillWithResend);
-    for (const form of [out.html, out.text]) expect(form).toContain('Hey {{{contact.first_name|there}}}, it’s been {{{contact.away|a while}}}');
+    const { keys, fill, valuesFor } = personalFills(body);
+    const out = renderEmail(draft(body), footer, fill);
+    for (const form of [out.html, out.text]) expect(form).toContain('Hey {{{contact.fill_1|there}}}, it’s been {{{contact.fill_2|a while}}}');
+    expect(keys).toEqual(['fill_1', 'fill_2']);
+    // Never blank: a blank could leave somebody with the words from an earlier mailing.
+    expect(valuesFor({ away: 'two months' })).toEqual(['there', 'two months']);
+  });
+
+  it('gives the same tag with different words its own blank', () => {
+    const { keys, valuesFor } = personalFills(doc({ type: 'paragraph', content: [tag('church', 'your church'), tag('church', 'church'), tag('church', 'your church')] }));
+    expect(keys).toHaveLength(2);
+    expect(valuesFor({})).toEqual(['your church', 'church']);
   });
 
   it('keeps known tags only, and no way out of the notation', () => {
