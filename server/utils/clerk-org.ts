@@ -83,41 +83,10 @@ function classifyClerkFailure(status: number): ClerkOrgError {
   return new ClerkOrgError('CLERK_UNAVAILABLE', `Clerk request returned ${status}`);
 }
 
-export function isValidClerkOrgId(orgId: string): boolean {
-  return /^org_[A-Za-z0-9]+$/.test(orgId);
-}
-
 function clerkSecretKey(): string {
   const key = process.env.CLERK_SECRET_KEY;
   if (!key) throw new ClerkOrgError('CLERK_KEY_MISSING', 'Missing env CLERK_SECRET_KEY');
   return key;
-}
-
-/**
- * Fetch one organization. 404 (unknown org) and 400 (id Clerk rejects) both
- * → null — for the register flow either means "no such org"; other non-OK →
- * ClerkOrgError.
- */
-export async function fetchClerkOrganization(orgId: string): Promise<ClerkOrgSummary | null> {
-  const key = clerkSecretKey();
-  let response: Response;
-  try {
-    response = await fetch(`https://api.clerk.com/v1/organizations/${orgId}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    });
-  } catch (error) {
-    throw new ClerkOrgError('CLERK_UNAVAILABLE', `Clerk organization fetch failed: ${error}`);
-  }
-  if (response.status === 404 || response.status === 400) return null;
-  if (!response.ok) {
-    throw classifyClerkFailure(response.status);
-  }
-  const data = (await response.json()) as { id?: string; name?: string; slug?: string | null };
-  if (!data.id || !data.name) {
-    throw new ClerkOrgError('CLERK_UNAVAILABLE', 'Clerk organization response missing id/name');
-  }
-  return { id: data.id, name: data.name, slug: data.slug ?? null };
 }
 
 type ClerkOrgRow = {
@@ -127,58 +96,12 @@ type ClerkOrgRow = {
   members_count?: number;
 };
 
-/**
- * List all organizations on the instance (admin picker). Read-only.
- * Churches are onboarded manually, so this is expected to stay small.
- */
-export async function fetchClerkOrganizations(): Promise<ClerkOrgSummary[]> {
-  const key = clerkSecretKey();
-  const orgs: ClerkOrgSummary[] = [];
-  let offset = 0;
-
-  for (;;) {
-    let response: Response;
-    try {
-      response = await fetch(
-        `https://api.clerk.com/v1/organizations?limit=${ORGS_PAGE_SIZE}&offset=${offset}`,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        },
-      );
-    } catch (error) {
-      throw new ClerkOrgError('CLERK_UNAVAILABLE', `Clerk organizations fetch failed: ${error}`);
-    }
-    if (!response.ok) throw classifyClerkFailure(response.status);
-
-    const payload = (await response.json()) as { data?: ClerkOrgRow[]; total_count?: number };
-    const rows = Array.isArray(payload.data) ? payload.data : [];
-
-    for (const row of rows) {
-      if (!row.id || !row.name) continue;
-      orgs.push({
-        id: row.id,
-        name: row.name,
-        slug: row.slug ?? null,
-        memberCount: typeof row.members_count === 'number' ? row.members_count : undefined,
-      });
-    }
-
-    offset += rows.length;
-    const total = typeof payload.total_count === 'number' ? payload.total_count : offset;
-    if (rows.length < ORGS_PAGE_SIZE || offset >= total) break;
-  }
-
-  return orgs;
-}
-
 type ClerkMembershipRow = {
   role?: string;
   public_user_data?: { user_id?: string } | null;
 };
 
 const MEMBERSHIPS_PAGE_SIZE = 100;
-const ORGS_PAGE_SIZE = 100;
 
 /**
  * How long a fetched roster is reused.

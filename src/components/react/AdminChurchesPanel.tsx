@@ -289,7 +289,7 @@ export default function AdminChurchesPanel({ churchHref, onOpenChurch }: AdminCh
       <AdminDialog
         open={addOpen}
         title={addPick ? `Register ${addPick.name}` : 'Add a church'}
-        description="For a church that didn’t send a request. Create its Clerk organization first (staff only, 20 at most; congregants never join it), then link its Here’s My Church listing."
+        description="For a church that didn’t send a request."
         onClose={() => setAddOpen(false)}
       >
         <RegisterChurchForm

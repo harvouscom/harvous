@@ -7,7 +7,6 @@ import {
   computeStaffSyncPlan,
   fetchClerkOrgMemberships,
   invalidateClerkOrgMemberships,
-  isValidClerkOrgId,
   isWithinClerkOrgStaffCap,
 } from '../clerk-org';
 
@@ -17,20 +16,6 @@ describe('isWithinClerkOrgStaffCap', () => {
     expect(isWithinClerkOrgStaffCap(0)).toBe(true);
     expect(isWithinClerkOrgStaffCap(20)).toBe(true);
     expect(isWithinClerkOrgStaffCap(21)).toBe(false);
-  });
-});
-
-describe('isValidClerkOrgId', () => {
-  it('accepts Clerk org ids', () => {
-    expect(isValidClerkOrgId('org_2abcDEF123')).toBe(true);
-  });
-
-  it('rejects non-org ids and malformed input', () => {
-    expect(isValidClerkOrgId('user_2abcDEF123')).toBe(false);
-    expect(isValidClerkOrgId('org_')).toBe(false);
-    expect(isValidClerkOrgId('org_abc def')).toBe(false);
-    expect(isValidClerkOrgId('')).toBe(false);
-    expect(isValidClerkOrgId('org_abc;DROP')).toBe(false);
   });
 });
 

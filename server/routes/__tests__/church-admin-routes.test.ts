@@ -30,7 +30,7 @@ describe('church admin route contracts', () => {
     // so it isn't matched by the literal always-runs `gates` regex above — hence the >= below.
     // + /billing (manual invoice plan), gated like /pilot.
     // + one church's page, its notes and invoices (Dec 2026), each gated the same way.
-    expect(endpoints.length).toBe(19);
+    expect(endpoints.length).toBe(18);
     expect(gates.length).toBeGreaterThanOrEqual(16);
     expect(route()).not.toContain('requireAuth');
   });
@@ -47,12 +47,15 @@ describe('church admin route contracts', () => {
     }
   });
 
-  it('validates the Clerk org id and verifies the org before registering', () => {
-    expect(route()).toContain('isValidClerkOrgId(orgId)');
-    expect(route()).toContain('fetchClerkOrganization(orgId)');
-    expect(route()).toContain("code: 'CLERK_ORG_NOT_FOUND'");
-    // Registration inserts happen only after validation succeeds
-    expect(route().indexOf('isValidClerkOrgId')).toBeLessThan(route().indexOf('db.insert(Churches)'));
+  it('registers a church with a real account in charge, and undoes its staff list if that fails', () => {
+    const text = route();
+    const post = text.slice(text.indexOf("app.post('/api/admin/churches',"), text.indexOf("app.post('/api/admin/churches/:churchId/update'"));
+    expect(post).toContain("code: 'NO_ACCOUNT_YET'");
+    expect(post).toContain("code: 'ADMIN_REQUIRED'");
+    // Every refusal comes before anything is created.
+    expect(post.indexOf('ADMIN_REQUIRED')).toBeLessThan(post.indexOf('createClerkOrganization('));
+    expect(post.indexOf('HMC_ALREADY_LINKED')).toBeLessThan(post.indexOf('createClerkOrganization('));
+    expect(post).toContain('deleteClerkOrganization(orgId)');
   });
 
   it('creates org broadcast spaces transactionally with an explicit staff owner', () => {
@@ -84,12 +87,6 @@ describe('church admin route contracts', () => {
     expect(syncStaff).toContain('if (!result.ok)');
     expect(syncStaff).toContain('result.code');
     expect(syncStaff).toContain('409');
-  });
-
-  it('exposes a Clerk org picker that flags already-registered orgs', () => {
-    expect(route()).toContain("app.get('/api/admin/churches/clerk-orgs'");
-    expect(route()).toContain('fetchClerkOrganizations()');
-    expect(route()).toContain('registered: registered.has(org.id)');
   });
 
   it('exposes HMC interest aggregation for outreach (before :churchId routes)', () => {
