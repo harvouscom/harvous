@@ -128,6 +128,9 @@ export function withThreadState(t: ThreadRow, emails: number): SlackMessage {
 
 // ── Tickets, church requests, map edits ──
 
+/** One item in the admin's Inbox. A closed ticket still opens there; a decided request doesn't. */
+const adminItem = (env: Env, key: string) => `${env.HARVOUS_APP}/admin?item=${encodeURIComponent(key)}`;
+
 export const ticketRef = (t: Ticket) => (t.ticketNumber != null ? `#${t.ticketNumber}` : '');
 
 function ticket(item: ItemRow, env: Env): SlackMessage {
@@ -143,7 +146,7 @@ function ticket(item: ItemRow, env: Env): SlackMessage {
         t.userEmail && button('Reply by email', 'ticket.reply', item.key, { primary: item.open }),
         item.open ? button('Close ticket', 'ticket.close', item.key) : button('Reopen ticket', 'ticket.open', item.key),
         button('Add note', 'ticket.note', item.key),
-        link('Open in admin', `${env.HARVOUS_APP}/admin/support`),
+        link('Open in admin', adminItem(env, `t:${item.ref}`)),
       ),
     ],
   };
@@ -187,7 +190,7 @@ function church(item: ItemRow, env: Env): SlackMessage {
         item.open && !r.applicantUserId && r.contactEmail && button('Email setup link', 'church.setup', item.key, { primary: true }),
         r.contactEmail && button('Email them', 'church.email', item.key),
         item.open && button('Decline', 'church.decline', item.key),
-        link('Open in admin', `${env.HARVOUS_APP}/admin/churches`),
+        link('Open in admin', item.open ? adminItem(env, `r:${item.ref}`) : `${env.HARVOUS_APP}/admin/churches`),
       ),
     ],
   };

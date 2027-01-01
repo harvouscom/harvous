@@ -322,6 +322,7 @@ describe('support tickets', () => {
     await tick(5);
     expect(of('chat.postMessage')).toHaveLength(1);
     expect(words(of('chat.postMessage'))).not.toContain('<!channel>');
+    expect(words(of('chat.postMessage'))).toContain('/admin?item=t%3Asup1');
   });
   it('closes from Slack', async () => {
     await press('ticket.close', 'ticket:sup1');
@@ -363,6 +364,7 @@ describe('church requests', () => {
     await press('church.approve', 'church:app1');
     expect(harvous.filter((h) => h.path.endsWith('/approve'))).toHaveLength(1);
     expect(words(of('chat.update').at(-1))).toContain('Approved by Derek');
+    expect(words(of('chat.postMessage')[0])).toContain('/admin?item=r%3Aapp1');
   });
   it('offers the setup link, not approval, before they have an account', async () => {
     requests = [{ ...REQUEST, applicantUserId: null }];
@@ -380,6 +382,7 @@ describe('church requests', () => {
     approveAnswer = () => Response.json({ success: true });
     await press('church.approve', 'church:app1');
     expect(words(of('chat.update').at(-1))).toContain('Approved by Derek');
+    expect(words(of('chat.postMessage')[0])).toContain('/admin?item=r%3Aapp1');
   });
   it('declines with the note from the form', async () => {
     requests = [{ ...REQUEST }];
