@@ -5,13 +5,15 @@
  * the app works.
  */
 
+import { isTestSite } from '../test-site';
 import { isR2Configured, r2Delete, r2List, r2Put, r2SignedUrl } from './r2-client';
 
 export type StorageBucket = 'note-attachments' | 'library-files' | 'user-exports';
 
 /** Prefixed because the Cloudflare account holds other projects' buckets too. */
 export function r2BucketName(bucket: StorageBucket): string {
-  return `harvous-${bucket}`;
+  // The test site keeps its own, so deleting something there can't delete the live file.
+  return isTestSite() ? `harvous-test-${bucket}` : `harvous-${bucket}`;
 }
 
 const DELETE_CONCURRENCY = 8;

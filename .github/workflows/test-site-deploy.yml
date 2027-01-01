@@ -1,0 +1,69 @@
+# Put this commit on the private Harvous 4 test site (docs/TEST_SITE.md). By hand for now.
+#
+# Uses its own Fly token and its own database address, so it has no way to reach live Harvous's.
+name: Deploy the Harvous 4 test site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit
+
+      # Refuses if the address is the live database (server/utils/require-db-target.ts).
+      - name: Bring the test database's tables up to date
+        run: npm run db:push -- --force
+        env:
+          SUPABASE_DIRECT_URL: ${{ secrets.TEST_SITE_DATABASE_URL }}
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy the API
+        run: flyctl deploy --remote-only --ha=false --config fly.test-site.toml
+        env:
+          FLY_API_TOKEN: ${{ secrets.TEST_SITE_FLY_API_TOKEN }}
+
+      - run: node scripts/inject-sw-cache-version.js && node scripts/build-test-site.mjs
+
+      # Derived as in cloudflare-deploy.yml, from the test site's own maintenance secret.
+      - name: Derive the live-updates secret
+        env:
+          BACKUP_CRON_SECRET: ${{ secrets.TEST_SITE_CRON_SECRET }}
+        run: |
+          node -e '
+            const secret = (process.env.BACKUP_CRON_SECRET || "").trim();
+            if (!secret) { console.error("::error::TEST_SITE_CRON_SECRET is not set"); process.exit(1); }
+            const value = require("crypto").createHmac("sha256", secret).update("harvous-realtime").digest("hex");
+            console.log("::add-mask::" + value);
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "REALTIME_SECRET=" + value + "\n");
+          '
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          secrets: REALTIME_SECRET
+          command: deploy --config wrangler.test-site.jsonc --var ACCESS_TEAM_DOMAIN:${{ vars.TEST_SITE_ACCESS_TEAM_DOMAIN }} --var ACCESS_AUD:${{ vars.TEST_SITE_ACCESS_AUD }}
+
+      # Neither address may open for someone who hasn't come through Access.
+      - name: Check the door is locked
+        run: |
+          for url in https://harvous-test-site.harvous.workers.dev/ https://harvous-test-site.fly.dev/api/votd/today https://next.harvous.com/api/votd/today https://next.harvous.com/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors "$url")
+            echo "$code $url"
+            case "$code" in 302|401|403) ;; *) echo "::error::$url is open to anyone ($code)"; exit 1 ;; esac
+          done

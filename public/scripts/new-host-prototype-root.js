@@ -3,7 +3,7 @@
  */
 (function newHostPrototypeLegacyPaths() {
   if (typeof window === 'undefined') return;
-  var protoHosts = ['new.harvous.com', 'app.harvous.com'];
+  var protoHosts = ['new.harvous.com', 'next.harvous.com', 'app.harvous.com'];
   if (protoHosts.indexOf(window.location.hostname) < 0) return;
   var path = window.location.pathname;
   if (!path.startsWith('/prototype')) return;
