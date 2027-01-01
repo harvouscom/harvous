@@ -2,15 +2,18 @@
  * What stands on the shelf, and in what order.
  *
  * Harvous 4 has one kind of thing, a notebook, and today's data has several: shared spaces, church
- * channels, Threads and study plans. Nothing is moved or renamed on the server. This reads what is
+ * channels, Threads, study plans and the folders someone made. Nothing is moved or renamed on the server. This reads what is
  * there and calls each one a notebook, so the same account opens in either version.
  */
 import type { NavSpace, NavigationData } from '../../hooks/queries/useNavigation';
 import type { StudyThreadCluster } from '../../hooks/queries/usePrototypeStudyThreads';
+import type { OwnFolder } from '../../hooks/queries/useOwnFolders';
 import type { ReadingPlanStep } from '../../hooks/queries/useReadingPlans';
 import { formatServiceTime, type ChurchContextCard } from '../../lib/church-services';
 import { parseLocalDateInput } from '../../lib/proto-date-picker';
+import { normalizeFolderKey } from '@/utils/note-folder-display';
 import { canonicalBookOrderMap } from '@/utils/scripture-passage-drill';
+import { starterOf } from './starters';
 
 export const COVERS = ['orange', 'pink', 'ink', 'purple', 'ochre', 'blue', 'green'] as const;
 export type Cover = (typeof COVERS)[number];
@@ -22,6 +25,7 @@ export type Glyph =
 export type NotebookTarget =
   | { kind: 'space'; space: NavSpace }
   | { kind: 'thread'; threadId: string }
+  | { kind: 'folder'; id: string; name: string }
   | { kind: 'page'; noteId: string }
   | { kind: 'all-notes' };
 
@@ -102,17 +106,25 @@ export function bookIn(text: string | null | undefined): number | null {
 
 const pagesLabel = (n: number) => (n === 0 ? 'Nothing yet' : n === 1 ? '1 page' : `${n} pages`);
 
+/** A folder is known by its name, and a name does not belong in an address. */
+export const folderId = (name: string) => `folder_${hash(normalizeFolderKey(name)).toString(36)}`;
+
+/** The folders written in last stand on the shelf. An imported library can hold hundreds. */
+export const FOLDERS_ON_SHELF = 12;
+
 export type ShelfInput = {
   navigation: NavigationData | undefined;
   threads: StudyThreadCluster[];
   plans: ReadingPlanStep[];
+  /** The folders you made, newest writing first. */
+  folders: OwnFolder[];
   gatherings: ChurchContextCard[];
   /** How many notes you have written, all told. */
   noteCount: number;
   now: Date;
 };
 
-export function buildNotebooks({ navigation, threads, plans, gatherings, noteCount, now }: ShelfInput): Notebook[] {
+export function buildNotebooks({ navigation, threads, plans, folders, gatherings, noteCount, now }: ShelfInput): Notebook[] {
   const thisYear = now.getFullYear();
   const yearOf = (iso: string | null | undefined) => {
     const date = iso ? new Date(iso) : null;
@@ -174,6 +186,18 @@ export function buildNotebooks({ navigation, threads, plans, gatherings, noteCou
       id: thread.id, title, cover: coverFor(null, thread.id), glyph: glyphFor(title, thread.id), next: null,
       line: pagesLabel(thread.noteCount), who: you, pages: thread.noteCount, fresh: 0,
       year: yearOf(thread.updatedAt), book: bookIn(title), target: { kind: 'thread', threadId: thread.id },
+    });
+  }
+
+  for (const folder of folders) {
+    const id = folderId(folder.name);
+    const starter = starterOf(folder.name, folder.pages);
+    const started = folder.pages.length;
+    notebooks.push({
+      id, title: folder.name, cover: starter?.cover ?? coverFor(null, id), glyph: starter?.glyph ?? glyphFor(folder.name, id),
+      next: null,
+      line: starter?.pages.length ? `${Math.min(started, starter.pages.length)} of ${starter.pages.length}` : pagesLabel(started), who: you, pages: folder.pages.length, fresh: 0,
+      year: yearOf(folder.updatedAt), book: bookIn(folder.name), target: { kind: 'folder', id, name: folder.name },
     });
   }
   return notebooks;
@@ -256,27 +280,36 @@ export function usualPages(notebooks: Notebook[]): number {
   return counts.length ? counts[Math.floor(counts.length / 2)] : 0;
 }
 
-/** The notebook a page lies in: the shared one it is open in, then a Thread someone named, then the year's. */
-export function notebookOfPage({
-  noteId, spaceId, navigation, threads, now,
-}: {
+/**
+ * The notebooks a page is in, and the one it lies on. A page is one page however many hold it. It lies
+ * on the group's when it is open there, then on the one you opened it from, then on the first that
+ * holds it, and on the year's when none does.
+ */
+export function notebooksOfPage({
+  noteId, spaceId, navigation, threads, folders, openedFrom, startedIn = null, now,
+}: Pick<ShelfInput, 'navigation' | 'threads' | 'folders' | 'now'> & {
   noteId: string | null;
   spaceId: string | null;
-  navigation: NavigationData | undefined;
-  threads: StudyThreadCluster[];
-  now: Date;
-}): Notebook {
-  const all = buildNotebooks({ navigation, threads, plans: [], gatherings: [], noteCount: 0, now });
+  openedFrom: string | null;
+  /** The folder a page that is not saved yet was started in. */
+  startedIn?: string | null;
+}): { cover: Notebook; others: Notebook[] } {
+  const all = buildNotebooks({ navigation, threads, folders, plans: [], gatherings: [], noteCount: 0, now });
   const bare = (id: string) => id.replace(/^space_/, '');
   const shared = spaceId
     ? all.find((n) => n.target.kind === 'space' && bare(n.target.space.id) === bare(spaceId))
     : undefined;
-  const named = noteId
-    ? all.find(
-        (n) =>
-          n.target.kind === 'thread' &&
-          (n.id === noteId || threads.find((t) => t.id === n.id)?.memberIds.includes(noteId)),
-      )
-    : undefined;
-  return shared ?? named ?? all.find((n) => n.target.kind === 'all-notes')!;
+  const holds = ({ target }: Notebook) => {
+    if (!noteId) return false;
+    if (target.kind === 'thread') {
+      return target.threadId === noteId || !!threads.find((t) => t.id === target.threadId)?.memberIds.includes(noteId);
+    }
+    return target.kind === 'folder' && !!folders.find((f) => f.name === target.name)?.pages.some((p) => p.id === noteId);
+  };
+  const holding = all.filter(holds);
+  const year = all.find((n) => n.target.kind === 'all-notes')!;
+  const from = openedFrom === 'year' ? year : holding.find((n) => n.id === openedFrom);
+  const begun = noteId || !startedIn ? undefined : all.find((n) => n.target.kind === 'folder' && n.target.name === startedIn);
+  const cover = shared ?? begun ?? from ?? holding[0] ?? year;
+  return { cover, others: holding.filter((n) => n !== cover) };
 }

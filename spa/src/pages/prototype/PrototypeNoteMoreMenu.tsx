@@ -21,6 +21,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo, prototypeNoteRouteTo } from '@/lib/prototype-path';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import Icon from '@/components/react/Icon';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { toast } from '@/utils/toast';
 import { getLockSessionRevision, isNoteUnlocked, subscribeLockSession } from '@/utils/note-unlock-state';
 import { useProfile } from '../../hooks/queries/useProfile';
@@ -34,6 +35,7 @@ import { useRemoveNoteFromSpace } from '../../hooks/mutations/useSpaceNoteAssoci
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { usePopoverDismiss } from '../../hooks/usePopoverDismiss';
 import { PROTO_TOOLBAR_ICON_SIZE, PROTO_TOOLBAR_ORB_ICON_SIZE } from './proto-toolbar-tokens';
+import { usePageRemoval } from '../harvous4/page-tools';
 import ProtoConfirmDialog from './ProtoConfirmDialog';
 import ProtoPopoverShell from './ProtoPopoverShell';
 import { noteParamSlug } from './proto-route-slugs';
@@ -120,6 +122,9 @@ export default function PrototypeNoteMoreMenu({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { closeDrawer, isMobileSidebar } = useProtoShell();
+  /* A constant per build, so the hook order never changes. */
+  const fromNotebook = HARVOUS_4 ? usePageRemoval() : null;
+  const [notebookConfirmRect, setNotebookConfirmRect] = useState<DOMRect | null>(null);
   const pinNote = usePinSpaceNote();
   const deleteNote = useDeleteNote();
   const removeFromSpace = useRemoveNoteFromSpace();
@@ -283,7 +288,7 @@ export default function PrototypeNoteMoreMenu({
           }
           onClick={() => setOpen((x) => !x)}
         >
-          <Icon name="ellipsis-vertical" size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
+          <Icon name={HARVOUS_4 ? 'ellipsis' : 'ellipsis-vertical'} size={PROTO_TOOLBAR_ORB_ICON_SIZE} />
           {overflowActions && isPublic ? (
             <span className="proto-toolbar-icon-btn__share-dot" aria-hidden />
           ) : null}
@@ -403,7 +408,7 @@ export default function PrototypeNoteMoreMenu({
                   <span className="proto-menu-item__icon" aria-hidden>
                     <Icon name="clock-rotate-left" size={iconSize} />
                   </span>
-                  <span className="proto-menu-item__label">History</span>
+                  <span className="proto-menu-item__label">{HARVOUS_4 ? 'Older versions' : 'History'}</span>
                 </button>
               ) : null}
               {canPin ? <button type="button" role="menuitem" className="proto-menu-item" disabled={pinNote.isPending} onClick={onPin}>
@@ -454,6 +459,24 @@ export default function PrototypeNoteMoreMenu({
                   <span className="proto-menu-item__label">{currentSharedSpaceTitle ? `Remove from ${currentSharedSpaceTitle}` : "Remove from this space"}</span>
                 </button>
               ) : null}
+              {fromNotebook && !currentSharedSpaceId ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="proto-menu-item"
+                  onClick={() => {
+                    const anchorRect = menuSlotRect();
+                    setOpen(false);
+                    if (fromNotebook.warning) setNotebookConfirmRect(anchorRect);
+                    else fromNotebook.run();
+                  }}
+                >
+                  <span className="proto-menu-item__icon" aria-hidden>
+                    <Icon name="minus" size={iconSize} />
+                  </span>
+                  <span className="proto-menu-item__label">Remove from notebook</span>
+                </button>
+              ) : null}
               {!currentSharedSpaceId ? (
               <button
                 type="button"
@@ -486,7 +509,11 @@ export default function PrototypeNoteMoreMenu({
           anchorRect={deleteAnchorRect}
           alignRight
           title={DELETE_NOTE_EVERYWHERE_MENU_CONFIRMATION.title}
-          description={DELETE_NOTE_EVERYWHERE_MENU_CONFIRMATION.description}
+          description={
+            HARVOUS_4
+              ? 'It goes from every notebook it is in, and every group you shared it with. This can’t be undone.'
+              : DELETE_NOTE_EVERYWHERE_MENU_CONFIRMATION.description
+          }
           confirmLabel="Delete everywhere"
           busy={deleteNote.isPending}
           onConfirm={onDeleteConfirm}
@@ -496,6 +523,21 @@ export default function PrototypeNoteMoreMenu({
               setDeleteAnchorRect(null);
             }
           }}
+        />
+      ) : null}
+      {notebookConfirmRect && fromNotebook ? (
+        <ProtoConfirmDialog
+          anchorRect={notebookConfirmRect}
+          alignRight
+          title={`Remove from ${fromNotebook.notebook}?`}
+          description={fromNotebook.warning ?? undefined}
+          confirmLabel="Remove"
+          cancelLabel="Keep"
+          onConfirm={() => {
+            setNotebookConfirmRect(null);
+            fromNotebook.run();
+          }}
+          onCancel={() => setNotebookConfirmRect(null)}
         />
       ) : null}
       {removeConfirmRect ? (

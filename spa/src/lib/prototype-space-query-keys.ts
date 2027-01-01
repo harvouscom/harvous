@@ -8,6 +8,7 @@ export function prototypeSpaceDerivedQueryKeys(spaceId: string) {
   return [
     ['prototype', 'space', id, 'scripture-index'] as const,
     ['prototype', 'space', id, 'scripture-connections'] as const,
+    ['prototype', 'space', id, 'own-folders'] as const,
   ];
 }
 

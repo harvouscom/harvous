@@ -1,5 +1,5 @@
 import { haptics } from '@/utils/haptics';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { Suspense, useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo } from '@/lib/prototype-path';
 import { useAuth, useUser } from '@clerk/clerk-react';
@@ -12,6 +12,7 @@ import { useAddSharedThread } from '../../hooks/mutations/useAddSharedThread';
 import { getThreadGradientCSS } from '@/utils/colors';
 import type { ThreadDetail, ThreadPrefetchData } from '../../hooks/queries/useThread';
 import ProtoReadOnlyNotePaper from '../prototype/ProtoReadOnlyNotePaper';
+import { Guest } from '../harvous4/guest';
 import { PublicTopBar, PublicSharedCtaBar, PublicSharedFooter } from './public-shared';
 import '../../styles/prototype-editor.css';
 import '../../styles/public-shared-paper.css';
@@ -431,6 +432,56 @@ export default function PublicSharedThreadPage() {
   const thread = data?.thread;
   const notes = data?.notes || [];
   const creator = data?.creator;
+
+  if (Guest) {
+    const from = creator?.isHarvousOwned ? 'Harvous' : creator?.displayName || 'A friend';
+    return (
+      <Suspense fallback={null}>
+        <title>{`${thread?.title || plan?.plan.title || 'Shared notebook'} | Harvous`}</title>
+        {isLoading ? (
+          <Guest.Loading />
+        ) : plan ? (
+          <Guest.Notebook
+            id={shareToken}
+            title={plan.plan.title}
+            line={plan.plan.subtitle || plan.plan.seriesTitle}
+            color={plan.plan.color}
+            from={plan.space.title}
+            fromLine="What anyone writes in it stays with them"
+            pages={plan.steps.map((step) => ({
+              id: String(step.step),
+              title: step.title,
+              meta: [step.reference, formatServiceDate(step.serviceDate)].filter(Boolean).join(', '),
+            }))}
+            action={plan.joinToken ? 'Join them' : null}
+            onAction={() => void navigate({ to: `/spaces/join/${plan.joinToken}` as any })}
+            busy={false}
+          />
+        ) : error || !thread ? (
+          <Guest.Ended what="notebook" />
+        ) : (
+          <Guest.Notebook
+            id={thread.id}
+            title={thread.title || 'A shared notebook'}
+            line={thread.subtitle}
+            color={thread.color}
+            from={from}
+            fromLine={notes.length === 1 ? 'One page' : `${notes.length} pages`}
+            pages={notes.map((note) => ({
+              id: note.id,
+              title: note.title || 'A page',
+              meta: formatFolderDate(note.createdAt),
+              html: note.content,
+            }))}
+            action={alreadyOwned ? null : 'Start your copy'}
+            onAction={() => void handleAddToHarvous()}
+            busy={addSharedThreadMutation.isPending}
+            notice={toastVisible ? toastMessage : null}
+          />
+        )}
+      </Suspense>
+    );
+  }
 
   const ctaBar = thread && !plan && !error ? (
     <PublicSharedCtaBar

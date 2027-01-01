@@ -6,6 +6,8 @@
  * screen, behind the three dots.
  */
 import { useMemo, useState } from 'react';
+import { useUser } from '@clerk/clerk-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
 import { prototypeHomeRouteTo, prototypeNoteRouteTo, prototypeReadRouteTo } from '@/lib/prototype-path';
@@ -33,10 +35,33 @@ import { useServiceNote } from '../prototype/use-service-note';
 import OpenNotebook, { PageList } from './OpenNotebook';
 import { Screen, TopBar } from './Screen';
 import { meetLine, openAt, pageTitle, passageStart, stopsFor } from './open-notebook';
+import { stripHtmlForListPreview } from '@/utils/html-stripper';
+import { useCreateSimpleNote } from '../../hooks/mutations/useCreateSimpleNote';
+import { toastError } from '../../lib/error-copy';
+import { spaceNotesQueryKey } from '../../lib/space-notes-cache';
+import { buildVotdScripturePillHtml } from '../../lib/votd-scripture-pill-html';
+import ThumbBar, { useKeptDraft } from './ThumbBar';
+import { typedHtml } from './FirstLine';
+import { namesLine, pagesForGathering } from './gathering-pages';
 import { coverFor, glyphFor } from './shelf';
 
 const LISTED = 6;
 const FACES = 4;
+
+type Member = NonNullable<ReturnType<typeof useSpaceMembers>['data']>['members'][number];
+type Who = { name: string; member?: Member };
+function Face({ note, who: { name, member }, line = false }: { note: SpaceNoteRow; who: Who; line?: boolean }) {
+  return (
+    <SharedSpaceMemberAvatar
+      userId={note.authorUserId ?? member?.userId ?? ''}
+      displayName={name}
+      firstName={member?.firstName}
+      profileImageUrl={member?.profileImageUrl}
+      userColor={note.authorColor ?? member?.userColor}
+      className={`h4-face${line ? ' h4-face--line' : ''}`}
+    />
+  );
+}
 
 export default function SpaceNotebook() {
   const navigate = useNavigate();
@@ -65,6 +90,19 @@ export default function SpaceNotebook() {
   const chapter = usePrototypeBibleChapter(start?.book, start?.chapter, getEffectiveDefaultTranslation());
   const verse = start ? chapter.data?.verses.find((v) => v.number === start.verse)?.text : null;
 
+  /* Write first, then read each other. Anyone can still open theirs sooner. */
+  const { isMobileSidebar } = useProtoShell();
+  const [early, setEarly] = useState<string | null>(null);
+  const [draft, setDraft] = useKeptDraft(`harvous-4-gathering-${gathering?.id ?? 'none'}`);
+  const { mutate: keepPage, isPending: keeping } = useCreateSimpleNote();
+  const queryClient = useQueryClient();
+  const { user } = useUser();
+  const thisTime = pagesForGathering(notes.notes, gathering, coming.data?.services ?? []);
+  const mine = thisTime.find((note) => note.isOwnNote) ?? null;
+  const theirs = thisTime.filter((note) => !note.isOwnNote);
+  const written = Boolean(mine || gathering?.viewerNoteId);
+  const covered = gathering !== null && theirs.length > 0 && !written && early !== gathering?.id;
+
   const title = spaceTitle ?? 'Notebook';
   const goHome = () => switchToSpace(null);
 
@@ -90,6 +128,8 @@ export default function SpaceNotebook() {
     return { name: note.isOwnNote ? 'You' : note.authorDisplayName ?? member?.displayName ?? 'Member', member };
   };
 
+  const reading = covered ? [] : theirs;
+
   const openPage = (noteId: string) =>
     void navigate({
       to: prototypeNoteRouteTo(),
@@ -103,7 +143,38 @@ export default function SpaceNotebook() {
     void navigate({ to: prototypeHomeRouteTo() });
   };
 
+  const seedHtml = (gathering?.reference ? buildVotdScripturePillHtml(gathering.reference, getEffectiveDefaultTranslation()) : '') + typedHtml(draft);
+  const keepDraft = () => {
+    if (!gathering || !activeSpaceId || keeping || !draft.trim()) return;
+    keepPage(
+      {
+        spaceId: activeSpaceId, title: '', content: seedHtml, startedFromServiceId: gathering.id,
+        startedFromServiceTitle: gathering.title, allowOffline: false, canonicalHomeSpaceId: homeSpaceId,
+      },
+      {
+        onSuccess: () => {
+          setDraft('');
+          void coming.refetch();
+          void queryClient.invalidateQueries({ queryKey: spaceNotesQueryKey(activeSpaceId) });
+        },
+        onError: (error) => toastError(error, 'Could not keep that yet. Your words are still here.'),
+      },
+    );
+  };
+  const wholePage = () => {
+    if (!gathering || !activeSpaceId) return;
+    beginPrototypeComposeSession({
+      targetSpaceId: activeSpaceId,
+      seed: { contentHtml: `${seedHtml}<p></p>`, startedFromServiceId: gathering.id, startedFromServiceTitle: gathering.title },
+    });
+    setDraft('');
+    void navigate({ to: prototypeHomeRouteTo() });
+  };
+  const thumb = isMobileSidebar && gathering !== null && canWrite && !(space?.orgId && space.type === 'public');
+  const listed = covered ? notes.notes.filter((note) => !theirs.includes(note)) : notes.notes;
+
   return (
+    <>
     <OpenNotebook
       title={title}
       cover={coverFor(space?.color, activeSpaceId ?? '')}
@@ -151,9 +222,9 @@ export default function SpaceNotebook() {
             </>
           )}
           <div className="h4-leaf__do">
-            {gathering ? (
-              <button type="button" className="h4-go" onClick={() => takeNotes(gathering)}>
-                {gathering.viewerNoteId ? 'Open your note' : 'Write a note'}
+            {thumb ? null : gathering ? (
+              <button type="button" className="h4-go" onClick={() => (mine ? openPage(mine.id) : takeNotes(gathering))}>
+                {written ? 'Open your note' : 'Write a note'}
               </button>
             ) : canWrite ? (
               <button type="button" className="h4-go" onClick={write}>
@@ -178,33 +249,53 @@ export default function SpaceNotebook() {
         </>
       }
       right={
+        <>
+          {covered ? (
+            <section className="h4-covered">
+              <div className="h4-faces" aria-hidden>{theirs.slice(0, FACES).map((note) => <Face key={note.id} note={note} who={who(note)} />)}</div>
+              <h2>{namesLine(theirs.map((note) => who(note).name))}</h2>
+              <p>Write yours first, and theirs open here.</p>
+              <button type="button" className="h4-pill" onClick={() => setEarly(gathering!.id)}>Read now</button>
+            </section>
+          ) : null}
+          {reading.map((note) => (
+            <button key={note.id} type="button" className="h4-said" onClick={() => openPage(note.id)}>
+              <span className="h4-said__who"><Face note={note} who={who(note)} /><strong>{who(note).name}</strong></span>
+              <span className="h4-said__words">{stripHtmlForListPreview(note.content ?? '', 260) || pageTitle(note)}</span>
+            </button>
+          ))}
         <PageList
-          title="Pages"
-          empty={notes.ready ? 'Nothing is written here yet.' : 'Opening…'}
-          pages={notes.notes.slice(0, LISTED).map((note) => {
+          title={covered || reading.length ? 'Earlier' : 'Pages'}
+          empty={!notes.ready ? 'Opening…' : covered || reading.length ? 'Earlier pages will be listed here.' : 'Nothing is written here yet.'}
+          pages={listed.filter((note) => !reading.includes(note) && note !== mine).slice(0, LISTED).map((note) => {
             const { name, member } = who(note);
             return {
               id: note.id,
               title: pageTitle(note),
               meta: [name, protoRelativeCaptionAbbrev(note.updatedAt ?? note.createdAt)].filter(Boolean).join(', '),
-              face: (
-                <SharedSpaceMemberAvatar
-                  userId={note.authorUserId ?? member?.userId ?? ''}
-                  displayName={name}
-                  firstName={member?.firstName}
-                  profileImageUrl={member?.profileImageUrl}
-                  userColor={note.authorColor ?? member?.userColor}
-                  className="h4-face h4-face--line"
-                />
-              ),
+              face: <Face note={note} who={{ name, member }} line />,
               onOpen: () => openPage(note.id),
             };
           })}
           onAll={
             notes.notes.length > LISTED || notes.hasMoreNotes ? () => libraryNav.openList('notes') : undefined
           }
-        />
+          />
+        </>
       }
     />
+    {thumb ? (
+      <ThumbBar
+        ask="What did you notice?"
+        face={<SharedSpaceMemberAvatar userId={user?.id ?? ''} displayName={user?.firstName ?? 'You'} firstName={user?.firstName} className="h4-face" />}
+        audience="Your group can read this"
+        text={draft} onText={setDraft} busy={keeping} onKeep={keepDraft} onWhole={wholePage}
+        kept={written ? {
+          text: mine ? pageTitle(mine) : 'Open your note',
+          onOpen: () => (mine ? openPage(mine.id) : takeNotes(gathering!)),
+        } : null}
+      />
+    ) : null}
+    </>
   );
 }
