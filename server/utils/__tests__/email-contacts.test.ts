@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../db', () => ({ db: {} }));
 
-const { fetchAudiencefulContacts, importedContact, memberContact, statusFromAudienceful } = await import('../email-contacts');
+const { contactsToCsv, fetchAudiencefulContacts, importedContact, memberContact, statusFromAudienceful, withTag, withoutTag } = await import('../email-contacts');
 
 const now = new Date('2027-01-02T12:00:00Z');
 const before = new Date('2026-06-01T12:00:00Z');
@@ -71,5 +71,23 @@ describe('fetchAudiencefulContacts', () => {
     const fetchImpl = vi.fn(async () => Response.json(pages.shift()));
     expect(await fetchAudiencefulContacts('k', fetchImpl as unknown as typeof fetch)).toHaveLength(2);
     await expect(fetchAudiencefulContacts('k', (async () => Response.json({ data: [], has_more: true })) as unknown as typeof fetch)).rejects.toThrow('more');
+  });
+});
+
+describe('tags', () => {
+  it('adds and removes whatever the capitals', () => {
+    expect(withTag(['Beta'], ' beta ')).toEqual(['Beta']);
+    expect(withTag(['Beta'], 'Church leader')).toEqual(['Beta', 'Church leader']);
+    expect(withoutTag(['Beta', 'User'], 'BETA')).toEqual(['User']);
+  });
+});
+
+describe('contactsToCsv', () => {
+  it('quotes what needs it, and never hands a spreadsheet a formula', () => {
+    const [head, line] = contactsToCsv([row({ firstName: '=HYPERLINK("x")', lastName: 'Ellis, M', tags: ['A', 'B'], audienceful: { notes: 'Met "in" May' } })]).split('\r\n');
+    expect(head.split(',')).toHaveLength(10);
+    expect(line).toContain(`"'=HYPERLINK(""x"")","Ellis, M",subscribed,`);
+    expect(line).toContain(',yes,A; B,');
+    expect(line).toContain('"{""notes"":""Met \\""in\\"" May""}"');
   });
 });
