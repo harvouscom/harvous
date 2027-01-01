@@ -54,6 +54,7 @@ import { broadcastInvalidation } from '../utils/realtime';
 import { requireSpaceAccess } from '../utils/space-access';
 import { canManageSpaceThreadStructure } from '../utils/thread-sequence';
 import { publishSeriesAsStudyPlan } from '../utils/church-series-publish';
+import { publishedLessonsByService } from '../utils/class-lessons';
 import { resolveViewerServiceNotes } from '../utils/church-teaching-plan';
 import { getAuthenticatedAuth, requireAuth } from '../middleware/auth';
 import { rateLimit } from '@/utils/rate-limit';
@@ -1271,6 +1272,11 @@ app.get('/api/church/spaces/:spaceId/coming-up', requireAuth, async (c) => {
       auth.userId,
       rows.map((row) => row.id),
     );
+    /* The lesson itself, for a week already published as a step of the room's study plan. */
+    const lessons = await publishedLessonsByService(
+      spaceId,
+      rows.map((row) => row.id),
+    );
 
     const templateIds = [
       ...new Set(rows.map((r) => r.starterTemplateId).filter((id): id is string => Boolean(id))),
@@ -1295,6 +1301,7 @@ app.get('/api/church/spaces/:spaceId/coming-up', requireAuth, async (c) => {
       */
       services: rows.map((row) => {
         const template = row.starterTemplateId ? templateById.get(row.starterTemplateId) : undefined;
+        const lesson = lessons.get(row.id);
         return {
           id: row.id,
           serviceDate: row.serviceDate,
@@ -1304,6 +1311,7 @@ app.get('/api/church/spaces/:spaceId/coming-up', requireAuth, async (c) => {
           reference: row.reference,
           seriesTitle: row.seriesId ? seriesTitles.get(row.seriesId) ?? null : null,
           viewerNoteId: viewerNotes.get(row.id) ?? null,
+          lesson: lesson ? { threadId: lesson.threadId, noteId: lesson.noteId } : null,
           starter: template
             ? {
                 templateId: template.id,

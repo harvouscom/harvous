@@ -27,7 +27,7 @@ export type SpaceComingUpResponse = {
    * Absent for a room with no plan, a channel, or a non-member: all three are
    * "render nothing", and the card does not need to tell them apart.
    */
-  services?: ChurchSermon[];
+  services?: Array<ChurchSermon & { lesson?: { threadId: string; noteId: string } | null }>;
 };
 
 export function spaceComingUpQueryKey(

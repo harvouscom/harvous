@@ -10016,7 +10016,8 @@ button.proto-appearance-hero__card {
   pointer-events: none;
 }
 
-.proto-thread-trail--carded .proto-thread-trail__step:last-child::before {
+/* Of type, not child: the drag layer adds its own hidden element after the rows. */
+.proto-thread-trail--carded .proto-thread-trail__step:last-of-type::before {
   content: none;
 }
 
@@ -13499,15 +13500,15 @@ html.harvous-prototype-route .pds-banner .pds-banner__action > button:disabled,
   overflow: hidden;
 }
 
-/* One line each, always — a row is a row, not a paragraph. Copy that would
-   wrap gets shortened or truncated, never taller. */
-.proto-church-tools__row-title,
-.proto-church-tools__row-meta,
 /* A mark travelling with the title — see `titleTrailing` in PrototypeHomeRow. */
 .proto-list-panel__row-title-mark {
   margin-left: 6px;
 }
 
+/* One line each, always — a row is a row, not a paragraph. Copy that would
+   wrap gets shortened or truncated, never taller. */
+.proto-church-tools__row-title,
+.proto-church-tools__row-meta,
 .proto-list-panel__row-title,
 .proto-list-panel__row-meta {
   margin: 0;
