@@ -409,6 +409,14 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/AdminPeoplePage')),
   });
 
+  /* The open email is `?email=`, the same way. */
+  const prototypeAdminEmailsRoute = createRoute({
+    getParentRoute: () => simplifiedPrototypeRoute,
+    path: 'admin/emails',
+    validateSearch: (search: Record<string, unknown>): { email?: string } => (typeof search.email === 'string' ? { email: search.email } : {}),
+    component: lazyRouteComponent(() => import('./pages/AdminEmailsPage')),
+  });
+
   const prototypeAdminFamiliesRoute = createRoute({
     getParentRoute: () => simplifiedPrototypeRoute,
     path: 'admin/families',
@@ -456,6 +464,7 @@ export function buildPrototypeRouteBranch(rootRoute: AnyRoute) {
     prototypeAdminVotdRoute,
     prototypeAdminChurchesRoute,
     prototypeAdminPeopleRoute,
+    prototypeAdminEmailsRoute,
     prototypeAdminFamiliesRoute,
     prototypeAdminFamilyRoute,
     ...(prototypeDevRouteErrorPreviewRoute ? [prototypeDevRouteErrorPreviewRoute] : []),

@@ -10,6 +10,19 @@ Harvous is moving its email list from Audienceful into its own database. Mailing
 - **The rule:** nothing automatic turns an unsubscribe or a bounce back on. Only the person can, with the newsletter form.
 - **What came from Audienceful:** tags are in `tags`. Everything else it held on a person (custom fields, notes, dates, open and click rates) is in `audienceful`, as it was given.
 
+## Writing emails
+
+Admin › Emails (`/admin/emails`). You write in the email itself; + or / adds a quote, passage, button, Discover item, list or divider. Every email, drafts included, can be duplicated.
+
+- **Not on yet:** nothing here can email the list. **Send test** goes only to the signed-in admin's own address (Cloudflare, 20 a day).
+- **One renderer:** `src/utils/email-blocks.ts` turns the blocks into the HTML and plain text, for Review, for tests, and later for Resend. A new block needs adding there, in `EmailBuilder.tsx` and in `admin-emails.css`.
+- **Header pictures:** `public/images/email/`, made from harvous.com's backgrounds by `scripts/make-email-pictures.mjs`. Never rename or delete one: sent emails load it from app.harvous.com.
+- **Merge tags:** `{` or the Merge tag button. First name, church, month joined and time away (`src/data/email-tags.ts`), each with the words to use when we don't know. They work in the email, not the subject: Resend's docs cover only the email. The values go to Resend, so never add one made from what somebody wrote. Before the first mailing, each tag needs a contact property in Resend with the same name.
+- **Delivery settings:** from, replies, who gets it, and when (`src/utils/email-delivery.ts`), saved with the email. `reaches()` in `server/routes/admin-emails.ts` is the one rule for who that is; the sender must use it too. Unsubscribed, bounced and children's accounts are always out. Duplicating copies all of it but the time.
+- **Footer:** the unsubscribe line and mailing address are always added. Set `EMAIL_MAILING_ADDRESS` on Fly before the first mailing.
+- **Saving:** each save names the version it started from, so a second tab is told instead of overwriting.
+- **Table:** `server/db/manual/create-emails.sql`, through the "Database change" workflow.
+
 ## Bringing the list over
 
 1. Done 2026-12-31: the table is in the live database.

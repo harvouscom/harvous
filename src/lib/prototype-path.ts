@@ -312,6 +312,10 @@ export function prototypeAdminPeopleRouteTo(): '/prototype/admin/people' {
   return (isDedicatedPrototypeHost() ? '/admin/people' : '/prototype/admin/people') as '/prototype/admin/people';
 }
 
+export function prototypeAdminEmailsRouteTo(): '/prototype/admin/emails' {
+  return (isDedicatedPrototypeHost() ? '/admin/emails' : '/prototype/admin/emails') as '/prototype/admin/emails';
+}
+
 export function matchPrototypeNoteId(pathname: string): string | null {
   const logical = prototypeLogicalPath(pathname);
   // Prefer flat `/{id}`; still recognize legacy `/n/{id}` while redirects exist.
