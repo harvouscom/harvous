@@ -73,7 +73,7 @@ import {
 import { churchJoinUrl, findLiveJoinLink } from '../utils/church-join-link';
 import { getPublicAppOrigin } from '../utils/public-app-origin';
 import { churchPlans } from '@/lib/billing-plans';
-import { ChurchApplications, UserMetadata, inArray, desc } from '../db';
+import { ChurchApplications, UserMetadata, inArray, desc, sql } from '../db';
 
 const app = new Hono();
 
