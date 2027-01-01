@@ -56,13 +56,12 @@ gets them with "Database change" when a piece is released.
    `harvous-test-user-exports`, with an R2 token that reaches only those.
 3. Cloudflare Zero Trust, free plan: one-time PIN sign-in, and a self-hosted application for
    `next.harvous.com` with a one month session and a policy allowing the testers' addresses.
-4. Fly: app `harvous-test-site`, with secrets `PLANETSCALE_DATABASE_URL`, `BETTER_AUTH_SECRET`,
-   `BACKUP_CRON_SECRET` (a new one), `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `CLOUDFLARE_ACCOUNT_ID`,
-   `CLOUDFLARE_EMAIL_API_TOKEN`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and
-   `HARVOUS_ADMIN_USER_IDS` for whoever tests the admin.
-5. GitHub secrets `TEST_SITE_DATABASE_URL`, `TEST_SITE_FLY_API_TOKEN` (for that app only),
-   `TEST_SITE_CRON_SECRET` (the same value as `BACKUP_CRON_SECRET` above) and `TEST_SITE_PEOPLE`;
-   variables `TEST_SITE_ACCESS_TEAM_DOMAIN` and `TEST_SITE_ACCESS_AUD`.
+4. Fly: app `harvous-test-site`, and a deploy token for that app only.
+5. GitHub secrets `TEST_SITE_DATABASE_URL` (the direct address, port 5432), `TEST_SITE_FLY_API_TOKEN`, `TEST_SITE_R2_TOKEN`,
+   `TEST_SITE_EMAIL_TOKEN` (Cloudflare, "Email Sending: Edit") and `TEST_SITE_PEOPLE`; variables
+   `TEST_SITE_ACCESS_TEAM_DOMAIN` and `TEST_SITE_ACCESS_AUD`. The deploy makes every other setting from
+   these and gives them to Fly (`scripts/test-site-settings.mjs`). To test the admin, set
+   `HARVOUS_ADMIN_USER_IDS` on the Fly app.
 6. Run "Deploy the Harvous 4 test site", then "Copy testers to the test site". The deploy ends by
    checking that no address opens without a pass.
 
