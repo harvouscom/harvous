@@ -706,7 +706,7 @@ private struct SettingsMyDataView: View {
             exportDocument = nil
         }
         .confirmationDialog(
-            "Clear all notes, folders, and highlights? Your account stays. This can't be undone.",
+            "Clear all notes, folders, highlights, and reading and review history? Your account stays. This can't be undone.",
             isPresented: $showClearConfirm,
             titleVisibility: .visible
         ) {
@@ -817,7 +817,7 @@ private struct SettingsMyDataView: View {
         do {
             try await HarvousAPIClient.shared.clearData()
             HarvousSyncService.shared.wipeLocalStore(context: modelContext)
-            dataActionMessage = "Your notes, folders, and highlights were cleared."
+            dataActionMessage = "Your notes, folders, highlights, and reading and review history were cleared."
         } catch {
             dataActionError = error.localizedDescription
         }

@@ -105,6 +105,15 @@ export function writeLocalLastRead(position: LastReadPosition): void {
   }
 }
 
+export function clearLocalLastRead(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.removeItem(LOCAL_LAST_READ_KEY);
+  } catch {
+    // storage blocked — there was nothing we could have written either
+  }
+}
+
 /** Keep the position that was recorded later. Ties prefer the one that named a verse. */
 export function preferFresherLastRead(
   current: LastReadPosition | null | undefined,
