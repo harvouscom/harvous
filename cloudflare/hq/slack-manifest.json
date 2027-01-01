@@ -11,7 +11,7 @@
         "command": "/hq",
         "url": "https://harvous-hq.harvous.workers.dev/slack/command",
         "description": "Tickets, church requests, the map and email. Only you see the answer.",
-        "usage_hint": "[tickets | churches | map | mail | problems | numbers | find words]",
+        "usage_hint": "[tickets | churches | map church name | map add | mail | problems | numbers | find words]",
         "should_escape": false
       },
       {
