@@ -3,6 +3,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { api } from '../../lib/api';
 import { useAuthReady } from '../useAuthReady';
 import type { TeachingPlanSeries, TeachingPlanSermon } from './useChurchTeachingPlan';
+import { spaceComingUpQueryKey } from './useSpaceComingUp';
 import { spaceGroupThreadsQueryKey } from './useSpaceGroupThreads';
 import { navigationQueryKeyPrefix } from './useNavigation';
 
@@ -186,9 +187,17 @@ export function useChurchSpaceSermonActions(spaceId: string | null | undefined) 
       /* Publishing writes a Thread and notes into the room, so the space's own
          surfaces have to hear about it — the other actions touch only the plan. */
       if (action?.kind === 'series-publish-thread' && trimmed) {
-        void queryClient.invalidateQueries({ queryKey: spaceGroupThreadsQueryKey(trimmed) });
         void queryClient.invalidateQueries({ queryKey: ['space', trimmed, 'bootstrap'] });
         void queryClient.invalidateQueries({ queryKey: [...navigationQueryKeyPrefix] });
+      }
+      /* A moved date moves the lesson it belongs to, in the plan and on Coming up. */
+      if (trimmed) {
+        void queryClient.invalidateQueries({ queryKey: spaceComingUpQueryKey(userId, trimmed) });
+        void queryClient.invalidateQueries({ queryKey: spaceGroupThreadsQueryKey(trimmed) });
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === 'thread' && queryKey[2] === 'notes' && queryKey[3] === trimmed,
+        });
       }
       /*
         Deliberately does NOT invalidate the congregant sermons query. A space

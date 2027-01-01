@@ -100,6 +100,8 @@ export function threadPlanStatusClause(input: {
   total: number;
   viewerOpenedNoteIds: string[];
   viewerCompletedAt: string | null;
+  /** What a step is called here: "steps", or "lessons" in a dated class. */
+  unit?: string;
 }): string | null {
   if (!input.isSequence || input.total <= 0) return null;
   if (input.viewerCompletedAt) {
@@ -107,7 +109,7 @@ export function threadPlanStatusClause(input: {
     const when = protoRelativeCaption(input.viewerCompletedAt);
     return `Finished ${/^(Just now|Today|Yesterday)$/.test(when) ? when.toLowerCase() : when}`;
   }
-  return viewerProgressLabel(input.viewerOpenedNoteIds, input.total) ?? 'Not started';
+  return viewerProgressLabel(input.viewerOpenedNoteIds, input.total, input.unit) ?? 'Not started';
 }
 
 /**

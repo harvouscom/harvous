@@ -26,6 +26,7 @@ import { useNavigate } from '@tanstack/react-router';
 import Icon from '@/components/react/Icon';
 import { prototypeHomeRouteTo, prototypeNoteRouteTo } from '@/lib/prototype-path';
 import { getEffectiveDefaultTranslation } from '@/utils/profile-cache';
+import { useMarkStepOpened } from '../../hooks/useMarkStepOpened';
 import { useSpaceComingUp } from '../../hooks/queries/useSpaceComingUp';
 import {
   buildStarterContent,
@@ -62,6 +63,7 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
   const navigate = useNavigate();
   const { isMobileSidebar, closeDrawer, beginPrototypeComposeSession } = useProtoShell();
   const { data } = useSpaceComingUp(spaceId, { enabled });
+  const markStepOpened = useMarkStepOpened();
 
   const openNote = useCallback(
     (noteId: string) => {
@@ -174,6 +176,9 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
     ? `${sermonEyebrow(gathering)} · ${formatServiceTime(data.space.meetingTime)}`
     : sermonEyebrow(gathering);
   const hasNote = Boolean(gathering.viewerNoteId);
+  /* This week is a lesson of the room's study plan, so the card opens it, and writing about it
+     becomes the row below. */
+  const lesson = gathering.lesson ?? null;
   /*
     Only when the reference actually resolves to a chapter. A gathering can be
     planned with no passage yet ("No passage yet" below), and a plan can carry a
@@ -206,9 +211,17 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
           type="button"
           className="proto-church-tools__row"
           aria-label={
-            hasNote ? 'Open my note on this study' : 'New note on this study'
+            lesson
+              ? `Open the lesson ${gathering.title}`
+              : hasNote
+                ? 'Open my note on this study'
+                : 'New note on this study'
           }
-          onClick={() => takeNotes(gathering)}
+          onClick={() => {
+            if (!lesson) return takeNotes(gathering);
+            markStepOpened(lesson.threadId, lesson.noteId);
+            openNote(lesson.noteId);
+          }}
         >
           <span className="proto-church-tools__row-icon" aria-hidden>
             <Icon name="calendar-check" size={13} />
@@ -228,9 +241,24 @@ export default function PrototypeSpaceComingUp({ spaceId, enabled, canLead = fal
             </span>
           </span>
           <span className="proto-church-tools__row-chevron" aria-hidden>
-            <Icon name={hasNote ? 'caret-right' : 'pen-to-square'} size={11} />
+            <Icon name={lesson || hasNote ? 'caret-right' : 'pen-to-square'} size={11} />
           </span>
         </button>
+        {lesson ? (
+          <button type="button" className="proto-church-tools__row" onClick={() => takeNotes(gathering)}>
+            <span className="proto-church-tools__row-icon" aria-hidden>
+              <Icon name="pen-to-square" size={13} />
+            </span>
+            <span className="proto-church-tools__row-text">
+              <span className="pds-list-title proto-church-tools__row-title">
+                {hasNote ? 'Your notes' : 'Take notes'}
+              </span>
+            </span>
+            <span className="proto-church-tools__row-chevron" aria-hidden>
+              <Icon name="caret-right" size={11} />
+            </span>
+          </button>
+        ) : null}
         {/*
           A second row in the same card, not a control tucked into the first.
           `proto-church-tools` is the row-list card, so this is the shape it
