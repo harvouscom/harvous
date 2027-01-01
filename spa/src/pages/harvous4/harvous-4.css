@@ -26,7 +26,8 @@
     U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-.h4 {
+.h4,
+html.harvous-4-writing .proto-shell-frame {
   --h4-font: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --h4-ground: #f1f0eb;
   --h4-page: #fdfcfa;
@@ -58,7 +59,6 @@
   --pds-font-body: var(--h4-font);
   --pds-font-display: var(--h4-font);
 
-  height: 100%;
   background: var(--h4-ground);
   --pds-text-primary: var(--h4-ink);
   --color-deep-grey: var(--h4-ink);
@@ -68,7 +68,8 @@
   line-height: 1.4;
 }
 
-:root[data-color-scheme='dark'] .h4 {
+:root[data-color-scheme='dark'] .h4,
+:root[data-color-scheme='dark'].harvous-4-writing .proto-shell-frame {
   --h4-ground: #17171a;
   --h4-page: #232327;
   --h4-behind: #1e1e22;
@@ -94,7 +95,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-color-scheme='light']) .h4 {
+  :root:not([data-color-scheme='light']) .h4,
+  :root:not([data-color-scheme='light']).harvous-4-writing .proto-shell-frame {
     --h4-ground: #17171a;
     --h4-page: #232327;
     --h4-behind: #1e1e22;
@@ -118,6 +120,10 @@
     --h4-book: rgba(255, 255, 255, 0.14);
     --h4-leaves: #b5b4b1;
   }
+}
+
+.h4 {
+  height: 100%;
 }
 
 /* The page has its own bar, so the shell's makes room. It stays mounted for the menus it owns. */
@@ -670,8 +676,19 @@ html.harvous-4-home .proto-shell-frame {
   justify-content: center;
   align-items: center;
   gap: 5px;
-  padding-top: 4px;
+  max-width: 100%;
+  padding: 4px 8px 0;
   font-size: 12.5px;
+}
+
+
+/* A church's whole name is often wider than its notebook. */
+.h4-standing__who > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .h4-glyph {
@@ -1119,6 +1136,187 @@ html.harvous-4-home .proto-shell-frame {
 
 .h4-leaf--right > .h4-pill {
   margin-top: 12px;
+}
+
+/* ─── The writing page ────────────────────────────────────────────────── */
+html.harvous-4-writing .proto-shell {
+  background: var(--h4-ground);
+  --pds-paper-sheet: var(--h4-page);
+}
+
+html.harvous-4-writing .proto-editor-scroll .proto-editor-content-wrap {
+  padding-top: 14px;
+}
+
+html.harvous-4-writing .proto-editor-scroll .proto-editor-paper {
+  border-radius: 12px 12px 0 0;
+  box-shadow: var(--h4-page-shadow), 0 0 0 0.5px var(--h4-edge);
+}
+
+.h4-page-cover {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: calc(100% - 20px);
+  height: 46px;
+  margin: 0 auto -6px;
+  padding: 0 24px 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--h4-face) var(--h4-art) top / cover;
+  box-shadow: inset 8px 0 0 var(--h4-spine);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+.h4-page-cover .h4-glyph {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.h4-page-cover > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The bar floats on the page, so the shell's frosted tray behind it goes. */
+html.harvous-4-writing .proto-shell__editor-chrome-row .proto-editor-bottom-bar[data-mode='format'] {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
+.h4-writing {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 8px;
+}
+
+.h4-tools,
+.h4-passage-field {
+  background: var(--h4-page);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.4), 0 0 0 0.5px var(--h4-edge);
+  pointer-events: auto;
+}
+
+.h4-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 999px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.h4-writing .h4-tools .h4-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 38px !important;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 999px !important;
+  --pds-text-primary: var(--h4-ink);
+  color: var(--h4-ink);
+  font-size: 15px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.h4-writing .h4-tools .h4-tool--aa {
+  background: var(--h4-tint);
+  font-size: 16px;
+}
+
+.h4-writing .h4-tools .h4-tool[aria-pressed='true'] {
+  background: color-mix(in srgb, #006eff 15%, var(--h4-page));
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+}
+
+/* Styling is mostly symbols, and all of it has to fit a phone beside Undo. */
+.h4-writing .h4-tools .h4-tool--icon {
+  padding: 0;
+}
+
+.h4-tools__rule {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: var(--h4-line);
+}
+
+.h4-passage-field {
+  width: min(100%, 420px);
+  padding: 6px 12px 12px;
+  border-radius: 24px;
+}
+
+.h4-passage-field ul {
+  margin: 0;
+  padding: 0 6px;
+  list-style: none;
+}
+
+.h4-passage-field li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-passage-field p {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.h4-passage-field__type {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+.h4-passage-field__type input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0 0 18px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--h4-ink);
+  font: 500 16px var(--h4-font);
+}
+
+.h4-passage-field__type input::placeholder {
+  color: var(--h4-muted);
+}
+
+.h4-passage-field__type:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, #006eff 45%, transparent);
+}
+
+.h4-writing .h4-passage-field__type button {
+  width: 44px;
+  height: 44px;
 }
 
 @container (min-width: 900px) {

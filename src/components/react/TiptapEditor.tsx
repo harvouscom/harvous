@@ -80,6 +80,8 @@ import ScripturePillDeleteConfirm from './ScripturePillDeleteConfirm';
 
 export { isSelectionActionBarEligible } from './selection-action-bar-eligibility';
 
+const Harvous4WritingBar = HARVOUS_4 ? React.lazy(() => import('../../../spa/src/pages/harvous4/WritingBar')) : null;
+
 /** HTML from the live editor; optionally normalize empty paragraphs for parent state. */
 function noteHtmlFromEditor(editor: { getHTML: () => string }, canonicalizeBlankLines = false): string {
   const html = editor.getHTML();
@@ -208,6 +210,8 @@ import ReferenceDockWeb from './ReferenceDockWeb';
 import ResourceDockChipWeb from './ResourceDockChipWeb';
 import { useEditorHoverPreview } from './useEditorHoverPreview';
 import { useEastonsSlugIndex } from '../../../spa/src/hooks/useEastonsSlugIndex';
+import { HARVOUS_4 } from '@/lib/harvous-4';
+import { setLoadedContent } from '@/utils/set-loaded-content';
 import PrototypeConnectNoteSheet from '../../../spa/src/pages/prototype/PrototypeConnectNoteSheet';
 import ConnectedNoteHighlightPopup from './ConnectedNoteHighlightPopup';
 import '@/styles/tiptap-editor.css';
@@ -4344,6 +4348,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
 
   const [selectionExpanded, setSelectionExpanded] = useState(false);
   const [showFormatBarForActivity, setShowFormatBarForActivity] = useState(false);
+  /** Harvous 4: the passage field holds the focus, so the bar it stands in must not leave. */
+  const [passageFieldOpen, setPassageFieldOpen] = useState(false);
   const [isPointerOverFormatToolbar, setIsPointerOverFormatToolbar] = useState(false);
   /** Native `preferOrbChromeUntilNextFormatSignal` parity — suppress format bar after dock chrome relinquishes until body click/typing. */
   const suppressFormatBarUntilBodySignalRef = useRef(false);
@@ -6504,7 +6510,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
       return;
     }
 
-    editor.commands.setContent(normalizedContent, { emitUpdate: false });
+    setLoadedContent(editor, normalizedContent);
     if (pendingForceReplace) {
       lastAppliedForceBodyReplaceRef.current = forceReplaceRevision;
     }
@@ -8647,7 +8653,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
 
   const formatToolbarEngaged =
     !suppressFormatBarUntilBodySignalRef.current &&
-    (isEditorFocused || showFormatBarForActivity || isPointerOverFormatToolbar);
+    (isEditorFocused || showFormatBarForActivity || isPointerOverFormatToolbar || passageFieldOpen);
 
   /* Prototype column bar: undefined = inline fallback; null = host pending; element = portal target. */
   const columnFormatToolbarPortal = formatToolbarPortalTarget !== undefined;
@@ -8841,6 +8847,8 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
   const resolveFormatToolbarRange = useCallback(() => {
     if (!editor || !isEditorValid(editor)) return null;
     const live = editor.state.selection;
+    // Harvous 4's bar never takes the focus, so the caret is where it looks, on an empty last line too.
+    if (HARVOUS_4 && editor.isFocused) return { from: live.from, to: live.to };
     const doc = editor.state.doc;
     return pickFormatToolbarSelection({
       frozen: formatToolbarSelectionRef.current,
@@ -9482,6 +9490,24 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
     </SelectionBarShell>
   );
 
+  /** Put a passage where the caret was, through the same draft-then-confirm a typed one goes through. */
+  const insertPassage = (reference: string) => {
+    if (!editor || !isEditorValid(editor)) return;
+    const caret = editor.state.selection.to;
+    const before = editor.state.doc.textBetween(Math.max(0, caret - 1), caret, '\n', '\n');
+    const lead = before && !/\s/.test(before) ? ' ' : '';
+    editor.chain().focus().setTextSelection(caret).insertContent({ type: 'text', text: lead + reference }).run();
+    const to = editor.state.selection.to;
+    if (enterScriptureDraftView(editor.view, to - reference.length, to)) confirmScriptureDraftView(editor.view, to, {});
+  };
+  /** The picker that "@" opens. Typing it is the whole command, so the button types it. */
+  const openNotePicker = () => {
+    if (!editor || !isEditorValid(editor)) return;
+    const caret = editor.state.selection.to;
+    const before = editor.state.doc.textBetween(Math.max(0, caret - 1), caret, '\n', '\n');
+    editor.chain().focus().setTextSelection(caret).insertContent(before && !/\s/.test(before) ? ' @' : '@').run();
+  };
+
   const renderPrototypeNativeFormatToolbar = (placement: 'top' | 'bottom' | 'portal') => {
     if (!editor) return null;
     const isInListItem = editor.isActive('listItem');
@@ -9529,6 +9555,25 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
         }}
         onMouseLeave={() => setIsPointerOverFormatToolbar(false)}
       >
+        {Harvous4WritingBar ? (
+          <React.Suspense fallback={null}>
+            <Harvous4WritingBar
+              active={activeStates}
+              hasSelection={activeStates.hasSelection}
+              canUndo={activeStates.canUndo}
+              selectionActions={selectionActionsInFormatToolbar ? selectionBar : null}
+              onBold={() => runPrototypeFormatCommand((chain) => chain.toggleBold())}
+              onItalic={() => runPrototypeFormatCommand((chain) => chain.toggleItalic())}
+              onHeading={() => toggleHeadingLevel(2)}
+              onBullets={() => runPrototypeFormatCommand((chain) => chain.toggleBulletList())}
+              onNumbers={() => runPrototypeFormatCommand((chain) => chain.toggleOrderedList())}
+              onUndo={() => runPrototypeFormatCommand((chain) => chain.undo())}
+              onNote={mentionSourceRef.current ? openNotePicker : undefined}
+              onPassageOpen={setPassageFieldOpen}
+              onPassage={insertPassage}
+            />
+          </React.Suspense>
+        ) : (
         <div className="tiptap-toolbar__hscroll">
           <div className="tiptap-toolbar__scroll-region">
             <TiptapToolbarTrack
@@ -9679,6 +9724,7 @@ const TiptapEditor: React.FC<TiptapEditorProps> = ({
           </div>
           ) : null}
         </div>
+        )}
       </div>
     );
   };

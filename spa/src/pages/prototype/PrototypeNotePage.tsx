@@ -8,7 +8,7 @@ import { reportRecallCompleted } from './proto-recall-completion';
 import type { RecallOpportunityKind } from '@/utils/recall-opportunity-kinds';
 import { stashComposeRestore } from '../../lib/compose-session-restore';
 import { consumePendingNoteFocus } from '../../lib/pending-note-focus';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useAuth, useUser } from '@clerk/clerk-react';
@@ -23,6 +23,7 @@ import {
   toPrototypeSpaceSearchParam,
 } from '../../utils/prototype-space-api-id';
 import { useQueryClient } from '@tanstack/react-query';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import CardFullEditable from '../../../../src/components/react/CardFullEditable';
 import SubtleContentMount from '@/components/react/SubtleContentMount';
 import { detectScriptureReferences, parseScriptureReference } from '@/utils/scripture-detector';
@@ -149,6 +150,9 @@ import {
 import type { ChannelPending } from './PrototypeNoteDestinationSheet';
 import BlankNoteScanOffer from './scan/BlankNoteScanOffer';
 import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
+
+
+const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
 
 const DRAFT_NOTE_ID = 'note_draft';
 /** Stable identity so the epoch-mismatch fallback doesn't re-render on every pass. */
@@ -3217,6 +3221,11 @@ export default function PrototypeNotePage() {
             instant={templateApplyEpoch > 0}
           >
             <div className="proto-editor-content-wrap">
+              {Harvous4PageCover ? (
+                <Suspense fallback={null}>
+                  <Harvous4PageCover noteId={isDraft ? null : noteId} spaceId={effectiveSpaceId || null} />
+                </Suspense>
+              ) : null}
               <div
                 className="proto-editor-paper"
                 ref={(el) => {

@@ -987,7 +987,8 @@
     transform: rotate(11deg);
   }
 
-  /* Their own words are worth reading, so the fan opens wider and each keeps to what shows. */
+  /* Their own words are worth reading, so the fan opens wider. The lines run
+     the width of the paper, and the sheet in front covers part of them, as paper does. */
   .paper-stage__stack--own .paper-page--1 {
     left: -170px;
   }
@@ -1003,21 +1004,6 @@
   .paper-stage__stack--own .paper-page__title {
     font-size: 19px;
   }
-  .paper-stage__stack--own .paper-page--1 .paper-page__words {
-    width: 134px;
-  }
-  .paper-stage__stack--own .paper-page--2 .paper-page__words {
-    width: 100px;
-  }
-  .paper-stage__stack--own .paper-page--3 .paper-page__words {
-    width: 130px;
-    margin-left: 142px;
-  }
-  .paper-stage__stack--own .paper-page--4 .paper-page__words {
-    width: 92px;
-    margin-left: 180px;
-  }
-
   .paper-stage__cover {
     top: -142px;
     z-index: 4;

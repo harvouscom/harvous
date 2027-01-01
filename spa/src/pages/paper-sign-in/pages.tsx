@@ -93,8 +93,8 @@ export function whenWritten(at: string | Date, now = new Date()): string {
   return then.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year });
 }
 
-/** A note's words without its formatting, as much as a sheet has room for. */
-export function plainWords(html: string, limit = 200): string {
+/** A note's words without its formatting, about as much as one page holds; the paper cuts off the rest. */
+export function plainWords(html: string, limit = 480): string {
   const doc = new DOMParser().parseFromString(
     html.replace(/<\/(p|h\d|li|blockquote|div)>|<br\s*\/?>/gi, '$& '),
     'text/html',
