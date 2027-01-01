@@ -1493,6 +1493,118 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
   color: var(--h4-muted);
 }
 
+.h4-also {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.h4-also__label {
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+.h4-also > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 13px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tile) !important;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.h4-also > .h4-topics__add {
+  height: 32px;
+  padding-inline: 13px;
+  background: none !important;
+  box-shadow: inset 0 0 0 1px var(--h4-line);
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+}
+
+.h4-also .h4-cover--small,
+.h4-choose .h4-cover--small {
+  width: 18px;
+  height: 23px;
+}
+
+.h4-choose {
+  position: absolute;
+  z-index: 60;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: min(300px, 100%);
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--h4-page);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+}
+
+.h4-choose ul {
+  max-height: 264px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.h4-choose li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.h4-choose li button > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-choose form {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 4px;
+}
+
+.h4-choose input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tile);
+  color: var(--h4-ink);
+  font-size: 16px;
+}
+
+.h4-choose .h4-go {
+  height: 40px;
+}
+
+.h4-choose .h4-go:disabled {
+  opacity: 0.45;
+}
+
 .h4-topics__edit {
   margin: 4px 0 12px;
 }

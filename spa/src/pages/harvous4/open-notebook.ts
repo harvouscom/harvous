@@ -9,6 +9,23 @@ import { currentSermonFor, formatServiceTime, localTodayIso, type ChurchSermon }
 /** `/?notebook=<thread id or "year">`, a notebook of your own. A shared one is a place in the shell. */
 export const NOTEBOOK_PARAM = 'notebook';
 
+/** The notebook of your own that a page was last opened from, so the page lies on that one's cover. */
+const OPENED_FROM = 'harvous-4-opened-from';
+export function rememberOpenedFrom(id: string): void {
+  try {
+    window.sessionStorage.setItem(OPENED_FROM, id);
+  } catch {
+    /* the page lies on the first notebook that holds it */
+  }
+}
+export function openedFrom(): string | null {
+  try {
+    return window.sessionStorage.getItem(OPENED_FROM);
+  } catch {
+    return null;
+  }
+}
+
 export type Gathering = ChurchSermon & { lesson?: { threadId: string; noteId: string } | null };
 export type Stop = { id: string; label: string; short: string };
 

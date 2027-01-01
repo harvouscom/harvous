@@ -75,6 +75,16 @@ describe('applyIdleFolderAutoAssign', () => {
     expect(result.secondaryCollections).toEqual([]);
   });
 
+  it('leaves a page where you put it when folders are notebooks', () => {
+    const filed: CollectionChromeState = {
+      ...emptyChrome,
+      primaryCollection: null,
+      secondaryCollections: ['Journal'],
+      collectionUserOverride: true,
+    };
+    expect(applyIdleFolderAutoAssign(filed, '', SALVATION_BODY, now, true, true)).toBe(filed);
+  });
+
   it('keeps manual primary sticky while still suggesting secondaries', () => {
     const manual: CollectionChromeState = {
       ...emptyChrome,

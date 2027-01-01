@@ -8,6 +8,7 @@ import {
   isNonDefiningBookPrimary,
   type CollectionChromeState,
 } from '@/utils/bible-study-collection-web';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { stripHtml } from '@/utils/html-stripper';
 import { isEffectivelyEmptyPrototypeNote } from '@/utils/prototype-note-empty';
 import { contentSubjects } from '@/utils/subject-vocabulary';
@@ -137,7 +138,11 @@ export function applyIdleFolderAutoAssign(
   bodyHtml: string,
   now: Date,
   allowPrimaryUpdate = true,
+  foldersAreNotebooks = HARVOUS_4,
 ): CollectionChromeState {
+  // In Harvous 4 a folder is a notebook, so once someone chose where a page goes, editing it
+  // must not take it out of one or put it in another.
+  if (foldersAreNotebooks && prev.collectionUserOverride) return prev;
   if (isEffectivelyEmptyPrototypeNote(title, bodyHtml) || !hasAutoFolderBodyContent(bodyHtml)) {
     return clearAutoFolderChrome(prev);
   }

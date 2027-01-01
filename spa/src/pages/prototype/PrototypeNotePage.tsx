@@ -3241,7 +3241,11 @@ export default function PrototypeNotePage() {
             <div className="proto-editor-content-wrap">
               {Harvous4PageCover ? (
                 <Suspense fallback={null}>
-                  <Harvous4PageCover noteId={isDraft ? null : noteId} spaceId={effectiveSpaceId || null} />
+                  <Harvous4PageCover
+                    noteId={isDraft ? null : noteId}
+                    spaceId={effectiveSpaceId || null}
+                    note={!isDraft && isOwnNote && note ? note : null}
+                  />
                 </Suspense>
               ) : null}
               <div
@@ -3404,6 +3408,7 @@ export default function PrototypeNotePage() {
                     isOwn={isOwnNote}
                     authorName={noteAuthorDisplayName ?? null}
                     contextSpaceId={contextSpaceId ?? null}
+                    spaceId={effectiveSpaceId || null}
                     onDetails={openInspector}
                     destination={
                       destinationInFoot

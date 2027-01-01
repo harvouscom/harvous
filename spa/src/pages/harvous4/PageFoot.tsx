@@ -13,6 +13,7 @@ import type { LinkedNoteRef, NoteDetail } from '../../hooks/queries/useNote';
 import { toPrototypeSpaceSearchParam } from '../../utils/prototype-space-api-id';
 import PrototypeFolderTagEditor from '../prototype/PrototypeFolderTagEditor';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
+import PageNotebooks from './PageNotebooks';
 import { openPageHistory } from './page-tools';
 import { savedWhen, whoCanRead, writtenOn } from './page-foot';
 
@@ -37,13 +38,15 @@ const titleOf = (note: LinkedNoteRef) =>
   'New note';
 
 export default function PageFoot({
-  note, isDraft, isOwn, authorName, contextSpaceId, onDetails, destination,
+  note, isDraft, isOwn, authorName, contextSpaceId, spaceId, onDetails, destination,
 }: {
   note: NoteDetail;
   isDraft: boolean;
   isOwn: boolean;
   authorName: string | null;
   contextSpaceId: string | null;
+  /** Where the page is open, which is what its cover goes by. */
+  spaceId: string | null;
   onDetails: () => void;
   /** Choosing who can read it, when that belongs here and not above the title. */
   destination: {
@@ -90,6 +93,7 @@ export default function PageFoot({
     <footer className="h4-page-foot">
       {isOwn ? (
         <>
+          <PageNotebooks note={note} spaceId={spaceId} />
           <div className="h4-topics">
             {editing
               ? null

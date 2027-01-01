@@ -19,6 +19,7 @@ import { useSwitchToSpace } from '../../hooks/useSwitchToSpace';
 import { useChurchSermons } from '../../hooks/queries/useChurchSermons';
 import { useNavigation } from '../../hooks/queries/useNavigation';
 import { usePrototypeSpaceScriptureIndex } from '../../hooks/queries/usePrototypeSpaceScriptureIndex';
+import { useOwnFolders } from '../../hooks/queries/useOwnFolders';
 import { usePrototypeStudyThreads } from '../../hooks/queries/usePrototypeStudyThreads';
 import { useReadingPlans } from '../../hooks/queries/useReadingPlans';
 import { useReviewInbox } from '../../hooks/queries/useReview';
@@ -38,7 +39,7 @@ import { useServiceNote } from '../prototype/use-service-note';
 import { Screen, TopBar } from './Screen';
 import Shelf from './Shelf';
 import Today, { type TodayGathering, type TodayLine } from './Today';
-import { buildNotebooks, coverFor, whenLabel, type Notebook } from './shelf';
+import { buildNotebooks, coverFor, FOLDERS_ON_SHELF, whenLabel, type Notebook } from './shelf';
 import { NOTEBOOK_PARAM } from './open-notebook';
 import { groupNews, MAX_LINES, newsTitle, questionsLeft } from './today';
 
@@ -100,17 +101,19 @@ export default function Harvous4Home() {
     [sermons.data],
   );
 
+  const folders = useOwnFolders().data;
   const notebooks = useMemo(
     () =>
       buildNotebooks({
         navigation: navigation.data,
         threads: threads.data ?? [],
         plans: plans.data?.plans ?? [],
+        folders: folders?.slice(0, FOLDERS_ON_SHELF) ?? [],
         gatherings: cards.contexts,
         noteCount: home.countForLogic,
         now,
       }),
-    [navigation.data, threads.data, plans.data, cards, home.countForLogic, now],
+    [navigation.data, threads.data, plans.data, folders, cards, home.countForLogic, now],
   );
 
   const openSpace = useCallback(
@@ -123,7 +126,7 @@ export default function Harvous4Home() {
       if (target.kind === 'space') openSpace(target.space);
       else if (target.kind === 'page') openNote(target.noteId);
       else {
-        const notebook = target.kind === 'thread' ? target.threadId : 'year';
+        const notebook = target.kind === 'thread' ? target.threadId : target.kind === 'folder' ? target.id : 'year';
         void navigate({ to: prototypeHomeRouteTo(), search: { [NOTEBOOK_PARAM]: notebook } } as any);
       }
     },
@@ -274,6 +277,9 @@ export default function Harvous4Home() {
             />
             <footer className="h4-foot">
               <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
+              {(folders?.length ?? 0) > FOLDERS_ON_SHELF ? (
+                <button type="button" onClick={() => libraryNav.openList('folders')}>All folders</button>
+              ) : null}
               <button type="button" onClick={() => libraryNav.openList('highlights')}>Highlights</button>
               <button type="button" onClick={() => libraryNav.openList('resources')}>Resources</button>
             </footer>

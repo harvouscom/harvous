@@ -29,6 +29,7 @@ function shelf() {
   return buildNotebooks({
     navigation, now, noteCount: 40,
     plans: [{ threadId: 'p1', title: 'Twelve days in Psalms', color: null, currentNoteId: 'n1', currentNoteTitle: 'Day 3', currentIndex: 3, total: 12 }],
+    folders: [{ name: 'Journal', updatedAt: '2026-05-01T00:00:00Z', pages: [{ id: 'n9', title: 'A', content: null, updatedAt: null }] }],
     threads: [
       { ...thread, id: 't1', title: 'Courage', hasCustomTitle: true },
       { ...thread, id: 't2', title: 'Guessed name', hasCustomTitle: false },
@@ -40,13 +41,13 @@ function shelf() {
 describe('the shelf', () => {
   it('reads spaces, plans and named Threads as notebooks, each once', () => {
     expect(shelf().map((n) => n.title)).toEqual([
-      'Living by the Spirit', 'Foundations', 'Ruth together', '2026', 'Twelve days in Psalms', 'Courage',
+      'Living by the Spirit', 'Foundations', 'Ruth together', '2026', 'Twelve days in Psalms', 'Courage', 'Journal',
     ]);
   });
 
   it('puts whatever is next first', () => {
     expect(sortByNext(shelf(), now).map((n) => n.title)).toEqual([
-      'Living by the Spirit', '2026', 'Foundations', 'Ruth together', 'Twelve days in Psalms', 'Courage',
+      'Living by the Spirit', '2026', 'Foundations', 'Ruth together', 'Twelve days in Psalms', 'Courage', 'Journal',
     ]);
   });
 
@@ -54,15 +55,15 @@ describe('the shelf', () => {
     const split = splitByBible(shelf());
     expect(split.old.map((n) => n.title)).toEqual(['Ruth together', 'Twelve days in Psalms']);
     expect(split.new.map((n) => n.title)).toEqual(['Living by the Spirit']);
-    expect(split.none).toHaveLength(3);
+    expect(split.none).toHaveLength(4);
   });
 
   it('splits the week and the years', () => {
     const week = splitByWeek(shelf(), now);
     expect(week.today.map((n) => n.id)).toEqual(['s1']);
     expect(week.later.map((d) => d.date)).toEqual(['2027-01-03']);
-    expect(week.none).toHaveLength(4);
-    expect(splitByYear(shelf()).map((y) => [y.year, y.items.length])).toEqual([[2026, 5], [2025, 1]]);
+    expect(week.none).toHaveLength(5);
+    expect(splitByYear(shelf()).map((y) => [y.year, y.items.length])).toEqual([[2026, 6], [2025, 1]]);
   });
 
   it('tells numbered books apart, and does not find books inside words', () => {
