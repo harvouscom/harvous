@@ -1,3 +1,4 @@
+import { hasOwnSignedInHint } from '@/lib/own-sign-in';
 import { useAuth } from '@clerk/clerk-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -100,7 +101,7 @@ export function hasClerkSessionCookieHint(): boolean {
   const cookies = document.cookie;
   if (/(?:^|;\s*)__client_uat=[1-9]/.test(cookies)) return true;
   if (/(?:^|;\s*)__session=/.test(cookies)) return true;
-  return false;
+  return hasOwnSignedInHint(cookies);
 }
 
 /**

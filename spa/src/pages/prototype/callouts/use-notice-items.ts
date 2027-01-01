@@ -19,6 +19,7 @@
  * gives the corner one clock: the quiet day after a card is put away counts every kind of card,
  * not only feature callouts. See `callout-stack-admission.ts`.
  */
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import { useCallback, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { appVersion } from '@/utils/app-version';
@@ -102,7 +103,8 @@ export function useNoticeItems(): {
     dismissWhatsNewHere();
     recordSeen(releaseKey);
   }, [dismissWhatsNewHere, releaseKey]);
-  const showsWelcomeSheet = opensWelcomeSheet(version);
+  /* With the Harvous 4 opening in its place, the Harvous 3 sheet isn't there to open. */
+  const showsWelcomeSheet = !OWN_SIGN_IN && opensWelcomeSheet(version);
   const openWhatsNew = useCallback(() => {
     if (showsWelcomeSheet) openWelcome3();
     else window.open(releaseNotesUrl, '_blank', 'noopener,noreferrer');

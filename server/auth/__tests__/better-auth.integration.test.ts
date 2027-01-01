@@ -30,7 +30,7 @@ vi.mock('@clerk/backend', async (original) => ({
 }));
 
 import { Hono } from 'hono';
-import { db, eq, AuthEmailAliases, AuthUsers, EmailContacts, UserMetadata } from '../../db';
+import { db, eq, AuthEmailAliases, AuthSessions, AuthUsers, EmailContacts, UserMetadata } from '../../db';
 import { clerkAuth, getAuth } from '../../middleware/auth';
 import { deleteOwnSignIn } from '../../utils/delete-account';
 import { getCachedUserData } from '../../utils/user-cache';
@@ -42,7 +42,7 @@ const ORIGIN = 'https://app.harvous.com';
 const app = new Hono();
 app.use('/api/*', clerkAuth);
 app.route('/', authRoutes);
-app.get('/api/whoami', (c) => c.json({ userId: getAuth(c).userId, source: getAuth(c).source ?? null }));
+for (const path of ['/api/whoami', '/api/realtime/authorize', '/api/child-accounts/whoami']) app.get(path, (c) => c.json({ userId: getAuth(c).userId, source: getAuth(c).source ?? null }));
 
 let n = 0;
 let people: Array<Record<string, unknown>> = [];
@@ -70,7 +70,7 @@ const whoami = async (cookie: string) => (await app.request(`${ORIGIN}/api/whoam
 async function signIn(email: string) {
   const asked = await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
   expect(asked.status).toBe(200);
-  const res = await post('/api/auth/sign-in/email-otp', { email, otp: mail.sent.at(-1)!.code });
+  const res = await post('/api/auth/sign-in/email-otp', { email, otp: mail.sent.at(-1)!.code, startFresh: true });
   return { res, cookie: cookieOf(res) };
 }
 
@@ -138,7 +138,7 @@ run('own sign-in', () => {
     clerkStatus = 500;
     await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
     const code = mail.sent.at(-1)?.code ?? '000000';
-    expect((await post('/api/auth/sign-in/email-otp', { email, otp: code })).status).toBeGreaterThanOrEqual(400);
+    expect((await post('/api/auth/sign-in/email-otp', { email, otp: code, startFresh: true })).status).toBeGreaterThanOrEqual(400);
     expect(await db.select().from(AuthUsers).where(eq(AuthUsers.email, email))).toHaveLength(0);
 
     // Clerk closed, and an old member whose account was never brought across.
@@ -146,8 +146,59 @@ run('own sign-in', () => {
     await db.insert(UserMetadata).values({ id: `m_${email}`, userId: `user_old${n}x${Date.now()}`, email, createdAt: new Date() } as never);
     await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
     const late = mail.sent.at(-1)?.code ?? '000000';
-    expect((await post('/api/auth/sign-in/email-otp', { email, otp: late })).status).toBeGreaterThanOrEqual(400);
+    expect((await post('/api/auth/sign-in/email-otp', { email, otp: late, startFresh: true })).status).toBeGreaterThanOrEqual(400);
     expect(await db.select().from(AuthUsers).where(eq(AuthUsers.email, email))).toHaveLength(0);
+  });
+
+  it('asks before it starts an account for an address nobody has used', async () => {
+    const email = unique('typo');
+    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const otp = mail.sent.at(-1)!.code;
+    const check = await post('/api/auth/email-otp/check-verification-otp', { email, otp, type: 'sign-in' });
+    expect([check.status, (await check.json()).code]).toEqual([400, 'USER_NOT_FOUND']);
+    // Asking used nothing up, and an app that never asked can't skip the question.
+    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const unasked = await post('/api/auth/sign-in/email-otp', { email, otp: mail.sent.at(-1)!.code });
+    expect([unasked.status, (await unasked.json()).code]).toEqual([409, 'FIRST_TIME']);
+    expect(await db.select().from(AuthUsers).where(eq(AuthUsers.email, email))).toHaveLength(0);
+
+    await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+    const last = mail.sent.at(-1)!.code;
+    await post('/api/auth/email-otp/check-verification-otp', { email, otp: last, type: 'sign-in' });
+    const res = await post('/api/auth/sign-in/email-otp', { email, otp: last, startFresh: true, attribution: { marketingSource: 'guest', other: 'x' } });
+    expect(res.status).toBe(200);
+    const [contact] = await db.select().from(EmailContacts).where(eq(EmailContacts.email, email));
+    expect(contact?.signupAttribution).toEqual({ marketingSource: 'guest' });
+  });
+
+  it('adds a first password of ten characters, only to someone who just signed in', async () => {
+    const email = unique('first-pw');
+    const { cookie } = await signIn(email);
+    expect((await post('/api/auth-move/password', { newPassword: 'a long one here' })).status).toBe(401);
+    expect((await post('/api/auth-move/password', { newPassword: 'too short' }, cookie)).status).toBe(400);
+    expect((await post('/api/auth-move/password', { newPassword: 'a lamp to my feet' }, cookie)).status).toBe(200);
+    expect((await post('/api/auth/sign-in/email', { email, password: 'a lamp to my feet' })).status).toBe(200);
+    expect((await post('/api/auth-move/password', { newPassword: 'another long one' }, cookie)).status).toBe(409);
+    const { userId } = await whoami(cookie);
+    await db.update(AuthSessions).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(AuthSessions.userId, userId));
+    expect((await post('/api/auth-move/password', { newPassword: 'another long one' }, cookie)).status).toBe(403);
+  });
+
+  it('lets a live-updates token open live updates and nothing else', async () => {
+    const { cookie } = await signIn(unique('live'));
+    const { userId } = await whoami(cookie);
+    const { token } = await (await app.request(`${ORIGIN}/api/auth-move/live`, { headers: { Cookie: cookie } })).json();
+    const as = async (path: string, t: string) => (await app.request(`${ORIGIN}${path}`, { headers: { Authorization: `Bearer ${t}` } })).json();
+    expect((await as('/api/realtime/authorize', token)).userId).toBe(userId);
+    expect((await as('/api/realtime/authorize', `${token}x`)).userId).toBeNull();
+    expect((await as('/api/whoami', token).catch(() => ({ userId: null }))).userId).not.toBe(userId);
+  });
+
+  it('takes a cookie for child accounts only beside an Authorization header', async () => {
+    const { cookie } = await signIn(unique('parent'));
+    const ask = async (headers: Record<string, string>) => (await app.request(`${ORIGIN}/api/child-accounts/whoami`, { headers: { Cookie: cookie, ...headers } })).json();
+    expect((await ask({})).userId).toBeNull();
+    expect((await ask({ Authorization: 'Bearer harvous' })).source).toBe('harvous');
   });
 
   it('swaps a live Clerk session quietly, and needs one to do it', async () => {

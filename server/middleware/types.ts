@@ -17,6 +17,7 @@ export interface Auth {
 export interface AuthenticatedAuth {
   userId: string;
   has: (check: { feature: string }) => boolean;
+  source?: 'harvous';
 }
 
 /**

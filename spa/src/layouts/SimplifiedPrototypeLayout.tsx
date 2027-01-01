@@ -8,6 +8,7 @@ import SyncManagerIsland from '../../../src/components/react/SyncManagerIsland';
 import PrototypeSyncWatcher from '../components/PrototypeSyncStatus';
 import PrototypeAppUpdateToast from '../components/PrototypeAppUpdateToast';
 import PrototypeWelcome3 from '../pages/prototype/PrototypeWelcome3';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import PrototypeFeedbackToast from '../components/PrototypeFeedbackToast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { syncPassageKnowledge } from '../lib/passage-knowledge-sync';
@@ -179,6 +180,7 @@ import OptionalChunkBoundary from '../components/OptionalChunkBoundary';
 
 /* Never needed for first paint — a callout arrives after the page has — so it stays off the
    critical path every route pays for. */
+const PrototypeWelcome4 = OWN_SIGN_IN ? lazy(() => import('../pages/prototype/PrototypeWelcome4')) : null;
 const PrototypeFeatureCalloutCorner = lazy(() =>
   import('../pages/prototype/callouts/PrototypeFeatureCallout').then((m) => ({
     default: m.PrototypeFeatureCalloutCorner,
@@ -1146,7 +1148,15 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
         <PrototypeAppUpdateToast />
         {/* Sits beside the update toast because it answers the same question at a different
             size, and holds the toast back while it is up so they never stack. */}
-        <PrototypeWelcome3 enabled={Boolean(userId) && !isGuest} />
+        {PrototypeWelcome4 ? (
+          <OptionalChunkBoundary>
+            <Suspense fallback={null}>
+              <PrototypeWelcome4 enabled={Boolean(userId) && !isGuest} />
+            </Suspense>
+          </OptionalChunkBoundary>
+        ) : (
+          <PrototypeWelcome3 enabled={Boolean(userId) && !isGuest} />
+        )}
         {/* One feature callout at a time, in the window's corner on desktop (phones get it
             inline on Home instead). Steps aside for the welcome above. Never over admin
             screens: "Where you've been in Scripture" covered the church registry's buttons. */}

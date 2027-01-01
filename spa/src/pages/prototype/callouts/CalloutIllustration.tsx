@@ -17,9 +17,10 @@
  */
 import Icon from '@/components/react/Icon';
 import Harvous3Numeral from '../Harvous3Numeral';
+import Harvous4Numeral from '../Harvous4Numeral';
 import ImportSourceFan from '../import/ImportSourceFan';
 
-export type CalloutIllustrationKey = 'today-tabs' | 'legal' | 'whats-new' | 'import' | 'letter' | 'family' | 'family-notebooks' | 'my-bible' | 'study-plan';
+export type CalloutIllustrationKey = 'today-tabs' | 'legal' | 'whats-new' | 'harvous-4' | 'import' | 'letter' | 'family' | 'family-notebooks' | 'my-bible' | 'study-plan';
 
 /** A line of body copy: a rounded bar. */
 function Bar({ w, strong = false }: { w: number; strong?: boolean }) {
@@ -260,6 +261,8 @@ export default function CalloutIllustration({ name }: { name: CalloutIllustratio
         <Legal />
       ) : name === 'whats-new' ? (
         <WhatsNew />
+      ) : name === 'harvous-4' ? (
+        <Harvous4Numeral small />
       ) : name === 'import' ? (
         <Import />
       ) : name === 'letter' ? (

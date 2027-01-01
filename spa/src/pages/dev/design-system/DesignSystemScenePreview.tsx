@@ -32,6 +32,10 @@ import ProtoThreadTrailOrb from '../../prototype/ProtoThreadTrailOrb';
 import PrototypeStudyFeedPart from '../../prototype/PrototypeStudyFeedPart';
 import PrototypeFeedComposePrompt from '../../prototype/PrototypeFeedComposePrompt';
 import PrototypeWelcome3Sheet from '../../prototype/PrototypeWelcome3Sheet';
+import PrototypeWelcome4Sheet from '../../prototype/PrototypeWelcome4Sheet';
+import PaperStage from '../../paper-sign-in/PaperStage';
+import { AskNextTime } from '../../paper-sign-in/NextTime';
+import { SAMPLE_PAGES } from '../../paper-sign-in/pages';
 import PrototypeHomeRow from '../../prototype/PrototypeHomeRow';
 import { TRANSLATION_ORDER, getTranslationAbbreviationDisplay } from '@/data/translations';
 import { RECALL_STATE_LABELS } from '@/utils/review-item-kinds';
@@ -1698,6 +1702,28 @@ function StudyFeedScene() {
   );
 }
 
+/* The sheets everyone signs in on. Off in the app until Harvous 4, so this is where to see them. */
+function PaperSignInScene() {
+  const [opening, setOpening] = useState(false);
+  return (
+    <div className="pds-gallery-stack">
+      <p className="pds-caption">
+        Every step of signing in sits on this stack. The Harvous 4 opening uses it too, once, for people who had
+        Harvous 3.
+      </p>
+      <div className="pds-gallery-btn-row">
+        <button type="button" className="proto-shared-people-row__action" onClick={() => setOpening(true)}>
+          Play the opening
+        </button>
+      </div>
+      <PaperStage step="gallery" pages={SAMPLE_PAGES}>
+        <AskNextTime fromHarvous3={false} onPassword={() => undefined} onDone={() => undefined} />
+      </PaperStage>
+      {opening ? <PrototypeWelcome4Sheet own={null} email="you@example.com" onDone={() => setOpening(false)} /> : null}
+    </div>
+  );
+}
+
 /*
  * The real sheet, opened. It is a one-time surface gated on a browser having run 2.x, so once
  * anyone has dismissed it this scene is the only way left to look at it.
@@ -1857,6 +1883,8 @@ export default function DesignSystemScenePreview({ scene }: { scene: DesignSyste
       return <StudyFeedScene />;
     case 'ds-21-review-verdicts':
       return <ReviewVerdictsScene />;
+    case 'ds-31-paper-sign-in':
+      return <PaperSignInScene />;
     case 'ds-22-welcome-3':
       return <Welcome3Scene />;
     case 'ds-23-whats-new-row':

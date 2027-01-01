@@ -21,6 +21,7 @@ import { mergeDevUserIntoLive } from '../utils/merge-user-into-live';
 import { HTTPException } from 'hono/http-exception';
 import type { Auth, AuthenticatedAuth } from './types';
 import { hasOwnSessionCookie, isBetterAuthEnabled } from '../auth/config';
+import { isLiveToken, readLiveToken } from '../auth/live-token';
 
 const NULL_AUTH: Auth = {
   userId: null,
@@ -137,9 +138,16 @@ export async function clerkAuth(c: Context, next: Next) {
 
   /*
    * Harvous's own session first, Clerk second, while people move from one to the other
-   * (docs/CLERK_EXIT.md). Child account management still asks for a Clerk token by hand, below.
+   * (docs/CLERK_EXIT.md). Child account management never trusts a cookie alone: there, the request
+   * must also carry an Authorization header, which another site can't add.
    */
-  if (isBetterAuthEnabled() && hasOwnSessionCookie(c.req.header('Cookie')) && !c.req.path.startsWith('/api/child-accounts/')) {
+  if (isBetterAuthEnabled() && c.req.path === '/api/realtime/authorize' && isLiveToken(bearerSecret)) {
+    const userId = readLiveToken(bearerSecret);
+    c.set('auth', userId ? ({ userId, has: () => false, source: 'harvous' } satisfies Auth) : NULL_AUTH);
+    return next();
+  }
+  const cookieIsEnough = !c.req.path.startsWith('/api/child-accounts/') || bearerSecret !== null;
+  if (isBetterAuthEnabled() && hasOwnSessionCookie(c.req.header('Cookie')) && cookieIsEnough) {
     try {
       const { ownSessionUserId } = await import('../auth/better-auth');
       const userId = await ownSessionUserId(c.req.raw.headers);

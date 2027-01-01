@@ -910,17 +910,22 @@ app.post('/api/user/update-profile', requireAuth, rateLimit('write'), async (c) 
     const cv = validateColor(color);
     if (!cv.isValid) return c.json({ error: cv.error, code: cv.code }, 400);
 
-    const clerkSecretKey = process.env.CLERK_SECRET_KEY;
-    if (!clerkSecretKey) return c.json({ error: 'Server configuration error' }, 500);
+    if (auth.source === 'harvous') {
+      const { renameOwnAccount } = await import('../auth/own-account');
+      await renameOwnAccount(auth.userId, firstName.trim(), lastName.trim());
+    } else {
+      const clerkSecretKey = process.env.CLERK_SECRET_KEY;
+      if (!clerkSecretKey) return c.json({ error: 'Server configuration error' }, 500);
 
-    const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${auth.userId}`, {
-      method: 'PATCH',
-      headers: { 'Authorization': `Bearer ${clerkSecretKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ first_name: firstName, last_name: lastName, public_metadata: { userColor: color } })
-    });
+      const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${auth.userId}`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${clerkSecretKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ first_name: firstName, last_name: lastName, public_metadata: { userColor: color } })
+      });
 
-    if (!clerkResponse.ok) {
-      return c.json({ error: 'Failed to update profile in Clerk' }, 500);
+      if (!clerkResponse.ok) {
+        return c.json({ error: 'Failed to update profile in Clerk' }, 500);
+      }
     }
 
     try { await invalidateUserCache(auth.userId); } catch (_) { /* non-fatal */ }
