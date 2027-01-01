@@ -79,7 +79,7 @@ export const LEFT_BEHIND: Record<string, readonly string[]> = {
   ],
   'Would reach live phones or inboxes': ['PushSubscriptions', 'ReminderDeliveries', 'EmailContacts'],
   'Other people’s words, or the team’s own records': [
-    'ChurchApplications', 'ChurchContentSubmissions', 'ChurchReviewExercises', 'LibraryItemSuggestions', 'SpaceStudySuggestions',
+    'ChurchAdminNotes', 'ChurchApplications', 'ChurchContentSubmissions', 'ChurchInvoices', 'ChurchReviewExercises', 'LibraryItemSuggestions', 'SpaceStudySuggestions',
     'GatheringAgendas', 'SupportTickets', 'SupportTicketNotes', 'DiagnosticEvents', 'DiagnosticIssueTriage', 'DiscoverInstalls',
     'SearchEvents', 'MonthlyAnalytics', 'AdminMonthlyReports', 'AppSyncCursors', 'Emails', 'SyncDeletedEntities',
     'ChurchAdminNotes', 'ChurchInvoices',

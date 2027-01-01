@@ -5,7 +5,7 @@ off, so merging changes nothing for anyone using Harvous today.
 
 | Piece | Setting | State |
 |---|---|---|
-| Church staff lists | `CHURCH_ROSTER=harvous` | Built, off |
+| Church staff lists | `CHURCH_ROSTER=harvous` | On, set in `fly.toml` |
 | Sign-in, server side (Better Auth) | `BETTER_AUTH=on` | Built, off |
 | Sign-in and new account screens, the Harvous 4 opening | `VITE_BETTER_AUTH=on`, when the app is built | Built, off |
 | Account settings: emails, passkeys, password, devices | same two settings | Built, off |
@@ -25,13 +25,22 @@ What staff notice: nothing, except that new invites come from Harvous and open
 `/churches/team/:token` instead of Clerk's page. Invites Clerk already sent still work, through the
 `organizationMembership.created` webhook. Changes made in Clerk's dashboard no longer count.
 
-### Turning it on
+### How it was turned on (2027-01-01)
 
-1. Apply `server/db/manual/create-church-staff.sql` with the "Database change" workflow (check, then
-   apply). Without the tables the setting is ignored and a warning is logged.
-2. Confirm Fly has `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN`. Without them an invite
-   fails with a message and is not saved.
-3. Set `CHURCH_ROSTER=harvous` on Fly. Open one church's staff page and compare it with Clerk.
+Organizations were never switched on in the live Clerk, so no staff list loaded there and no church
+could be approved. Derek chose Harvous's own lists over switching them on.
+
+1. `create-church-staff.sql` was applied with the "Database change" workflow.
+2. `start-new-hope-staff.sql` started New Hope's list with Derek's live account as admin. Its
+   organization only ever existed in Clerk's development instance, so there was nothing to copy.
+3. `CHURCH_ROSTER = 'harvous'` was added to `fly.toml`.
+
+Invites need `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` on Fly. Without them an invite
+fails with a message and is not saved.
+
+Any other church that was registered before this still tries Clerk first and fails. Start its list the
+same way, with its admin chosen on purpose. Check its current leaders first: a sync takes away space
+access from a leader who is not on the list, unless the space was granted to them.
 
 ### Undoing it
 

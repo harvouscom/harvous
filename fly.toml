@@ -20,6 +20,9 @@ primary_region = 'iad'
   # Where live updates are published (docs/REALTIME_DURABLE_OBJECTS.md). The Worker's own
   # address, not app.harvous.com: bot protection on that domain challenges servers.
   REALTIME_ORIGIN = 'https://harvous-app.harvous.workers.dev'
+  # Church staff lists live in Harvous's own tables, not Clerk organizations, which are switched off
+  # in the live Clerk (docs/CLERK_EXIT.md, "Church staff lists").
+  CHURCH_ROSTER = 'harvous'
 
 [http_service]
   internal_port = 8080
