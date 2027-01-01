@@ -1,10 +1,13 @@
 # Note inline image storage (Supabase)
 
+> Moving to Cloudflare R2: once the `R2_*` settings exist, uploads go there and images are served from
+> `app.harvous.com/attachments/`. See [STORAGE_R2_MIGRATION.md](./STORAGE_R2_MIGRATION.md).
+
 Web inline images in note bodies are stored in Supabase Storage and referenced as `<img src="...">` in TipTap HTML.
 
 ## Environment variables
 
-Same server keys as Realtime ([SUPABASE_REALTIME_SETUP.md](./SUPABASE_REALTIME_SETUP.md)):
+Server keys:
 
 | Variable | Where | Purpose |
 |----------|--------|---------|

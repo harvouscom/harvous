@@ -20,6 +20,7 @@
  * and reports. The database steps are idempotent, so a retry — or the webhook arriving after
  * the button already ran — is harmless.
  */
+import { personLeft } from './email-contacts';
 import {
   db,
   first,
@@ -44,6 +45,17 @@ import {
   Challenges,
   ChurchMemberships,
   ChurchMinistryStaff,
+  AuthAccounts,
+  AuthEmailAliases,
+  AuthConnectAccessTokens,
+  AuthConnectClients,
+  AuthConnectConsents,
+  AuthConnectRefreshTokens,
+  AuthPasskeys,
+  AuthSessions,
+  AuthUsers,
+  ChurchStaff,
+  ChurchStaffInvites,
   ChurchContentSubmissions,
   ChurchServiceChoices,
   ChurchApplications,
@@ -200,6 +212,12 @@ function databaseSteps(userId: string): Step[] {
     ['discover installs', () => byUser(DiscoverInstalls)],
     ['church memberships', () => byUser(ChurchMemberships)],
     ['ministry staff', () => byUser(ChurchMinistryStaff)],
+    ['church staff', () => byUser(ChurchStaff)],
+    // Carries their email address. Invites they sent stay: those hold someone else's.
+    [
+      'church staff invites',
+      () => db.delete(ChurchStaffInvites).where(eq(ChurchStaffInvites.acceptedByUserId, userId)),
+    ],
     ['church service choice', () => byUser(ChurchServiceChoices)],
     // A request to bring a church carries the applicant's role, email and notes. An approved one
     // has already done its job (the church exists and stays); none of them outlives its sender.
@@ -246,6 +264,7 @@ function databaseSteps(userId: string): Step[] {
       'clerk user mapping',
       () => db.delete(ClerkUserMapping).where(or(eq(ClerkUserMapping.devUserId, userId), eq(ClerkUserMapping.liveUserId, userId))),
     ],
+    ['email list', () => personLeft(userId)],
     ['metadata', () => byUser(UserMetadata)],
   ];
 }
@@ -315,8 +334,36 @@ async function deleteBackups(userId: string): Promise<void> {
 }
 
 /**
+ * The sign-in itself, in Harvous's own tables: password, passkeys, sessions, addresses. Apart from
+ * the rest, and last, because an account whose subscription can't be cancelled keeps its sign-in.
+ */
+export async function deleteOwnSignIn(userId: string): Promise<void> {
+  try {
+    await db.delete(AuthConnectAccessTokens).where(eq(AuthConnectAccessTokens.userId, userId));
+    await db.delete(AuthConnectRefreshTokens).where(eq(AuthConnectRefreshTokens.userId, userId));
+    await db.delete(AuthConnectConsents).where(eq(AuthConnectConsents.userId, userId));
+    await db.delete(AuthConnectClients).where(eq(AuthConnectClients.userId, userId));
+  } catch (error) {
+    // Its own step: these tables may arrive later than the ones below.
+    if (!missingTable(error)) throw error;
+  }
+  try {
+    const [person] = await db.select({ image: AuthUsers.image }).from(AuthUsers).where(eq(AuthUsers.id, userId)).limit(1);
+    await db.delete(AuthSessions).where(eq(AuthSessions.userId, userId));
+    await db.delete(AuthAccounts).where(eq(AuthAccounts.userId, userId));
+    await db.delete(AuthPasskeys).where(eq(AuthPasskeys.userId, userId));
+    await db.delete(AuthEmailAliases).where(eq(AuthEmailAliases.userId, userId));
+    await db.delete(AuthUsers).where(eq(AuthUsers.id, userId));
+    if (person?.image) await (await import('../auth/own-photo')).forgetPhoto(person.image);
+  } catch (error) {
+    if (!missingTable(error)) throw error;
+  }
+}
+
+/**
  * Delete everything this account owns, here and with the services that hold a copy.
- * Does not delete the Clerk user — the caller does that (or Clerk already has, for the webhook).
+ * Does not delete the sign-in: the caller does that, with `deleteOwnSignIn` and then the Clerk user
+ * (which Clerk already has, for the webhook).
  */
 export async function deleteAccountData(userId: string): Promise<AccountDeletionReport> {
   // Read before the metadata row goes: Audienceful is keyed by email.

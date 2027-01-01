@@ -126,6 +126,14 @@ import {
   isRedundantUnloadResend,
   type PrototypeUnloadSendRecord,
 } from '@/utils/prototype-note-save-guard';
+import {
+  decideServerBody,
+  followOwnNoteVersionSteps,
+  recordOwnNoteVersionStep,
+  UNKNOWN_STALE_NOTE_VERSION,
+  type NoteText,
+} from '@/utils/note-body-base';
+import { showPrototypeFeedbackToast } from '@/utils/prototype-feedback-toast';
 import { shouldUpgradePrototypeBodyFromServer } from '@/utils/prototype-note-body-upgrade';
 import { noteListPreviewTail } from '@/utils/note-list-preview';
 
@@ -203,7 +211,14 @@ interface CardFullEditableProps {
       collectionPinned?: boolean;
       collectionUserOverride?: boolean;
     },
-    saveOptions?: { bumpUpdatedAt?: boolean; saveOrigin?: string },
+    saveOptions?: {
+      bumpUpdatedAt?: boolean;
+      saveOrigin?: string;
+      /** Server version this text was typed on top of (see `note-body-base`). */
+      baseVersion?: number;
+      /** The body it started from, when no version was known for it. */
+      baseContent?: string;
+    },
   ) => Promise<any>;
   footer?: React.ReactNode;
   /** When true, runs iOS focus scroll fix (window.scrollTo(0,0) on focusin) so toolbar stays visible. Also run on touch devices when false. */
@@ -224,6 +239,11 @@ interface CardFullEditableProps {
   onCoEditEditorBlur?: () => void;
   /** Canonical optimistic-concurrency version, for the keepalive unload flush. */
   currentVersion?: number;
+  /**
+   * The version `content` itself came from. Equal to `currentVersion` once the server has
+   * answered; before that it dates the session snapshot being painted.
+   */
+  contentVersion?: number;
   /** Called after shared annotations change (create/delete) — refresh overlay. */
   onSharedAnnotationCreated?: () => void;
   /** ProseMirror ranges covered by shared highlight overlays — suppress in-body mark underline there. */
@@ -386,6 +406,7 @@ export default function CardFullEditable({
   onCoEditEditorActivity,
   onCoEditEditorBlur,
   currentVersion,
+  contentVersion,
   onSharedAnnotationCreated,
   sharedOverlayPmRanges = [],
   onHighlightOpenRequestConsumed,
@@ -558,6 +579,32 @@ export default function CardFullEditable({
   // stale version from the render that installed it.
   const expectedVersionRef = useRef(currentVersion);
   expectedVersionRef.current = currentVersion;
+  const contentVersionRef = useRef(contentVersion);
+  contentVersionRef.current = contentVersion;
+
+  /**
+   * The server version the text in this editor was built on. Saves send this, never the
+   * cached version: a refetch moves that one even when the editor kept its own text, which is
+   * how a second tab used to overwrite newer writing with an old copy. See `note-body-base`.
+   */
+  const bodyBaseVersionRef = useRef<number | undefined>(undefined);
+  /** The last server copy this editor's text is known to include. */
+  const syncedServerTextRef = useRef<NoteText | null>(null);
+  /**
+   * Saves awaiting an answer. Not `protoIsSavingRef`: that is reset whenever `content` changes,
+   * which this editor's own optimistic update does mid-save.
+   */
+  const savesInFlightRef = useRef(0);
+  /** The last text the server confirmed from this editor. */
+  const confirmedTextRef = useRef<NoteText | null>(null);
+  /** The editor shows a restored draft the user has not typed into since. */
+  const restoredDraftUntouchedRef = useRef(false);
+  /** Text the server refused as out of date. Not sent again until the user changes it. */
+  const conflictHeldRef = useRef<NoteText | null>(null);
+  /** A conflict was reported to the user, so what they type next is a deliberate newer edit. */
+  const rebaseAfterConflictRef = useRef(false);
+  /** This note was created by this editor, so its first version is this editor's own text. */
+  const composedHereRef = useRef(false);
 
   // Prototype-specific save state — entirely ref-based, bypasses hasChanges state machine
   const protoLastSavedRef = useRef<{ title: string; content: string; collectionKey: string } | null>(null);
@@ -651,6 +698,14 @@ export default function CardFullEditable({
    * full open can reattach the tail instead of restoring the prefix over the whole note.
    * Empty (and therefore absent from the payload) whenever the body is complete.
    */
+  const draftBase = (): { baseVersion?: number } => {
+    const base = bodyBaseVersionRef.current;
+    const id = noteIdRef.current;
+    if (base === undefined || !id) return {};
+    return { baseVersion: followOwnNoteVersionSteps(String(id), base) };
+  };
+  const draftBaseRef = useRef(draftBase);
+  draftBaseRef.current = draftBase;
   const truncatedDraftSeam = useCallback((): Partial<NoteDraft> => {
     if (!bodyTruncatedRef.current) return {};
     const previewHtml = truncatedPreviewHtmlRef.current;
@@ -676,6 +731,8 @@ export default function CardFullEditable({
   const handledPersistRemountTickRef = useRef(prototypeDraftPersistRemountTick);
   /** User clicked/tapped the body editor — skip any title auto-focus intent for this note. */
   const bodyInteractionRef = useRef(false);
+  /** A touch press on the body's margin that will place the caret if it turns out to be a tap. */
+  const bodyTapPendingRef = useRef(false);
   const onPrototypeEditorUnmountRef = useRef(onPrototypeEditorUnmount);
   onPrototypeEditorUnmountRef.current = onPrototypeEditorUnmount;
   const onPrototypeLiveChangeRef = useRef(onPrototypeLiveChange);
@@ -1042,6 +1099,7 @@ export default function CardFullEditable({
             saveNoteDraft(truncatedDraftKey, {
               title: currentTitle,
               content: currentContent,
+              ...draftBaseRef.current(),
               ...truncatedDraftSeam(),
             });
           }
@@ -1236,7 +1294,17 @@ export default function CardFullEditable({
       prev === 'note_draft' &&
       noteId != null &&
       noteId !== 'note_draft';
-    if (isPrototypeDraftPersistSwap) return;
+    if (isPrototypeDraftPersistSwap) {
+      composedHereRef.current = true;
+      return;
+    }
+    bodyBaseVersionRef.current = undefined;
+    syncedServerTextRef.current = null;
+    confirmedTextRef.current = null;
+    restoredDraftUntouchedRef.current = false;
+    conflictHeldRef.current = null;
+    rebaseAfterConflictRef.current = false;
+    composedHereRef.current = false;
     hasLocalContentUpdate.current = false;
     userEditedSinceOpenRef.current = false;
     seededEditorForNoteRef.current = null;
@@ -1386,6 +1454,167 @@ export default function CardFullEditable({
     }
   }, [title, content, contentEncrypted, lockStateOverride, noteId, editorChromeMode, noteType, alwaysEditing]);
 
+  /** Put a whole title and body in the editor, keeping the caret where it can. */
+  const replaceEditorText = useCallback((nextTitle: string, html: string) => {
+    const editor = editorInstanceRef.current;
+    if (editor && !editor.isDestroyed) {
+      // Straight to the instance: TipTap ignores `content` changes in this mode by design.
+      const { from, to } = editor.state.selection;
+      editor
+        .chain()
+        .setContent(normalizeEmptyBodyHtmlForEditor(html), { emitUpdate: false })
+        .command(({ tr, dispatch }: { tr: typeof editor.state.tr; dispatch?: unknown }) => {
+          if (dispatch) {
+            const max = tr.doc.content.size;
+            try {
+              tr.setSelection(TextSelection.create(tr.doc, Math.min(from, max), Math.min(to, max)));
+            } catch {
+              /* positions invalid against the new doc — leave default */
+            }
+          }
+          return true;
+        })
+        .run();
+    }
+    editTitleRef.current = nextTitle;
+    editContentRef.current = html;
+    liveBodyHtmlRef.current = html;
+    setDisplayTitle(nextTitle);
+    setDisplayContent(html);
+    setEditTitle(nextTitle);
+    setEditContent(html);
+  }, []);
+
+  /** Unsaved text lost out to a newer save. Say so, and leave the way back to it. */
+  const offerSupersededDraft = useCallback((draft: NoteText) => {
+    const offeredForNoteId = noteIdRef.current;
+    // Stays until answered: it is the only way back to text that was never saved.
+    showPrototypeFeedbackToast('This note changed somewhere else — showing the newest version', 'info', {
+      persistent: true,
+      action: {
+        label: 'Use my draft',
+        onAction: () => {
+          if (!isMountedRef.current || noteIdRef.current !== offeredForNoteId) return;
+          // A deliberate choice, so it is a new edit on top of whatever is newest.
+          userEditedSinceOpenRef.current = true;
+          hasLocalContentUpdate.current = true;
+          restoredDraftUntouchedRef.current = false;
+          conflictHeldRef.current = null;
+          bodyBaseVersionRef.current = contentVersionRef.current;
+          replaceEditorText(draft.title, draft.content);
+          setHasChanges(true);
+        },
+      },
+    });
+  }, [replaceEditorText]);
+
+  /**
+   * Line the editor up with a server copy that arrived on its own (refetch on open or focus,
+   * another device). Nothing unsaved here: show it. Unsaved work here: keep it, along with the
+   * version it was typed on, so the save is refused rather than overwriting what it never saw.
+   */
+  const reconcileServerBody = () => {
+    if (editorChromeMode !== 'prototypeNative' || !alwaysEditing) return;
+    if (noteId == null || seededEditorForNoteRef.current !== noteId) return;
+    if (contentIsPreview || contentTruncated || bodyTruncatedRef.current) return;
+    if (typeof currentVersion !== 'number') return;
+    // The cache holds this editor's own optimistic text while a save is out; the save's
+    // `finally` calls back here.
+    if (savesInFlightRef.current > 0) return;
+    if (lockedNoteRef.current) {
+      // Ciphertext can't be compared with what is on screen.
+      bodyBaseVersionRef.current = undefined;
+      return;
+    }
+
+    const incoming = {
+      title: stripServerAutoUntitledNoteTitleForDisplay(title) ?? '',
+      content: repairHtmlForEditor(content ?? ''),
+      version: currentVersion,
+    };
+    const settleAt = (version: number) => {
+      bodyBaseVersionRef.current = version;
+      syncedServerTextRef.current = { title: incoming.title, content: incoming.content };
+    };
+
+    // A draft the server already holds has done its job (its last write landed as the page
+    // closed). Left behind, it would later look like unsaved work older than the note.
+    const storedDraft = getNoteDraft(noteId);
+    if (
+      storedDraft &&
+      storedDraft.title === incoming.title &&
+      noteHtmlEquivalentIgnoringScripturePills(storedDraft.content, incoming.content)
+    ) {
+      clearNoteDraft(noteId);
+    }
+
+    // Followers and annotators never write the body; their own effect shows the live text.
+    if ((foreignSharedAnnotationMode || coEditFollower) && !userEditedSinceOpenRef.current) {
+      settleAt(incoming.version);
+      return;
+    }
+    if (composedHereRef.current || rebaseAfterConflictRef.current) {
+      composedHereRef.current = false;
+      rebaseAfterConflictRef.current = false;
+      settleAt(incoming.version);
+      return;
+    }
+
+    const base =
+      bodyBaseVersionRef.current === undefined
+        ? undefined
+        : followOwnNoteVersionSteps(noteId, bodyBaseVersionRef.current);
+    const live: NoteText = {
+      title: editTitleRef.current,
+      content: noteHtmlForSave(
+        editorInstanceRef.current,
+        liveBodyHtmlRef.current || editContentRef.current,
+      ),
+    };
+    const confirmed = confirmedTextRef.current;
+    const restoredDraft = restoredDraftUntouchedRef.current;
+    const hasUnsavedText =
+      userEditedSinceOpenRef.current &&
+      !restoredDraft &&
+      !(
+        confirmed &&
+        confirmed.title === live.title &&
+        noteHtmlEquivalentIgnoringScripturePills(confirmed.content, live.content)
+      );
+
+    const decision = decideServerBody({
+      incoming,
+      baseVersion: base,
+      live,
+      known: [confirmed, syncedServerTextRef.current],
+      hasUnsavedText,
+    });
+    if (decision === 'advance') {
+      if (base === undefined || incoming.version > base) settleAt(incoming.version);
+      else bodyBaseVersionRef.current = base;
+      return;
+    }
+    if (decision === 'hold') {
+      bodyBaseVersionRef.current = base ?? UNKNOWN_STALE_NOTE_VERSION;
+      return;
+    }
+
+    clearProtoSaveRetryTimer();
+    protoPendingFlushRef.current = false;
+    protoLastSavedRef.current = null;
+    userEditedSinceOpenRef.current = false;
+    hasLocalContentUpdate.current = false;
+    restoredDraftUntouchedRef.current = false;
+    conflictHeldRef.current = null;
+    replaceEditorText(incoming.title, incoming.content);
+    setHasChanges(false);
+    settleAt(incoming.version);
+    confirmedTextRef.current = null;
+    if (restoredDraft) offerSupersededDraft(live);
+  };
+  const reconcileServerBodyRef = useRef(reconcileServerBody);
+  reconcileServerBodyRef.current = reconcileServerBody;
+
   // Leave edit mode when locked so ciphertext never appears in TipTap (prototype alwaysEditing).
   useEffect(() => {
     if (!needsPinUnlock) return;
@@ -1429,6 +1658,8 @@ export default function CardFullEditable({
     // the next save. Degrades to last-write-wins in the rare multi-device case.
     // Locked notes never write drafts (see activeDraftKey); ignore any left from before.
     const storedDraft = noteId && !lockedNoteRef.current ? getNoteDraft(noteId) : null;
+    bodyBaseVersionRef.current = lockedNoteRef.current ? undefined : contentVersion;
+    syncedServerTextRef.current = { title: initialTitle ?? '', content: initialContent };
 
     // A compose draft is only ever a *recovery* artifact. Every compose session shares the
     // one `note_draft` key, so a draft this page load wrote is not lost work — the session
@@ -1479,8 +1710,19 @@ export default function CardFullEditable({
           })
         : null;
 
+      // The note has been saved since this draft was typed, by another tab or device (or by
+      // the draft's own last save landing). Restoring it would put old text back over new.
+      const draftIsSuperseded =
+        !draft.bodyTruncated &&
+        !!noteId &&
+        draft.baseVersion !== undefined &&
+        contentVersion !== undefined &&
+        followOwnNoteVersionSteps(noteId, draft.baseVersion) < contentVersion;
+
       if (draftIsPillMarkupDriftOnly || truncatedPlan?.action === 'skip-clear') {
         if (noteId) clearNoteDraft(noteId);
+      } else if (draftIsSuperseded) {
+        offerSupersededDraft({ title: draft.title, content: draftBody });
       } else if (truncatedPlan?.action === 'skip-keep') {
         // Can't resolve this prefix against the body currently on screen. Leave the draft
         // alone — a later full open reattaches its tail.
@@ -1490,6 +1732,12 @@ export default function CardFullEditable({
         }
         hasLocalContentUpdate.current = true;
         userEditedSinceOpenRef.current = true;
+        // The draft may be older than the note even though this snapshot can't show it yet.
+        // Saving against the draft's own version lets the server say so.
+        if (!draft.bodyTruncated && draft.baseVersion !== undefined) {
+          bodyBaseVersionRef.current = draft.baseVersion;
+        }
+        restoredDraftUntouchedRef.current = !draft.bodyTruncated;
         setEditTitle(draft.title);
         setEditContent(draftBody);
         setIsTitleEditing(true);
@@ -1631,11 +1879,14 @@ export default function CardFullEditable({
           saveNoteDraft(draftKey, {
             title: editTitleRef.current,
             content: mergedForDraft,
+            ...(contentVersion !== undefined ? { baseVersion: contentVersion } : {}),
             ...truncatedDraftSeam(),
           });
         }
       }
       seededFromPreviewRef.current = false;
+      bodyBaseVersionRef.current = contentVersion;
+      syncedServerTextRef.current = { title: editTitleRef.current, content: full };
       // Now that the body is whole, send the save this session has been holding.
       protoPendingFlushRef.current = false;
       void protoSaveAsyncRef.current();
@@ -1674,6 +1925,20 @@ export default function CardFullEditable({
     readOnlyLikeScripture,
     noteType,
     needsPinUnlock,
+  ]);
+
+  // After the seed and upgrade effects above, which own the first paint.
+  useEffect(() => {
+    reconcileServerBodyRef.current();
+  }, [
+    noteId,
+    title,
+    content,
+    currentVersion,
+    contentIsPreview,
+    contentTruncated,
+    foreignSharedAnnotationMode,
+    coEditFollower,
   ]);
 
   // Reset lock state overrides when contentEncrypted prop changes (e.g. from server)
@@ -2719,6 +2984,11 @@ export default function CardFullEditable({
       ? `${collectionExtras.primaryCollection ?? ''}|${collectionExtras.secondaryCollections.join(',')}|${collectionExtras.collectionPinned ? 1 : 0}|${collectionExtras.collectionUserOverride ? 1 : 0}`
       : '';
 
+    // Refused as out of date, and the user has been told. Sending the same text again could
+    // only overwrite the newer version; wait for them to change something.
+    const held = conflictHeldRef.current;
+    if (held && held.title === currentTitle && held.content === currentContent) return;
+
     const last = protoLastSavedRef.current;
     if (last && last.title === currentTitle && last.content === currentContent && last.collectionKey === collectionKey) {
       // Natural termination of the recursion chain — nothing new to save.
@@ -2743,6 +3013,7 @@ export default function CardFullEditable({
     if (!saveFn) return;
 
     protoIsSavingRef.current = true;
+    savesInFlightRef.current += 1;
     protoLastSaveAtRef.current = Date.now();
     const prevLast = protoLastSavedRef.current;
     protoLastSavedRef.current = { title: currentTitle, content: currentContent, collectionKey };
@@ -2750,7 +3021,15 @@ export default function CardFullEditable({
     try {
       const saveResult: unknown = await saveFn(currentTitle, currentContent, collectionExtras, {
         saveOrigin: `${opts?.fromUnmount ? 'proto-unmount' : 'proto-autosave'}#${editorMountIdRef.current}`,
+        ...(bodyBaseVersionRef.current !== undefined
+          ? { baseVersion: bodyBaseVersionRef.current }
+          : lockedNoteRef.current || !syncedServerTextRef.current
+            ? {}
+            : { baseContent: syncedServerTextRef.current.content }),
       });
+      confirmedTextRef.current = { title: currentTitle, content: currentContent };
+      conflictHeldRef.current = null;
+      restoredDraftUntouchedRef.current = false;
       // Saved — drop any backoff state so the next failure starts a fresh episode and
       // a queued retry for this payload can't fire against already-persisted content.
       clearProtoSaveRetryTimer();
@@ -2866,6 +3145,11 @@ export default function CardFullEditable({
       protoLastSavedRef.current = prevLast;
 
       const classification = classifySaveFailure(error);
+      if (classification.kind === 'conflict') {
+        conflictHeldRef.current = { title: currentTitle, content: currentContent };
+        // An untouched restored draft simply gives way to the newer text instead.
+        if (!restoredDraftUntouchedRef.current) rebaseAfterConflictRef.current = true;
+      }
       const failure = protoSaveFailureRef.current;
       // Further typing is new information, not another attempt — restart the count.
       const attempts = failure.signature === retrySignature ? failure.attempts + 1 : 1;
@@ -2919,6 +3203,8 @@ export default function CardFullEditable({
       }
     } finally {
       protoIsSavingRef.current = false;
+      savesInFlightRef.current -= 1;
+      if (isMountedRef.current && saveNoteId === noteIdRef.current) reconcileServerBodyRef.current();
       if (protoPendingFlushRef.current && isMountedRef.current) {
         protoPendingFlushRef.current = false;
         // Re-fire only for content that changed *during* this save. Failures never set
@@ -2983,6 +3269,7 @@ export default function CardFullEditable({
       saveNoteDraft(id, {
         title: titleNow,
         content: contentNow,
+        ...draftBaseRef.current(),
         ...truncatedDraftSeam(),
       });
     }, 250);
@@ -3097,10 +3384,20 @@ export default function CardFullEditable({
       // Synchronous local backstop first — localStorage survives unload even when
       // the keepalive PUT below is dropped, and it's the *only* recovery path for
       // a brand-new (note_draft) note, which has no server id to PUT against.
-      if (draftKey) {
+      //
+      // Only for text the server does not have. Writing it on every hide left a copy of
+      // already-saved text behind, and the next tab to open the note restored that copy over
+      // whatever had been written since.
+      const held = conflictHeldRef.current;
+      if (held && held.title === currentTitle && held.content === currentContent) return;
+      const confirmed = confirmedTextRef.current;
+      const alreadySaved =
+        confirmed?.title === currentTitle && confirmed.content === currentContent;
+      if (draftKey && !alreadySaved) {
         saveNoteDraft(draftKey, {
           title: currentTitle,
           content: currentContent,
+          ...draftBaseRef.current(),
           ...truncatedDraftSeam(),
         });
       }
@@ -3144,6 +3441,7 @@ export default function CardFullEditable({
       // recovers the edit even though this PUT is skipped.
       if (departingNoteId === PROTOTYPE_DRAFT_NOTE_ID) return;
 
+      const unloadBaseVersion = draftBaseRef.current().baseVersion ?? expectedVersionRef.current;
       try {
         const body = JSON.stringify({
           noteId: departingNoteId,
@@ -3159,9 +3457,7 @@ export default function CardFullEditable({
           // would silently overwrite whoever saved while this tab was closing. If
           // it 409s the write is simply dropped, and saveNoteDraft above (called
           // synchronously, before this fetch) is the recovery path.
-          ...(typeof expectedVersionRef.current === 'number'
-            ? { expectedVersion: expectedVersionRef.current }
-            : {}),
+          ...(typeof unloadBaseVersion === 'number' ? { expectedVersion: unloadBaseVersion } : {}),
           saveOrigin: `unload#${editorMountIdRef.current}`,
         });
         const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
@@ -3171,7 +3467,23 @@ export default function CardFullEditable({
           credentials: 'include',
           keepalive: true,
           body,
-        }).catch(() => { /* best-effort on unload */ });
+        })
+          .then(async (res) => {
+            // The page outlived the write (an ordinary tab switch). Note our own version step
+            // so the next save here isn't mistaken for a conflict, and drop the draft: the
+            // server has this text now.
+            if (!res.ok) return;
+            const saved = (await res.json()) as { currentVersion?: number };
+            recordOwnNoteVersionStep(departingNoteId, unloadBaseVersion, saved.currentVersion);
+            if (noteIdRef.current === departingNoteId) {
+              confirmedTextRef.current = { title: currentTitle, content: currentContent };
+            }
+            const draft = draftKey ? getNoteDraft(draftKey) : null;
+            if (draftKey && draft?.title === currentTitle && draft.content === currentContent) {
+              clearNoteDraft(draftKey);
+            }
+          })
+          .catch(() => { /* best-effort on unload */ });
         protoUnloadSentRef.current = {
           noteId: departingNoteId,
           title: currentTitle,
@@ -3306,6 +3618,7 @@ export default function CardFullEditable({
     // (above) but skip the dirty flag + save so opening a note never changes its sort position.
     if (isProto && meta?.programmatic) return;
     userEditedSinceOpenRef.current = true;
+    restoredDraftUntouchedRef.current = false;
     const bodyWasUntouched = isTiptapBodyEmpty(priorBody) || untouchedSeededDraftRef.current;
     untouchedSeededDraftRef.current = false;
 
@@ -3364,7 +3677,13 @@ export default function CardFullEditable({
 
   const focusPrototypeBodyEditor = useCallback((event?: React.PointerEvent) => {
     if (editorChromeMode !== 'prototypeNative' || !effectiveIsEditable) return;
+    // The format toolbar, selection bar, study docks and colour palette are React portals: their
+    // presses bubble here though they sit elsewhere on the page. Focusing the end of the note for
+    // one of those collapsed the selection the button was about to act on, and on touch that
+    // unmounted the selection bar mid-press, so the finger lifted onto whatever slid into its place.
+    if (event && !event.currentTarget.contains(event.target as Node)) return;
     bodyInteractionRef.current = true;
+    bodyTapPendingRef.current = false;
     const editor = editorInstanceRef.current;
     if (editor && !editor.isDestroyed) {
       // Click landed inside the editable text: let ProseMirror's own mousedown place the
@@ -3374,19 +3693,14 @@ export default function CardFullEditable({
       if (target && target.closest('.ProseMirror')) {
         return;
       }
-      // Study-dock chrome is React-portaled out of this subtree, but React portal events still
-      // bubble through THIS handler. Refocusing the editor here yanks DOM focus mid-gesture and
-      // kills drag-select in the dock passage — never steal focus from dock interactions.
-      if (
-        target &&
-        target.closest(
-          '.study-dock-card, .study-dock-carousel, .scripture-pill-chrome, .highlight-dock-web, .reference-dock-web, .scripture-delete-confirm',
-        )
-      ) {
-        return;
-      }
       // Click landed in the surrounding padding (outside .ProseMirror): focus at the end so
       // tapping below the text still starts editing.
+      // A finger going down here may be the start of a scroll, so touch waits for the tap to
+      // finish (`focusPrototypeBodyOnTap`); otherwise scrolling from the margin raised the keyboard.
+      if (event?.pointerType === 'touch') {
+        bodyTapPendingRef.current = true;
+        return;
+      }
       try {
         editor.commands.focus('end');
       } catch {
@@ -3398,11 +3712,25 @@ export default function CardFullEditable({
     setIsContentEditing(true);
   }, [editorChromeMode, effectiveIsEditable]);
 
+  /** The touch half of `focusPrototypeBodyEditor`: a click only follows a press that didn't scroll. */
+  const focusPrototypeBodyOnTap = useCallback(() => {
+    if (!bodyTapPendingRef.current) return;
+    bodyTapPendingRef.current = false;
+    const editor = editorInstanceRef.current;
+    if (!editor || editor.isDestroyed) return;
+    try {
+      editor.commands.focus('end');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const handleTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value.slice(0, TITLE_HARD_LIMIT); // Enforce hard limit
     e.target.style.height = '0px';
     e.target.style.height = `${Math.max(TITLE_SINGLE_ROW_MIN_HEIGHT_PX, e.target.scrollHeight)}px`;
     userEditedSinceOpenRef.current = true;
+    restoredDraftUntouchedRef.current = false;
     if (newValue.trim().length > 0) {
       hadNonemptyTitleRef.current = true;
     }
@@ -3749,6 +4077,7 @@ export default function CardFullEditable({
                   onPointerDown={
                     editorChromeMode === 'prototypeNative' ? focusPrototypeBodyEditor : undefined
                   }
+                  onClick={editorChromeMode === 'prototypeNative' ? focusPrototypeBodyOnTap : undefined}
                 >
                   {wrapTiptapSuspense(
                     <TiptapEditorComponent
@@ -4086,6 +4415,7 @@ export default function CardFullEditable({
                 onPointerDown={
                   editorChromeMode === 'prototypeNative' ? focusPrototypeBodyEditor : undefined
                 }
+                onClick={editorChromeMode === 'prototypeNative' ? focusPrototypeBodyOnTap : undefined}
               >
                 {wrapTiptapSuspense(
                   <TiptapEditorComponent

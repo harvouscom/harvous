@@ -211,6 +211,13 @@ export interface NoteDetail {
    * so the missing tail can be appended once the full body loads.
    */
   __previewLength?: number;
+  /**
+   * Internal: the version the *snapshotted* `content` came from. Only ever on a session
+   * snapshot, which drops `currentVersion` so a stale number can't be sent as the note's
+   * current one. This is the honest other half: not "what the server has" but "what this
+   * text is", which is what lets the server refuse a save typed on top of it.
+   */
+  __bodyVersion?: number;
 }
 
 interface NoteDetailResponse {
@@ -337,8 +344,12 @@ export function setCachedNoteDetail(noteId: string, detail: NoteDetail) {
     // many saves; a version read back out of it would be silently stale, and anything
     // using it as `expectedVersion` conflicts forever. Omitting it makes a stale read
     // impossible rather than merely unlikely.
-    const { currentVersion: _v, currentVersionId: _vid, ...versionless } = detail;
-    sessionStorage.setItem(`${NOTE_DETAIL_CACHE_PREFIX}${noteId}`, JSON.stringify(versionless));
+    const { currentVersion, currentVersionId: _vid, ...versionless } = detail;
+    const snapshot: Omit<NoteDetail, 'currentVersion' | 'currentVersionId'> = {
+      ...versionless,
+      __bodyVersion: currentVersion ?? versionless.__bodyVersion,
+    };
+    sessionStorage.setItem(`${NOTE_DETAIL_CACHE_PREFIX}${noteId}`, JSON.stringify(snapshot));
     let index: string[] = [];
     try {
       const raw = sessionStorage.getItem(NOTE_DETAIL_CACHE_INDEX);
@@ -438,6 +449,7 @@ export function seedNoteFromList(
       merged.__contentIsPreview = prev.__contentIsPreview ?? false;
       merged.__contentTruncated = prev.__contentTruncated ?? false;
       merged.__previewLength = prev.__previewLength;
+      if (prev.__bodyVersion !== undefined) merged.__bodyVersion = prev.__bodyVersion;
     }
     // List payloads can lag autosave — keep the longer / newer title from detail cache.
     if (typeof prev.title === 'string' && (merged.title?.length ?? 0) < prev.title.length) {
@@ -674,19 +686,12 @@ export function useNote(noteId: string, contextSpaceId?: string | null) {
   // instantly from the unscoped/list seed while the scoped GET …/details runs.
   const cachedDetail = noteId ? getCachedNoteDetail(noteId) : undefined;
   /**
-   * Session snapshots from incomplete list seed (or older builds) may omit `simpleNoteId` entirely.
-   * Treat that as maximally stale so GET …/details runs; explicit `simpleNoteId: null` (legacy DB) stays normal stale window.
+   * A session snapshot is for the first paint only, so it always counts as stale and
+   * GET …/details runs underneath. It carries no record of when it was taken: it used to be
+   * dated five seconds ago, inside the stale window, so a reloaded tab went on showing
+   * whatever body it had last seen until something else happened to refetch the note.
    */
-  const initialDataUpdatedAt =
-    cachedDetail == null
-      ? undefined
-      : cachedDetail.__contentIsPreview || context
-        ? 0 // preview or shared-context — force GET …/details; still show seed immediately
-        : typeof cachedDetail.simpleNoteId === 'number'
-          ? Date.now() - 5_000
-          : 'simpleNoteId' in cachedDetail
-            ? Date.now() - 5_000
-            : 0;
+  const initialDataUpdatedAt = cachedDetail == null ? undefined : 0;
   /*
    * A guest's note lives in localStorage, and the same query key serves it.
    *

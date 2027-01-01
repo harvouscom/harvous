@@ -1,14 +1,24 @@
-# Phase D: Supabase Postgres → Fly Managed Postgres or Neon
+# Phase D: Supabase Postgres → PlanetScale Postgres (recommended)
 
-**Status: PLANNED — decision doc + playbook.** Drafted 2026-08-27. Part of
+**Status: LIVE on PlanetScale since 2026-12-28, 16:44 UTC. Supabase was closed and its copy deleted on 2026-12-31.**
+Drafted 2026-08-27, host options redone 2026-12-26. Derek picked PlanetScale that day: one server, the
+$5 size, billed through Cloudflare (`harvous`, us-east-1, Postgres 18, disk capped at the included
+10 GB, daily backups kept 7 days, one restore tested).
+
+How the move went: 121 tables and 1,647,271 rows, every row compared and equal, copied in 78 seconds
+with saving paused for 103. The first try failed before copying anything and undid itself: Supabase's
+pooler hands back connections opened before the pause, and those could still save. `move.sh` now closes
+every older connection first.
+
+**Left to do:** the maintenance scripts still read the old variable names; see AGENTS.md "Database" for what those
+mean now. `scripts/database-move` and its workflow, described below, were deleted once Supabase closed.
+
+Part of
 [INFRA_ENDGAME.md](INFRA_ENDGAME.md). Prerequisites: [Phase B](REALTIME_DURABLE_OBJECTS.md)
-and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase is *only* Postgres
-by the time this runs — no SDK imports, no Realtime RLS, no storage buckets.
+and [Phase C](STORAGE_R2_MIGRATION.md) complete, so Supabase was *only* Postgres
+by the time this ran — no SDK imports, no Realtime RLS, no storage buckets.
 
-This phase is optional in a way A–C are not: after B and C, Supabase Pro is a
-$25/mo managed Postgres with PITR and a dashboard, which is a fair price. Do
-this phase for consolidation (two infra vendors) and latency (colocate with the
-API), not out of urgency. **Do not start it until B and C have soaked.**
+Goal (Derek, 2026-12-26): no Supabase bill.
 
 ---
 
@@ -17,10 +27,12 @@ API), not out of urgency. **Do not start it until B and C have soaked.**
 The schema is unusually portable — a legacy of the SQLite/Turso origin
 (`docs/WHY_SUPABASE.md`):
 
-- **73 `pgTable` definitions** in one file, `server/db/schema.ts` (~2,400 lines).
+- **120 `pgTable` definitions** (2026-12-26; 73 in August) in one file, `server/db/schema.ts`.
+  `drizzle-kit push` and `scripts/add-fts-indices.sql` were run against an empty stock Postgres 16
+  that day: all 120 tables and the search indexes were created with no Supabase feature needed.
 - Column types: ~486 `text`, ~68 `integer`, ~28 `boolean`, 5 `real`,
-  timestamps via the `ts()` helper (`timestamptz`, mode date). **Zero** jsonb,
-  enums, uuid columns, arrays, generated columns, triggers, extensions,
+  timestamps via the `ts()` helper (`timestamptz`, mode date). Since August, two `jsonb` columns and
+  one `text[]`. **Zero** enums, uuid columns, generated columns, triggers, extensions,
   materialized views.
 - **Quoted mixed-case identifiers** throughout (`"Notes"`, `"userId"`) — any
   tooling that lowercases unquoted identifiers will corrupt the schema; always
@@ -55,47 +67,76 @@ The schema is unusually portable — a legacy of the SQLite/Turso origin
   `DIRECT_DATABASE_URL` during the move so the names stop lying, with the old
   names accepted as fallbacks for one release.
 
-## Decision: Fly Managed Postgres vs Neon
+## Decision: which host (prices checked 2026-12-26)
 
-| | Fly MPG | Neon |
-|---|---|---|
-| Latency to API | **colocated in `iad`, sub-ms** — every query today crosses to Supabase's `aws-1-us-east-1` | good (also us-east) but cross-provider |
-| Ops model | same dashboard/CLI as the API | separate vendor (defeats half the consolidation point) |
-| PITR/backups | verify current MPG guarantees at execution time — this is the make-or-break check | strong (branching, PITR) |
-| Scale-to-zero | n/a (always-on app anyway) | irrelevant here — the API keeps the pool warm |
-| Price @ ~current size | ~$10–15/mo | ~$19/mo tier |
+| | Monthly | Backups | Notes |
+|---|---|---|---|
+| **PlanetScale, one server** (recommended) | $5 (512 MB) or $10 (1 GB), 10 GB disk included | every 12 hours, kept 2 days by default, longer is configurable; restore to a point in time from the write log | Created in the Cloudflare dashboard and [billed by Cloudflare](https://developers.cloudflare.com/changelog/post/2026-06-18-planetscale-databases-cloudflare-billing/). No standby: a failed server is an outage until it is replaced |
+| PlanetScale, primary + 2 replicas | $15 or $30 | same | Can be switched to later from the one-server plan |
+| Neon Launch | ~$19 kept awake at 0.25 CU, plus $0.35/GB | up to 7 days | Separate vendor and bill |
+| Fly Managed Postgres | $38 Basic | daily; page does not mention point-in-time | The August estimate of $10–15 no longer exists. The $4 Development plan pauses when idle, stops at 5 GB and has no point-in-time restore |
+| Cloudflare D1 | ~$0 | | Not Postgres. See below |
 
-**Lean Fly MPG** for colocation + vendor count, **contingent on its
-backup/PITR story passing inspection at execution time** — that story has been
-the youngest part of Fly's platform. If it doesn't convince, Neon is the safe
-choice and still retires Supabase. Whichever wins must have: automated daily
-backups, PITR ≥ 7 days, and a tested restore *before* cutover day.
+Sources: [PlanetScale pricing](https://planetscale.com/docs/postgres/pricing),
+[PlanetScale backups](https://planetscale.com/docs/postgres/backups),
+[Neon plans](https://neon.com/docs/introduction/plans), [Fly Postgres](https://docs.fly.io/postgres),
+[Fly $4 plan](https://fly.io/changelog/highly-available-managed-postgres-for-4-a-month/),
+[D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
+
+**Why not D1**, the only database Cloudflare runs itself: it is SQLite. The API has about 128
+interactive `db.transaction()` calls and about 98 row or advisory locks, which D1 has no equivalent
+for; search is Postgres full-text search; D1 allows 100 bound parameters a query and is reached from
+Workers, while the API runs on Fly. That is a rewrite of the save and sync paths to save about $5 a month.
+
+**Check before cutover, whichever host:**
+
+- The size of the production database (`select pg_size_pretty(pg_database_size(current_database()))`).
+  Bible translations and commentary are most of it. Over 10 GB costs $0.125/GB, and it decides
+  between 512 MB and 1 GB of memory.
+- Backup retention raised to at least 7 days, and one restore actually performed.
+- The one-server plan includes 10 GB of outgoing data a month, then $0.06/GB. The API is on Fly, so
+  every query result counts. Measure a day of it during rehearsal.
+- The connection limit, against the pool of 10 in `server/db/client.ts`.
+- Code that recognises production by its Supabase project ref and would stop doing so:
+  `src/utils/supabase-project-ref.ts` (the guard on maintenance scripts), and through it
+  `server/fly.ts` and `server/family/kws.ts` (the child account pilot check).
+- PlanetScale would be a new company holding members' and children's data. The privacy policy, the
+  children's notice and the security program name today's providers and need updating, with a signed
+  data agreement, before cutover.
+- Whether anything else is on the same paid Supabase organization, such as Here's My Church, whose
+  partner API runs on Supabase functions. The bill is per organization, not per project.
 
 ## Playbook (precedent: `scripts/migrate-turso-to-supabase.ts` — read it first)
 
-1. **Rehearse on a copy.** `pg_dump` production → restore to the new host →
-   `npm run db:check` (schema validator) passes → point a local dev server at
-   it → smoke the app, exercise search (FTS + GIN indexes present —
-   `scripts/add-fts-indices.sql` re-applied), run the Playwright suite against
-   it (the disposable-DB suite that deliberately never runs in CI).
-2. **Row-count + checksum parity script** across all 73 tables; save output.
-3. **Cutover** (the app has an offline queue — a short write freeze is safe for
-   clients, they queue and drain):
-   - announce a maintenance window; stop the Fly machine (clients go offline
-     gracefully — this is the designed degradation);
-   - final dump/restore (or logical replication catch-up if rehearsal showed
-     the dump window too long);
-   - parity script again;
-   - update Fly secrets to the new URLs; start the machine;
-   - authenticated smoke test + a sync round-trip from web and native.
+0. **Practice with Bible text only.** The "Database move to PlanetScale" workflow runs
+   `scripts/database-move/move.sh` on a temporary Fly machine: `check` connects to both databases,
+   `practice` copies every table's structure and the rows of the nine Bible tables, then compares
+   structure, counts and a fingerprint of every row. It refuses to run once the new database holds
+   anything else. No notes or accounts move until the privacy policy and the children's notice name
+   PlanetScale.
+1. **Check the way the API connects.** The workflow's `check` step also runs `driver.mjs`, which uses
+   postgres.js with the options from `server/db/url.ts`. PlanetScale's own connection URI does not
+   work in postgres.js as given: `sslrootcert` is passed to the server, which refuses the connection.
+2. **Before the move:** the privacy policy, the children's notice and the security program name
+   PlanetScale and are live; PlanetScale keeps daily backups for 7 days, and one restore was tried.
+3. **Move**, with Derek's go-ahead: the workflow's `move` step, with `move everyone` typed in.
+   - Supabase goes read-only, so the app still opens and reads; saves fail with a 500, which the app
+     retries. The practice copied most of the data in 73 seconds, so expect a few minutes.
+   - Everything is copied, then the structure and every row of every table are compared.
+   - `HARVOUS_DATABASE=planetscale` is set in Fly, and `/api/health?warm=db` has to say that
+     PlanetScale answered. Both connection strings are already in Fly, so nobody handles a password.
+   - Any failure up to that point puts the API back on Supabase and lets it save again. If even that
+     fails, run the `resume` step.
+   - After it, Supabase stays read-only. **There is no automatic way back**: new notes exist only on
+     PlanetScale, and going back would lose them.
+   - Then an authenticated smoke test and a sync round trip.
 4. **Watch the sync watermarks.** `updatedAt` values migrate byte-identical
    with dump/restore, so `/api/sync/changes?since=` cursors held by clients
    remain valid — verify with a device that was offline across the cutover:
    its delta pull must return exactly the writes it missed, and
    `SyncDeletedEntities` tombstones must be intact (count parity).
-5. Supabase Pro stays alive, untouched, for **30 days** as rollback, then
-   export a final archival dump to R2 (`user-exports` bucket pattern) and close
-   the project.
+5. Supabase stays read-only as a fallback copy until just before its next bill (12 January 2027), then
+   is closed. Settings that still name it, such as `SUPABASE_*` in Fly and in each `.env`, go then.
 
 ## Verification
 
@@ -105,13 +146,13 @@ backups, PITR ≥ 7 days, and a tested restore *before* cutover day.
   match; no 409 storm in Fly logs.
 - Nightly jobs (scheduler + the six GitHub Actions crons) all green on their
   next scheduled run.
-- Latency: re-run the n=6 `/api/health?warm=db`-style matrix; colocated MPG
-  should shave measurable ms off data-bearing endpoints — record in
+- Latency: re-run the n=6 `/api/health?warm=db`-style matrix; a new host
+  must not add ms to data-bearing endpoints — record in
   `.claude/agents/engineer.context.md` (per its own note: sell this as
   first-load data readiness, not interaction speed).
 
 ## How to execute
 
-Two sessions: (1) rehearsal — provision, restore, validate, decide MPG vs Neon
+Two sessions: (1) rehearsal — provision, restore, validate, confirm the host
 on evidence; (2) cutover night with the runbook above open. Read the data-agent
 context first; the sync watermark semantics are its invariants.

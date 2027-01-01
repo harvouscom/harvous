@@ -36,6 +36,13 @@
     // rather than needing removal.
     "run_worker_first": [
       "/api/*",
+      // Where an app connecting to Harvous looks for our sign-in (server/auth/connect.ts).
+      "/.well-known/oauth-authorization-server/*",
+      "/.well-known/openid-configuration/*",
+      // Inline note images, from R2 (docs/STORAGE_R2_MIGRATION.md).
+      "/attachments/*",
+      // Live updates (docs/REALTIME_DURABLE_OBJECTS.md).
+      "/realtime/*",
       "/shared/note/*",
       "/shared/thread/*",
       // Discover: the public listing page (/discover/<slug>) and the signed-in
@@ -50,7 +57,18 @@
     ]
   },
 
-  "vars": { "API_ORIGIN": "https://harvous.fly.dev" },
+  "vars": {
+    "API_ORIGIN": "https://harvous.fly.dev"
+  },
+
+  // Inline note images, served at /attachments/* (docs/STORAGE_R2_MIGRATION.md). Repeated in
+  // env.staging because environments do not inherit bindings.
+  "r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "harvous-note-attachments" }],
+
+  // Live updates (docs/REALTIME_DURABLE_OBJECTS.md). The migration creates the class on first
+  // deploy. `wrangler rollback` cannot go back past it: revert the code and deploy instead.
+  "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "RealtimeRoom" }] },
+  "migrations": [{ "tag": "v1-realtime", "new_sqlite_classes": ["RealtimeRoom"] }],
 
   // A *.workers.dev URL for every deploy. This is what stages 1-2 test against, with
   // app.harvous.com still served entirely by Netlify and completely unaffected.
@@ -83,7 +101,12 @@
     "staging": {
       "name": "harvous-app-staging",
       "observability": { "enabled": true },
-      "vars": { "API_ORIGIN": "https://harvous.fly.dev" },
+      "vars": {
+        "API_ORIGIN": "https://harvous.fly.dev"
+      },
+      "r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "harvous-note-attachments" }],
+      "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "RealtimeRoom" }] },
+      "migrations": [{ "tag": "v1-realtime", "new_sqlite_classes": ["RealtimeRoom"] }],
       "workers_dev": true,
       // ATTACHED 2026-09-02 (stage 4, staging half). new.harvous.com now serves this Worker
       // instead of Netlify's branch deploy. Rollback is re-pointing the DNS record.

@@ -49,6 +49,10 @@ export type AdminChurch = {
   health?: AdminChurchHealth | null;
   /** Why to look at it today, most urgent first. Empty = healthy. */
   attention?: AdminChurchAttention[];
+  /** Newest concierge note (ChurchAdminNotes). */
+  lastNoteAt?: string | null;
+  /** `attention` less what a note in the last two weeks already covers: the "Needs you" reasons. */
+  needsYou?: AdminChurchAttention[];
 };
 
 export type AdminChurchHealth = {
@@ -96,31 +100,12 @@ export type StaffSyncResult = {
   warnings: string[];
 };
 
-export type ClerkOrgOption = {
-  id: string;
-  name: string;
-  slug: string | null;
-  memberCount?: number;
-  registered: boolean;
-};
-
-/** Clerk orgs available to register — powers the admin picker (no id pasting). */
-export function useClerkOrgs() {
-  const admin = useHarvousAdminCheck();
-  return useQuery({
-    queryKey: ['admin', 'churches', 'clerk-orgs'],
-    queryFn: () => adminApiGet<{ success: boolean; orgs: ClerkOrgOption[] }>('/api/admin/churches/clerk-orgs'),
-    enabled: admin.data?.isAdmin === true,
-    staleTime: 30_000,
-    retry: false,
-  });
-}
-
 export function useAdminChurches() {
   const admin = useHarvousAdminCheck();
   return useQuery({
     queryKey: ['admin', 'churches'],
-    queryFn: () => adminApiGet<{ success: boolean; churches: AdminChurch[] }>('/api/admin/churches'),
+    queryFn: () =>
+      adminApiGet<{ success: boolean; churches: AdminChurch[]; billingReady?: boolean }>('/api/admin/churches'),
     enabled: admin.data?.isAdmin === true,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -160,17 +145,15 @@ export function useRegisterChurch() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: {
-      orgId: string;
+      /** Who runs it. Left out, it is whoever is registering it. */
+      adminEmail?: string;
       name?: string;
       city?: string;
       state?: string;
       country?: string;
       hmcChurchId?: string;
     }) =>
-      adminApiPost<{ success: boolean; church: AdminChurch; clerkOrg: { name: string; slug: string | null } }>(
-        '/api/admin/churches',
-        body,
-      ),
+      adminApiPost<{ success: boolean; church: AdminChurch }>('/api/admin/churches', body),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] }),
   });
 }
@@ -299,13 +282,16 @@ export type AdminChurchApplication = {
   interestCount: number;
 };
 
-export function useAdminChurchApplications() {
+export function useAdminChurchApplications(
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn' = 'pending',
+  options: { enabled?: boolean } = {},
+) {
   const admin = useHarvousAdminCheck();
   return useQuery({
-    queryKey: ['admin', 'churches', 'applications'],
+    queryKey: status === 'pending' ? ['admin', 'churches', 'applications'] : ['admin', 'churches', 'applications', status],
     queryFn: () =>
-      adminApiGet<{ applications: AdminChurchApplication[] }>('/api/admin/church-applications?status=pending'),
-    enabled: admin.data?.isAdmin === true,
+      adminApiGet<{ applications: AdminChurchApplication[] }>(`/api/admin/church-applications?status=${status}`),
+    enabled: admin.data?.isAdmin === true && options.enabled !== false,
     staleTime: 0,
     refetchOnMount: 'always',
   });
@@ -322,5 +308,83 @@ export function useDecideChurchApplication() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] });
     },
+  });
+}
+
+// ─── One church's page ───────────────────────────────────────────────────────
+
+export type AdminChurchNote = { id: string; churchId: string; body: string; createdByUserId: string; createdAt: string };
+
+export type AdminChurchInvoice = {
+  id: string;
+  churchId: string;
+  amountCents: number;
+  reference: string | null;
+  sentAt: string;
+  paidAt: string | null;
+  coversUntil: string | null;
+  createdAt: string;
+};
+
+export type AdminChurchStaff = { userId: string; role: string; name: string | null; email: string | null };
+
+export type AdminChurchDetail = {
+  church: AdminChurch & { timezone?: string | null; billingSubscriptionId?: string | null };
+  sponsorship: { sponsored: boolean; state: 'paid' | 'pilot' | 'lapsed'; pilotUntil: string | null; pilotDaysLeft: number | null };
+  billingReady: boolean;
+  joinUrl: string | null;
+  channels: Array<{ id: string; title: string; createdAt: string }>;
+  groups: number;
+  staff: AdminChurchStaff[];
+  staffError: string | null;
+  notes: AdminChurchNote[];
+  invoices: AdminChurchInvoice[];
+  applications: AdminChurchApplication[];
+};
+
+export function useAdminChurchDetail(churchId: string) {
+  const admin = useHarvousAdminCheck();
+  return useQuery({
+    queryKey: ['admin', 'churches', 'detail', churchId],
+    queryFn: () => adminApiGet<AdminChurchDetail>(`/api/admin/churches/${encodeURIComponent(churchId)}`),
+    enabled: admin.data?.isAdmin === true && Boolean(churchId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
+export function useAddChurchNote(churchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      adminApiPost<{ success: boolean; note: AdminChurchNote }>(
+        `/api/admin/churches/${encodeURIComponent(churchId)}/notes`,
+        { body },
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] }),
+  });
+}
+
+export function useAddChurchInvoice(churchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { amount: string; reference?: string; sentAt?: string; paidAt?: string | null; coversUntil?: string | null }) =>
+      adminApiPost<{ success: boolean; invoice: AdminChurchInvoice }>(
+        `/api/admin/churches/${encodeURIComponent(churchId)}/invoices`,
+        body,
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] }),
+  });
+}
+
+export function useSetChurchInvoicePaid(churchId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { invoiceId: string; paid: boolean }) =>
+      adminApiPost<{ success: boolean; invoice: AdminChurchInvoice }>(
+        `/api/admin/churches/${encodeURIComponent(churchId)}/invoices/${encodeURIComponent(input.invoiceId)}/paid`,
+        { paid: input.paid },
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['admin', 'churches'] }),
   });
 }

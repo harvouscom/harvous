@@ -38,6 +38,7 @@ import {
   canAuthorInSpace,
 } from '../utils/space-access';
 import { isPublishedSeriesThread } from '../utils/church-series-publish';
+import { lessonDatesByThread, type LessonDates } from '../utils/class-lessons';
 import {
   canManageSpaceThreadStructure,
   isSequenceMode,
@@ -916,6 +917,8 @@ route.get('/api/threads/:threadId/notes', requireAuth, async (c) => {
     */
     let viewerOpenedNoteIds: string[] = [];
     let closedAt: string | null = null;
+    /* Which day each lesson is for, when the plan came from a dated series. Empty otherwise. */
+    let lessonDates: LessonDates = {};
     if (isSequenceMode(sequenceThread.mode)) {
       // Resolved against every note in the Thread, not this page of them —
       // "Step 3 of 8" counts the whole plan.
@@ -957,6 +960,7 @@ route.get('/api/threads/:threadId/notes', requireAuth, async (c) => {
       viewerOpenedNoteIds = parseSequenceNoteIds(own?.openedNoteIds).filter((id) => liveSet.has(id));
 
       if (sequenceThread.spaceId) {
+        lessonDates = (await lessonDatesByThread([threadId])).get(threadId) ?? {};
         const access = await requireSpaceAccess(sequenceThread.spaceId, auth.userId);
         if (canManageSpaceThreadStructure(access.space, access.role, auth.userId)) {
           pulse = await readTogetherPulse(threadId, sequenceThread.spaceId);
@@ -979,6 +983,7 @@ route.get('/api/threads/:threadId/notes', requireAuth, async (c) => {
         viewerCompletedAt,
         viewerOpenedNoteIds,
         closedAt,
+        lessonDates,
       },
       200,
       { 'Cache-Control': 'private, max-age=0, no-store' },

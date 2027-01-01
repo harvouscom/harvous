@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthReady } from '../useAuthReady';
 import { normalizePrototypeApiSpaceId } from '../../utils/prototype-space-api-id';
+import type { LessonDates } from '../../lib/class-lessons';
 
 type ThreadNoteApiRow = {
   id?: unknown;
@@ -100,6 +101,8 @@ export type ThreadNotesPage = {
    * is still readable and can still be completed late.
    */
   closedAt: string | null;
+  /** The day each lesson is for, by step. Empty for a plan with no dates. */
+  lessonDates: LessonDates;
 };
 
 /** "12 of 18 opened" — the shepherd's line, never shown to the room. */
@@ -122,7 +125,7 @@ export function pulseLabel(pulse: ThreadPulse | null, noteId: string): string | 
  * "0 of 8" on a plan you have not begun is noise on the surface that is trying
  * to get you to begin it; the caller says "Not started" instead.
  */
-export function viewerProgressLabel(openedNoteIds: string[], total: number): string | null {
+export function viewerProgressLabel(openedNoteIds: string[], total: number, unit = 'steps'): string | null {
   if (total <= 0) return null;
   /* Capped rather than trusted: the ids are narrowed against the same live list
      `total` is counted from, so they cannot exceed it — but a payload cached
@@ -130,7 +133,7 @@ export function viewerProgressLabel(openedNoteIds: string[], total: number): str
      truth. */
   const count = Math.min(new Set(openedNoteIds).size, total);
   if (count === 0) return null;
-  return `${count} of ${total} steps opened`;
+  return `${count} of ${total} ${unit} opened`;
 }
 
 /**
@@ -227,6 +230,7 @@ export function useThreadNotes(threadId: string | undefined, spaceId: string | u
         viewerCompletedAt?: string | null;
         viewerOpenedNoteIds?: unknown;
         closedAt?: string | null;
+        lessonDates?: LessonDates;
       }>(`/api/threads/${encodeURIComponent(threadId!)}/notes`, { offset: pageParam, limit });
       return {
         notes: (response.notes ?? [])
@@ -250,6 +254,7 @@ export function useThreadNotes(threadId: string | undefined, spaceId: string | u
           ? response.viewerOpenedNoteIds.filter((id): id is string => typeof id === 'string' && id !== '')
           : [],
         closedAt: response.closedAt ?? null,
+        lessonDates: response.lessonDates ?? {},
       };
     },
     getNextPageParam: nextThreadNotesOffset,

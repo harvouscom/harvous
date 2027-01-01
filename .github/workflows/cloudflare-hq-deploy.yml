@@ -1,0 +1,45 @@
+# Deploy Harvous HQ, the private Slack app (cloudflare/hq/, docs/HARVOUS_HQ.md).
+#
+# Separate from cloudflare-deploy.yml because this Worker shares nothing with the app's build.
+# Production only. Its secrets are set with `wrangler secret put` and survive deploys; without
+# them it answers 404 and does nothing.
+name: Deploy Harvous HQ
+
+on:
+  push:
+    branches: [main]
+    # Everything it bundles is in its own folder, plus postal-mime from the lockfile.
+    paths:
+      - 'cloudflare/hq/**'
+      - 'package-lock.json'
+      - '.github/workflows/cloudflare-hq-deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-hq-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # workflow_dispatch from another branch must not reach the production Worker.
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --prefer-offline --no-audit
+
+      - name: Typecheck and test
+        run: npx tsc -p cloudflare/hq && npx vitest run cloudflare/hq
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config cloudflare/hq/wrangler.jsonc

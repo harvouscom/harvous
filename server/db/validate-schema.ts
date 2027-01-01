@@ -19,6 +19,51 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
   Spaces: ['deletedAt', 'recoveryUntil', 'ministryId', 'audience'],
   ChurchMinistries: ['id', 'orgId', 'name', 'description', 'sortOrder', 'createdByUserId', 'archivedAt', 'createdAt', 'updatedAt'],
   ChurchMinistryStaff: ['id', 'orgId', 'ministryId', 'userId', 'createdByUserId', 'createdAt'],
+  AuthUsers: [
+    'id', 'name', 'firstName', 'lastName', 'email', 'emailVerified', 'image', 'importedFromClerkAt', 'createdAt', 'updatedAt',
+  ],
+  AuthEmailAliases: [
+    'email', 'userId', 'createdAt',
+  ],
+  AuthSessions: [
+    'id', 'userId', 'token', 'expiresAt', 'ipAddress', 'userAgent', 'createdAt', 'updatedAt',
+  ],
+  AuthAccounts: [
+    'id', 'userId', 'accountId', 'providerId', 'accessToken', 'refreshToken', 'idToken', 'accessTokenExpiresAt', 'refreshTokenExpiresAt', 'scope', 'password', 'createdAt', 'updatedAt',
+  ],
+  AuthVerifications: [
+    'id', 'identifier', 'value', 'expiresAt', 'createdAt', 'updatedAt',
+  ],
+  AuthPasskeys: [
+    'id', 'userId', 'name', 'publicKey', 'credentialID', 'counter', 'deviceType', 'backedUp', 'transports', 'aaguid', 'createdAt',
+  ],
+  AuthConnectClients: [
+    'id', 'clientId', 'clientSecret', 'clientDiscoveryId', 'disabled', 'skipConsent', 'enableEndSession', 'subjectType', 'scopes', 'clientCredentialsScopes', 'userId', 'createdAt', 'updatedAt', 'name', 'uri', 'icon', 'contacts', 'tos', 'policy', 'softwareId', 'softwareVersion', 'softwareStatement', 'redirectUris', 'postLogoutRedirectUris', 'backchannelLogoutUri', 'backchannelLogoutSessionRequired', 'tokenEndpointAuthMethod', 'applicationType', 'jwks', 'jwksUri', 'grantTypes', 'responseTypes', 'requirePKCE', 'dpopBoundAccessTokens', 'referenceId', 'metadata',
+  ],
+  AuthConnectResources: [
+    'id', 'identifier', 'name', 'accessTokenTtl', 'refreshTokenTtl', 'signingAlgorithm', 'signingKeyId', 'allowedScopes', 'customClaims', 'dpopBoundAccessTokensRequired', 'disabled', 'createdAt', 'updatedAt', 'policyVersion', 'metadata',
+  ],
+  AuthConnectClientResources: [
+    'id', 'clientId', 'resourceId', 'metadata', 'createdAt',
+  ],
+  AuthConnectRefreshTokens: [
+    'id', 'token', 'clientId', 'sessionId', 'userId', 'referenceId', 'authorizationCodeId', 'resources', 'requestedUserInfoClaims', 'expiresAt', 'createdAt', 'revoked', 'rotatedAt', 'rotationReplayResponse', 'rotationReplayExpiresAt', 'authTime', 'confirmation', 'scopes',
+  ],
+  AuthConnectAccessTokens: [
+    'id', 'token', 'clientId', 'sessionId', 'userId', 'referenceId', 'authorizationCodeId', 'resources', 'requestedUserInfoClaims', 'refreshId', 'expiresAt', 'createdAt', 'revoked', 'confirmation', 'scopes',
+  ],
+  AuthConnectConsents: [
+    'id', 'clientId', 'userId', 'referenceId', 'resources', 'requestedUserInfoClaims', 'scopes', 'createdAt', 'updatedAt',
+  ],
+  AuthConnectAssertions: [
+    'id', 'expiresAt',
+  ],
+  ChurchStaffRosters: ['orgId', 'source', 'createdAt'],
+  ChurchStaff: ['id', 'orgId', 'userId', 'role', 'createdAt', 'updatedAt'],
+  ChurchStaffInvites: [
+    'id', 'orgId', 'email', 'role', 'tokenHash', 'invitedByUserId', 'status', 'acceptedByUserId',
+    'expiresAt', 'createdAt', 'updatedAt',
+  ],
   ChurchContentSubmissions: [
     'id', 'orgId', 'channelSpaceId', 'noteId', 'authorUserId', 'planThreadId', 'status', 'publishAt',
     'reviewedByUserId', 'reviewedAt', 'reviewNote', 'publishedAt', 'createdAt', 'updatedAt',
@@ -219,6 +264,10 @@ export const REQUIRED_COLUMNS: Record<string, readonly string[]> = {
     'contactEmail', 'timezone', 'notes', 'startWith', 'startWhen', 'sundaySize', 'status', 'decidedByUserId', 'decidedAt', 'decisionNote',
     'churchId', 'createdAt', 'updatedAt',
   ],
+  ChurchAdminNotes: ['id', 'churchId', 'body', 'createdByUserId', 'createdAt'],
+  ChurchInvoices: [
+    'id', 'churchId', 'amountCents', 'reference', 'sentAt', 'paidAt', 'coversUntil', 'createdByUserId', 'createdAt', 'updatedAt',
+  ],
   ChurchSeries: [
     'id',
     'churchId',
@@ -395,6 +444,22 @@ async function main() {
     'ChurchJoinLinks',
     'ChurchMinistries',
     'ChurchMinistryStaff',
+    'AuthUsers',
+    'AuthEmailAliases',
+    'AuthSessions',
+    'AuthAccounts',
+    'AuthVerifications',
+    'AuthPasskeys',
+    'AuthConnectClients',
+    'AuthConnectResources',
+    'AuthConnectClientResources',
+    'AuthConnectRefreshTokens',
+    'AuthConnectAccessTokens',
+    'AuthConnectConsents',
+    'AuthConnectAssertions',
+    'ChurchStaffRosters',
+    'ChurchStaff',
+    'ChurchStaffInvites',
     'ChurchReviewExercises',
     'ChurchContentSubmissions',
     'StudyPlanStepGuides',

@@ -337,6 +337,10 @@
   }
 
   var bootBg = readBackground();
+  /* Set even when the picture itself waits for React below: `#ios-status-edge` (index.html)
+     should hold its final colour from the first frame rather than change once the app is up. */
+  var bootPreset = bootBg && bootBg.kind === 'image-preset' ? imagePresetById(bootBg.presetId) : null;
+  if (bootPreset && bootPreset.top) root.style.setProperty('--pds-canvas-top', bootPreset.top);
   if (shouldReduceCompositorLoad() && bootBg && bootBg.kind === 'image-preset') {
     bootBg = null;
   }

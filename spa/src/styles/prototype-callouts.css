@@ -299,6 +299,17 @@
   margin: 0;
 }
 
+/* Harvous 4: its numeral, on the page colour. */
+.proto-callout-art--harvous-4 {
+  align-items: center;
+  background: var(--pds-bg-page);
+}
+
+.proto-callout-art--harvous-4 svg {
+  width: auto;
+  height: 74px;
+}
+
 /* The paper sheet, as on Home: page colour, a hairline, the card's rounded top. */
 .proto-callout-art__sheet {
   position: relative;
@@ -491,7 +502,7 @@
   background-color: var(--notebook-cover);
 }
 
-/* My Bible: the Home card's shelf, a spine per book, filled from the bottom. */
+/* My Bible: the map's shelf, a spine per book, filled from the bottom. */
 .proto-callout-art__shelf {
   display: flex;
   align-items: stretch;

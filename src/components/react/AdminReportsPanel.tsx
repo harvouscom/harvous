@@ -463,14 +463,15 @@ export default function AdminReportsPanel() {
     <div className="admin-usage__board admin-reports__board">
       <section className="admin-usage__board-card admin-reports__toolbar-card">
         <div className="admin-reports__toolbar">
-          <div className="admin-reports__year-nav" role="group" aria-label="Choose year">
+          <div className="hq-seg" role="group" aria-label="Choose year">
             {yearOptions.map((y) => {
               const active = yearEntry?.year === y.year;
               return (
                 <button
                   key={y.year}
                   type="button"
-                  className={`admin-usage__section-nav-pill${active ? ' admin-usage__section-nav-pill--active' : ''}`}
+                  className="hq-seg__item"
+                  data-active={active}
                   aria-pressed={active}
                   onClick={() => {
                     setSelectedYear(y.year);

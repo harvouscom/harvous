@@ -40,11 +40,14 @@ vi.mock('../../db', async () => {
     db: {
       select: () => selectChain(),
       delete: (table: Table) => ({
-        where: async () => {
-          const name = getTableName(table);
-          if (name === failTable) throw new Error('boom');
-          deletedTables.push(name);
-          order.push(`db:${name}`);
+        where: () => {
+          const done = (async () => {
+            const name = getTableName(table);
+            if (name === failTable) throw new Error('boom');
+            deletedTables.push(name);
+            order.push(`db:${name}`);
+          })();
+          return Object.assign(done, { returning: () => done.then(() => []) });
         },
       }),
     },
@@ -77,7 +80,7 @@ vi.mock('../user-export-backup-store', () => ({
 
 const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(null, { status: 204 }));
 
-const { deleteAccountData } = await import('../delete-account');
+const { deleteAccountData, deleteOwnSignIn } = await import('../delete-account');
 const schema = await vi.importActual<Record<string, unknown>>('../../db/schema');
 
 beforeEach(() => {
@@ -139,6 +142,7 @@ describe('deleteAccountData', () => {
 
   it('leaves no per-user table behind', async () => {
     await deleteAccountData('user_1');
+    await deleteOwnSignIn('user_1');
     const perUser = Object.values(schema)
       .filter((value): value is Table => is(value, Table))
       .filter((table) => 'userId' in getTableColumns(table))

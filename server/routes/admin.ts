@@ -92,7 +92,6 @@ import {
   patchSupportTicket,
   validatePatchSupportTicketInput,
 } from '../utils/admin-support-tickets';
-import { checkAndNotifySupportTickets } from '../utils/support-notify';
 import {
   countDiagnosticEventsSince,
   getDiagnosticIssueEvents,
@@ -1340,36 +1339,6 @@ app.post('/api/admin/support/tickets/:id/notes', async (c) => {
     return c.json({ error: 'Failed to add note' }, 500);
   }
 });
-
-// ─── POST/GET /api/admin/support/notify-check (cron: hourly Slack ping) ───────
-
-async function handleSupportNotifyCheck(c: any) {
-  // Netlify's proxy can duplicate the Authorization header → "Bearer <tok>, Bearer <tok>"
-  const authHeader = (c.req.header('authorization') ?? c.req.header('Authorization') ?? '').split(',')[0].trim();
-  const expectedToken = process.env.SUPPORT_NOTIFY_SECRET_TOKEN;
-  const auth = getAuth(c);
-  const isAuthenticated = !!auth?.userId;
-  const hasValidToken = expectedToken && authHeader === `Bearer ${expectedToken}`;
-
-  if (expectedToken && !hasValidToken && !isAuthenticated) {
-    return c.json({ error: 'Unauthorized' }, 401);
-  }
-  if (!expectedToken) {
-    const gate = await requireHarvousAdmin(c);
-    if (gate) return gate;
-  }
-
-  try {
-    const result = await checkAndNotifySupportTickets();
-    return c.json({ success: true, ...result });
-  } catch (error: unknown) {
-    console.error('[admin support notify-check]', error);
-    return c.json({ error: 'Failed to run notify-check' }, 500);
-  }
-}
-
-app.post('/api/admin/support/notify-check', handleSupportNotifyCheck);
-app.get('/api/admin/support/notify-check', handleSupportNotifyCheck);
 
 // ─── GET/PATCH /api/admin/diagnostics/* ───────────────────────────────────────
 

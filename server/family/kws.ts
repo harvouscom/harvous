@@ -1,4 +1,5 @@
 import { classifyDbTarget } from '@/utils/supabase-project-ref';
+import { databaseUrl } from '../db/url';
 import { familyPublicConfig } from './config';
 import { z } from 'zod';
 import { HTTPException } from 'hono/http-exception';
@@ -22,14 +23,14 @@ export function familyEnrollmentConfig(env = process.env, parentId?: string) {
   const pilot = env.NODE_ENV === 'production' && env.HARVOUS_CHILD_ENVIRONMENT !== 'staging' &&
     env.CLERK_SECRET_KEY?.startsWith('sk_live_') && pilotParentId?.startsWith('user_') &&
     parentId === pilotParentId &&
-    classifyDbTarget(env.SUPABASE_DATABASE_URL ?? env.SUPABASE_DIRECT_URL).kind === 'production';
+    classifyDbTarget(databaseUrl(env)).kind === 'production';
   if ((env.HARVOUS_CHILD_ACCOUNTS_ENABLED !== 'true' && !pilot) || env.HARVOUS_CHILD_RETENTION_READY !== 'true') return null;
   const config = kwsConfig(env);
   const urls = familyPublicConfig(env);
   if (!config || !urls) return null;
   if (env.HARVOUS_CHILD_ENVIRONMENT === 'staging') {
     const parent = new URL(urls.parentSignInUrl);
-    const database = classifyDbTarget(env.SUPABASE_DATABASE_URL ?? env.SUPABASE_DIRECT_URL);
+    const database = classifyDbTarget(databaseUrl(env));
     if (config.environment !== 'test' || !env.CLERK_SECRET_KEY?.startsWith('sk_test_') || database.kind !== 'other' ||
         env.FLY_APP_NAME === 'harvous' || ['harvous.com', 'app.harvous.com', 'new.harvous.com'].includes(parent.hostname) ||
         new URL(urls.childAppUrl).hostname === 'kids.harvous.com') return null;

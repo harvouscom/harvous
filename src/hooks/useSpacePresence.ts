@@ -1,14 +1,9 @@
 /**
- * Supabase Realtime Presence for a shared/public space.
+ * Who else is in a shared/public space right now.
  */
 import { useAuth } from '@clerk/clerk-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  getSupabaseBrowserClient,
-  isSupabaseRealtimeConfigured,
-  REALTIME_PRIVATE_CHANNEL_CONFIG,
-  spaceChannelName,
-} from '@/lib/supabase-client';
+import { isRealtimeConfigured, openRealtimeTopic, spaceChannelName } from '@/lib/realtime-client';
 
 export interface SpacePresenceUser {
   userId: string;
@@ -34,9 +29,9 @@ export function useSpacePresence(
 ): SpacePresenceUser[] {
   const { userId, getToken, isSignedIn } = useAuth();
   const [others, setOthers] = useState<SpacePresenceUser[]>([]);
-  const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof getSupabaseBrowserClient>>['channel']> | null>(
-    null,
-  );
+  // Clerk recreates getToken often; the socket must not be torn down for that.
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
 
   const normalizedSpaceId = useMemo(() => {
     const t = (spaceId ?? '').trim();
@@ -48,63 +43,26 @@ export function useSpacePresence(
   const selfColor = self?.color ?? '';
 
   useEffect(() => {
-    if (!normalizedSpaceId || !userId || !isSignedIn || !self || !isSupabaseRealtimeConfigured()) {
+    if (!normalizedSpaceId || !userId || !isSignedIn || !self || !isRealtimeConfigured()) {
       setOthers((prev) => (prev.length === 0 ? prev : []));
       return;
     }
 
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
-
-    const setup = async () => {
-      try {
-        const token = await getToken();
-        if (token && !cancelled) await supabase.realtime.setAuth(token);
-      } catch {
-        /* presence may still connect on public channels */
-      }
-      if (cancelled) return;
-
-      const channel = supabase.channel(spaceChannelName(normalizedSpaceId), REALTIME_PRIVATE_CHANNEL_CONFIG);
-      channelRef.current = channel;
-
-      channel.on('presence', { event: 'sync' }, () => {
-        const state = channel.presenceState<Record<string, unknown>>();
-        const users: SpacePresenceUser[] = [];
-        for (const key of Object.keys(state)) {
-          const entries = state[key] ?? [];
-          for (const entry of entries) {
-            const parsed = parsePresencePayload(entry);
-            if (parsed && parsed.userId !== userId) users.push(parsed);
-          }
-        }
-        const deduped = [...new Map(users.map((u) => [u.userId, u])).values()];
-        setOthers(deduped);
-      });
-
-      channel.subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          await channel.track({
-            userId,
-            displayName: self.displayName,
-            color: self.color,
-          });
-        }
-      });
-    };
-
-    void setup();
+    const topic = openRealtimeTopic(spaceChannelName(normalizedSpaceId), () => getTokenRef.current(), {
+      onPresence: (entries) => {
+        const users = entries
+          .map(parsePresencePayload)
+          .filter((user): user is SpacePresenceUser => user !== null && user.userId !== userId);
+        setOthers([...new Map(users.map((u) => [u.userId, u])).values()]);
+      },
+    });
+    topic.track({ displayName: selfDisplayName, color: selfColor });
 
     return () => {
-      cancelled = true;
-      const ch = channelRef.current;
-      channelRef.current = null;
       setOthers((prev) => (prev.length === 0 ? prev : []));
-      if (ch) void supabase.removeChannel(ch);
+      topic.close();
     };
-  }, [normalizedSpaceId, userId, isSignedIn, selfDisplayName, selfColor, getToken]);
+  }, [normalizedSpaceId, userId, isSignedIn, selfDisplayName, selfColor]);
 
   return others;
 }

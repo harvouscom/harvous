@@ -33,15 +33,18 @@ import {
   type ChurchApplicationRow,
 } from '../utils/church-applications';
 import { HmcPartnerError, hmcSearchChurches } from '../utils/hmc-partner';
-import { timingSafeEqual } from 'node:crypto';
+import { intakeSecretMatches } from '../utils/site-intake';
 import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '../utils/church-applications';
 import { isChurchRequestNotifyConfigured, notifyChurchRequest } from '../utils/church-application-notify';
 import { createClerkClient } from '@clerk/backend';
+import { ownPerson } from '../auth/people';
 
 const app = new Hono();
 
-/** The applicant's name and email from Clerk, for the team's ping. Nulls when Clerk can't say. */
-async function clerkContact(userId: string): Promise<{ name: string | null; email: string | null }> {
+/** The applicant's name and email, for the team's ping. Nulls when nobody can say. */
+async function contactFor(userId: string): Promise<{ name: string | null; email: string | null }> {
+  const own = await ownPerson(userId).catch(() => null);
+  if (own) return { name: own.name, email: own.email };
   const secretKey = process.env.CLERK_SECRET_KEY;
   if (!secretKey) return { name: null, email: null };
   try {
@@ -56,7 +59,7 @@ async function clerkContact(userId: string): Promise<{ name: string | null; emai
 /** Fire and forget: the request is saved; telling the team must never hold up or fail the response. */
 function pingTeam(job: () => Promise<unknown>) {
   if (!isChurchRequestNotifyConfigured()) {
-    console.warn('[church-request-notify] no email or Slack settings; the team was not told.');
+    console.warn('[church-request-notify] no email settings; the team was not told.');
     return;
   }
   void job().catch((error) => console.error('[church-request-notify]', error));
@@ -119,7 +122,7 @@ app.post('/api/church-applications', requireAuth, rateLimit('write'), async (c) 
     }
     const row = result.application;
     pingTeam(async () => {
-      const contact = await clerkContact(auth.userId);
+      const contact = await contactFor(auth.userId);
       await notifyChurchRequest({
         source: 'app',
         churchName: row.name,
@@ -157,19 +160,8 @@ app.post('/api/church-applications/:id/withdraw', requireAuth, rateLimit('write'
 
 /**
  * The site's Worker forwards each church-interest submission here, after saving its own copy.
- * Server to server only: a shared secret (`HARVOUS_SITE_INTAKE_SECRET`, the same value set on the
- * harvous.com Worker), compared in constant time. Unset → 503, so a misconfigured deploy is loud
- * on the site's side instead of silently accepting anyone.
+ * Server to server only (utils/site-intake.ts).
  */
-function intakeSecretMatches(provided: string | undefined): boolean {
-  const expected = process.env.HARVOUS_SITE_INTAKE_SECRET?.trim();
-  const given = provided?.split(',')[0]?.trim();
-  if (!expected || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 app.post('/api/church-applications/intake', rateLimit('write'), async (c) => {
   try {
     if (!process.env.HARVOUS_SITE_INTAKE_SECRET?.trim()) {

@@ -12,19 +12,17 @@
  * Claim by interacting with the editor (type / select / focus). Idle and blur
  * grace release the pen; Done can release early. No separate "Start editing".
  *
- * Private Realtime channels need a fresh Clerk JWT — see
- * setSupabaseRealtimeAccessTokenGetter. This hook also avoids tearing the
- * channel down when Clerk recreates getToken, and debounces "disconnected"
- * so brief rejoins don't flash reconnecting.
+ * This hook avoids tearing the socket down when Clerk recreates getToken, and
+ * debounces "disconnected" so brief rejoins don't flash reconnecting.
  */
 import { useAuth } from '@clerk/clerk-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  getSupabaseBrowserClient,
-  isSupabaseRealtimeConfigured,
+  isRealtimeConfigured,
   noteChannelName,
-  REALTIME_PRIVATE_CHANNEL_CONFIG,
-} from '@/lib/supabase-client';
+  openRealtimeTopic,
+  type RealtimeTopic,
+} from '@/lib/realtime-client';
 
 /** How long the pen survives the editor losing focus (portaled toolbars, sheets). */
 export const LEASE_BLUR_GRACE_MS = 5_000;
@@ -123,19 +121,15 @@ export function useNoteEditLease(
   const [hasConnected, setHasConnected] = useState(false);
   const [wantsPen, setWantsPen] = useState(false);
 
-  const channelRef = useRef<ReturnType<
-    NonNullable<ReturnType<typeof getSupabaseBrowserClient>>['channel']
-  > | null>(null);
+  const topicRef = useRef<RealtimeTopic | null>(null);
   const claimedAtRef = useRef(0);
   const lastActivityRef = useRef(0);
   const blurTimerRef = useRef<number | null>(null);
   const disconnectTimerRef = useRef<number | null>(null);
-  const wantsPenRef = useRef(false);
   const selfRef = useRef(self);
   const getTokenRef = useRef(getToken);
   selfRef.current = self;
   getTokenRef.current = getToken;
-  wantsPenRef.current = wantsPen;
 
   const normalizedNoteId = useMemo(() => {
     const trimmed = (noteId ?? '').trim();
@@ -146,7 +140,7 @@ export function useNoteEditLease(
   const active =
     opts.enabled &&
     Boolean(normalizedNoteId && userId && isSignedIn && self) &&
-    isSupabaseRealtimeConfigured();
+    isRealtimeConfigured();
 
   const clearBlurTimer = useCallback(() => {
     if (blurTimerRef.current != null) {
@@ -174,7 +168,7 @@ export function useNoteEditLease(
   }, []);
 
   // Subscribe + mirror presence. Deps intentionally exclude getToken / display
-  // name identity — those change often and were tearing the channel down.
+  // name identity — those change often and were tearing the connection down.
   useEffect(() => {
     if (!active) {
       setEntries((prev) => (prev.length === 0 ? prev : []));
@@ -189,94 +183,17 @@ export function useNoteEditLease(
       }
       return;
     }
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
-    let retryTimer: number | null = null;
-    // `cancelled` alone is scoped to the effect, not to each attach. Removing a
-    // channel is async, so a superseded channel's `CLOSED` can land *after* its
-    // replacement already reported SUBSCRIBED — flipping us to disconnected over a
-    // healthy subscription, with no future SUBSCRIBED to clear it. Only the newest
-    // attach may touch state.
-    let attachGeneration = 0;
-
-    const presenceSelf = () => ({
-      userId: userId!,
-      displayName: selfRef.current?.displayName ?? 'Someone',
-      color: selfRef.current?.color ?? 'blue',
-      holding: wantsPenRef.current,
-      claimedAt: wantsPenRef.current ? claimedAtRef.current || Date.now() : 0,
-    });
-
-    const attach = async () => {
-      const generation = ++attachGeneration;
-      const isCurrent = () => !cancelled && generation === attachGeneration;
-      try {
-        const token = await getTokenRef.current();
-        if (token && isCurrent()) await supabase.realtime.setAuth(token);
-      } catch {
-        /* refresh loop / retry will try again */
-      }
-      if (!isCurrent()) return;
-
-      if (channelRef.current) {
-        void supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
-
-      const channel = supabase.channel(noteChannelName(normalizedNoteId), REALTIME_PRIVATE_CHANNEL_CONFIG);
-      channelRef.current = channel;
-
-      channel.on('presence', { event: 'sync' }, () => {
-        if (!isCurrent()) return;
-        const state = channel.presenceState<Record<string, unknown>>();
-        const seen: NotePenPresence[] = [];
-        for (const key of Object.keys(state)) {
-          for (const entry of state[key] ?? []) {
-            const parsed = parseNotePenPresence(entry);
-            if (parsed) seen.push(parsed);
-          }
-        }
+    const topic = openRealtimeTopic(noteChannelName(normalizedNoteId), () => getTokenRef.current(), {
+      onPresence: (list) => {
+        const seen = list.map(parseNotePenPresence).filter((entry): entry is NotePenPresence => entry !== null);
         setEntries([...new Map(seen.map((entry) => [entry.userId, entry])).values()]);
-      });
-
-      channel.subscribe(async (status) => {
-        if (!isCurrent()) return;
-        if (status === 'SUBSCRIBED') {
-          markSubscribed(true);
-          if (wantsPenRef.current && claimedAtRef.current === 0) {
-            claimedAtRef.current = Date.now();
-          }
-          await channel.track(presenceSelf());
-          return;
-        }
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          markSubscribed(false);
-          try {
-            const token = await getTokenRef.current();
-            if (token && isCurrent()) await supabase.realtime.setAuth(token);
-          } catch {
-            /* ignore */
-          }
-          if (isCurrent() && retryTimer == null) {
-            retryTimer = window.setTimeout(() => {
-              retryTimer = null;
-              // A superseded attach must not re-attach and tear down the live channel.
-              if (isCurrent()) void attach();
-            }, 1_500);
-          }
-        }
-      });
-    };
-
-    void attach();
+      },
+      onOpenChange: markSubscribed,
+    });
+    topicRef.current = topic;
 
     return () => {
-      cancelled = true;
-      if (retryTimer != null) window.clearTimeout(retryTimer);
-      const channel = channelRef.current;
-      channelRef.current = null;
+      topicRef.current = null;
       claimedAtRef.current = 0;
       clearBlurTimer();
       if (disconnectTimerRef.current != null) {
@@ -288,7 +205,7 @@ export function useNoteEditLease(
       setDisconnectedHard(false);
       setHasConnected(false);
       setWantsPen(false);
-      if (channel) void supabase.removeChannel(channel);
+      topic.close();
     };
   }, [active, normalizedNoteId, userId, clearBlurTimer, markSubscribed]);
 
@@ -299,18 +216,17 @@ export function useNoteEditLease(
 
   // Broadcast our intent whenever it changes, then let the synced state decide.
   useEffect(() => {
-    const channel = channelRef.current;
-    if (!channel || !subscribed || !userId) return;
+    const topic = topicRef.current;
+    if (!topic || !subscribed) return;
     if (wantsPen && claimedAtRef.current === 0) claimedAtRef.current = Date.now();
     if (!wantsPen) claimedAtRef.current = 0;
-    void channel.track({
-      userId,
+    topic.track({
       displayName: selfRef.current?.displayName ?? 'Someone',
       color: selfRef.current?.color ?? 'blue',
       holding: wantsPen,
       claimedAt: claimedAtRef.current,
     });
-  }, [wantsPen, subscribed, userId]);
+  }, [wantsPen, subscribed]);
 
   useEffect(() => {
     if (wantsPen && heldBy) setWantsPen(false);

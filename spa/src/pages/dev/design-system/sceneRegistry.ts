@@ -377,6 +377,17 @@ export const DESIGN_SYSTEM_CORE_SCENES: DesignSystemScene[] = [
     // The real reader pane with stickers in the right margin, at reading and phone width.
     // Loads chapter text from the API, so not a stable visual baseline.
   },
+  {
+    id: 'ds-31-paper-sign-in',
+    title: 'Sign-in on paper, and the Harvous 4 opening',
+    phase: 'Patterns',
+    editFiles: [
+      'spa/src/styles/paper-sign-in.css',
+      'spa/src/pages/paper-sign-in/PaperSignIn.tsx',
+      'spa/src/pages/prototype/PrototypeWelcome4Sheet.tsx',
+    ],
+    screenshotSlug: 'ds-31-paper-sign-in',
+  },
 ];
 
 export function isDesignSystemCoreScene(id: string): boolean {

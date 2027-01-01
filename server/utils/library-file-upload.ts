@@ -1,5 +1,5 @@
 /**
- * Library file storage — private `library-files` Supabase bucket.
+ * Library file storage — private `library-files` bucket.
  *
  * Deliberately not `note-attachments`: that bucket is public and its RLS is
  * shaped for inline note images. Library files are reachable only through
@@ -13,7 +13,7 @@
  */
 
 import { randomUUID } from 'crypto';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { isObjectStorageConfigured, putObject, removeObjects, signedObjectUrl } from './object-storage';
 
 export const LIBRARY_FILES_BUCKET = 'library-files';
 
@@ -43,23 +43,8 @@ const ALLOWED_MIME = new Set([
   'audio/x-m4a',
 ]);
 
-let adminClient: SupabaseClient | null = null;
-
 export function isLibraryFileStorageConfigured(): boolean {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  return Boolean(url && key);
-}
-
-function getAdminClient(): SupabaseClient | null {
-  if (adminClient) return adminClient;
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
-  adminClient = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return adminClient;
+  return isObjectStorageConfigured();
 }
 
 export function isAllowedLibraryFileMime(mimeType: string): boolean {
@@ -102,20 +87,12 @@ export async function uploadLibraryFile(params: {
     return { ok: false, status: 413, error: 'File is larger than 50MB — link to it instead' };
   }
 
-  const client = getAdminClient();
-  if (!client) {
-    return { ok: false, status: 503, error: 'File storage is not configured' };
-  }
-
   // userId prefix keeps per-owner objects grouped; the UUID beats name clashes.
   const objectName = `${userId}/${itemId}/${randomUUID()}-${sanitizeLibraryFileName(fileName)}`;
-  const { error } = await client.storage.from(LIBRARY_FILES_BUCKET).upload(objectName, bytes, {
-    contentType: normalizedMime,
-    upsert: false,
-  });
-
-  if (error) {
-    console.error('[library-file-upload] storage upload failed:', error.message);
+  try {
+    await putObject(LIBRARY_FILES_BUCKET, objectName, bytes, { contentType: normalizedMime, overwrite: false });
+  } catch (error) {
+    console.error('[library-file-upload] storage upload failed:', error instanceof Error ? error.message : error);
     return { ok: false, status: 503, error: 'Failed to upload file' };
   }
 
@@ -127,21 +104,20 @@ export async function uploadLibraryFile(params: {
  * requester owns the item — this function trusts its input.
  */
 export async function signedLibraryFileUrl(storageKey: string): Promise<string | null> {
-  const client = getAdminClient();
-  if (!client) return null;
-  const { data, error } = await client.storage
-    .from(LIBRARY_FILES_BUCKET)
-    .createSignedUrl(storageKey, LIBRARY_FILE_SIGNED_URL_TTL_SECONDS);
-  if (error || !data?.signedUrl) {
-    console.error('[library-file-upload] sign failed:', error?.message);
+  if (!isObjectStorageConfigured()) return null;
+  try {
+    return await signedObjectUrl(LIBRARY_FILES_BUCKET, storageKey, LIBRARY_FILE_SIGNED_URL_TTL_SECONDS);
+  } catch (error) {
+    console.error('[library-file-upload] sign failed:', error instanceof Error ? error.message : error);
     return null;
   }
-  return data.signedUrl;
 }
 
 export async function deleteLibraryFile(storageKey: string): Promise<void> {
-  const client = getAdminClient();
-  if (!client) return;
-  const { error } = await client.storage.from(LIBRARY_FILES_BUCKET).remove([storageKey]);
-  if (error) console.error('[library-file-upload] delete failed:', error.message);
+  if (!isObjectStorageConfigured()) return;
+  try {
+    await removeObjects(LIBRARY_FILES_BUCKET, [storageKey]);
+  } catch (error) {
+    console.error('[library-file-upload] delete failed:', error instanceof Error ? error.message : error);
+  }
 }

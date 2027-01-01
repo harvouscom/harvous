@@ -151,6 +151,7 @@ needed before launch, and none are on file in this repo. Keep a copy of each:
 | Provider | What to keep |
 |---|---|
 | Supabase | Data Processing Addendum. Note the plan's backup retention |
+| PlanetScale (replaces Supabase, December 2026) | Data Processing Addendum. Backups must be daily and kept 7 days, as the policy says |
 | Fly.io | Data Processing Agreement |
 | Cloudflare | Data Processing Addendum (self-serve in the dashboard). Also covers Email Sending, which delivers the notice-change email (parent addresses only) |
 | Clerk | DPA. It handles only the parent, but the parent's account is linked to the child |
@@ -259,7 +260,7 @@ Each finding below was verified in the code before it was acted on.
   `HARVOUS_CHILD_SECURITY_PROGRAM_ADOPTED=true` (§312.8(b)).
 - **Policy link inside the notice.** The notice now links the policy itself, so the renewal screen has the
   link (§312.4(c)(1)(v)). My Bible has the policy footnote by its highlights and stickers (§312.4(d)).
-- **Notice wording** (now version `2026-11-12.3`):
+- **Notice wording** (version `2026-11-12.3`; `2026-12-28.1` later named PlanetScale):
   - the consent checkbox no longer says "disclosure";
   - the disclosure exceptions match the policy;
   - it names the country and language sent to KWS;

@@ -35,7 +35,7 @@
     <script>
       (function () {
         try {
-          if (!/(?:^|;\s*)__client_uat(?:_[A-Za-z0-9]+)?=[1-9]/.test(document.cookie)) return;
+          if (!/(?:^|;\s*)(?:__client_uat(?:_[A-Za-z0-9]+)?=[1-9]|harvous_in=1)/.test(document.cookie)) return;
           window.__harvousQueryCacheRead = new Promise(function (resolve) {
             var open = indexedDB.open('harvous-query-cache', 1);
             open.onupgradeneeded = function () { open.result.createObjectStore('snapshots'); };
@@ -79,9 +79,43 @@
         flex-direction: column;
         background-color: #F3F2EC;
       }
+      /*
+       * iOS 26+ fades the top of an installed web app out under the status bar. WebKit swaps the
+       * fade for a flat fill when it finds a fixed box at the top edge, and copies that box's
+       * background-color into the status bar. What the box has to be:
+       *   - a real element in front of the page: WebKit looks 4px down from the middle of the top
+       *     edge and takes what is on top there (it ignores pointer-events)
+       *   - at least 90% of the width, and over 10px tall, or it samples pixels instead
+       *   - without a backdrop-filter
+       * It only has to declare the colour, so background-clip keeps it from painting anything.
+       * Theme-color is not read. Notes: https://github.com/rexdotsh/ios-pwa-top-blur
+       *
+       * -webkit-touch-callout exists only on iOS, so Android and desktop installs skip this.
+       */
+      #ios-status-edge {
+        display: none;
+      }
+      @supports (-webkit-touch-callout: none) {
+        @media (display-mode: standalone), (display-mode: minimal-ui) {
+          html.harvous-prototype-route #ios-status-edge {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 12px;
+            z-index: 2147483647;
+            pointer-events: none;
+            background-color: var(--pds-canvas-top, var(--pds-canvas-bg, var(--pds-canvas-default, #F3F2EC)));
+            -webkit-background-clip: text;
+            background-clip: text;
+          }
+        }
+      }
     </style>
   </head>
   <body>
+    <div id="ios-status-edge" aria-hidden="true"></div>
     <div id="root"></div>
     <!--
       Inline touch-action: manipulation on body as early as possible.

@@ -17,6 +17,10 @@
  * accent gradient with white text, as everywhere. Non-modal: it does not take focus, trap it, or
  * dim anything; Tab reaches it and Escape puts it away.
  */
+import { useUser } from '@clerk/clerk-react';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
+import { RELEASE_NOTES_INDEX_URL } from '@/utils/release-notes-url';
+import { WELCOME_4_SEEN_KEY, hadHarvousBefore } from '../welcome4-gate';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import '../../../styles/prototype-callouts.css';
@@ -79,6 +83,26 @@ export function legalNoticeCallout(due: readonly LegalDocument[]): Callout | nul
   };
 }
 
+/** Settled when the app is built, so an app without our own sign-in asks nothing here. */
+const useHadHarvousBefore = OWN_SIGN_IN ? () => hadHarvousBefore(useUser().user) : () => false;
+
+/**
+ * What the Harvous 4 opening leaves behind: due for exactly the people who were shown it, which a
+ * ship date can't say, and there as soon as it closes.
+ */
+export function harvous4Callout(seen: Record<string, string> | undefined): Callout | null {
+  if (!seen?.[WELCOME_4_SEEN_KEY] || seen['harvous-4']) return null;
+  return {
+    id: 'harvous-4',
+    title: 'What’s new in Harvous',
+    body: 'Notebooks, a shelf, and more to do together.',
+    illustration: 'harvous-4',
+    action: { label: 'Take a look', href: RELEASE_NOTES_INDEX_URL },
+    audience: 'members',
+    priority: 50,
+  };
+}
+
 /** Scroll Home's Today tabs into view, once the route has rendered them. */
 function scrollToTodayTabs(): void {
   let tries = 0;
@@ -132,6 +156,8 @@ export function useActiveCallouts(): {
   const legalDue = legal.data?.due ?? [];
   const legalNotice = isGuest ? null : legalNoticeCallout(legalDue);
 
+  const harvous4 = OWN_SIGN_IN && !isGuest ? harvous4Callout(state.calloutsSeen) : null;
+
   /* Waits for both answers — the account's seen record and its legal standing — so neither a
      put-away card nor a feature card the notice should outrank flashes up first. */
   const { callout, companion, superseded } =
@@ -146,7 +172,7 @@ export function useActiveCallouts(): {
             now: Date.now(),
             accountCreatedAt: account.createdAt,
           },
-          legalNotice ? [legalNotice] : [],
+          [legalNotice, harvous4].filter((entry): entry is Callout => entry !== null),
           readShownIds(),
         )
       : { callout: null, companion: null, superseded: [] };
@@ -223,10 +249,15 @@ function useCalloutStack() {
     act: () => act(callout),
     dismiss: () => dismiss(callout),
   }));
-  items.push(...notices.items);
+  /* Harvous 4's own card says what the release's would have. */
+  const announces4 = callouts.some((callout) => callout.id === 'harvous-4');
+  items.push(...notices.items.filter((item) => !(announces4 && item.illustration === 'whats-new')));
   /* Two cards at most, and no refilling within a day of putting one away. */
   const { state } = useOnboardingState();
-  const admitted = admitStackItems(items, {
+  /* Nothing behind the Harvous 4 opening, or its cards would count as already on screen and keep
+     the place of the one that follows it. */
+  const openingDue = useHadHarvousBefore() && !state.calloutsSeen?.[WELCOME_4_SEEN_KEY];
+  const admitted = admitStackItems(openingDue ? [] : items, {
     shownIds: readShownIds(),
     lastDismissedAt: lastSeenAt(state.calloutsSeen),
     now: Date.now(),

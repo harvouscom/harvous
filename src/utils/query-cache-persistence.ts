@@ -27,6 +27,7 @@
  * The read is started by an inline script in `spa/index.html` so it overlaps the bundle download
  * rather than following it; the names below must match that script (a test checks).
  */
+import { hasOwnSignedInHint } from '@/lib/own-sign-in';
 import { dehydrate, hydrate, type DehydratedState, type QueryClient, type Query } from '@tanstack/react-query';
 
 declare const __BUILD_ID__: string | undefined;
@@ -140,6 +141,7 @@ function decodeJwtSub(token: string): string | null {
  * nothing is authorised by it. Development instances suffix the cookie names, hence the pattern.
  */
 export function readSessionUserIdHint(cookie: string, storedUserId: string | null): string | null {
+  if (hasOwnSignedInHint(cookie)) return storedUserId;
   const uat = /(?:^|;\s*)__client_uat(?:_[A-Za-z0-9]+)?=(\d+)/.exec(cookie);
   if (!uat || uat[1] === '0') return null;
   const session = /(?:^|;\s*)__session(?:_[A-Za-z0-9]+)?=([^;]+)/.exec(cookie);

@@ -1,0 +1,1085 @@
+/*
+ * Signing in on a stack of paper, and the Harvous 3 to 4 opening that uses the same sheets.
+ * Canvas "How should signing in to Harvous work?", page 7. Loaded with the screens, never before.
+ *
+ * Always light, like the sign-in page it replaces: it is paper under a painting.
+ */
+.paper-stage {
+  --paper-sheet: #fffefb;
+  --paper-ground: #f1f0eb;
+  --paper-ink: #1f1f24;
+  --paper-quiet: #66666c;
+  --paper-line: rgba(31, 31, 36, 0.16);
+  --paper-blue: #1286ff;
+  --paper-link: #035ede;
+  --paper-trouble: #c8372d;
+  --paper-mark: #ffe8a8;
+  --paper-edge: 0 0 0 0.5px rgba(60, 40, 20, 0.16);
+
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: 322px 22px 40px;
+  overflow: hidden;
+  background: var(--paper-ground);
+  color: var(--paper-ink);
+  color-scheme: light;
+  font-family: var(--pds-font-body);
+}
+
+.paper-stage__sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 400px;
+  background: url('/images/auth-hero/ai_bg_072.webp') center / cover no-repeat;
+}
+
+.paper-stage__sky::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 110px;
+  background: linear-gradient(to bottom, rgba(241, 240, 235, 0), var(--paper-ground));
+}
+
+.paper-stage__icon {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  border-radius: 20px;
+  box-shadow: 0 8px 22px -8px rgba(0, 40, 110, 0.55);
+}
+
+.paper-stage__stack {
+  position: relative;
+  width: 100%;
+  max-width: 346px;
+  margin: 0 auto;
+}
+
+/* ---------- The sheets behind ---------- */
+
+.paper-page {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  width: 300px;
+  height: 420px;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--paper-sheet);
+  box-shadow:
+    var(--paper-edge),
+    0 1px 2px rgba(40, 30, 20, 0.1),
+    0 16px 34px -18px rgba(40, 30, 20, 0.38);
+}
+
+.paper-page--phone-far {
+  display: block;
+  top: -154px;
+  left: 50%;
+  margin-left: -137px;
+  transform: rotate(6deg);
+}
+
+.paper-page--phone-near {
+  display: block;
+  z-index: 1;
+  top: -106px;
+  left: 50%;
+  margin-left: -167px;
+  transform: rotate(-5deg);
+}
+
+.paper-page p {
+  margin: 0;
+}
+
+.paper-page__when {
+  padding-bottom: 3px;
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--paper-quiet);
+}
+
+.paper-page__title {
+  font-family: var(--pds-font-display);
+  font-variation-settings: var(--pds-font-display-variation);
+  font-size: 20px;
+  font-weight: 660;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--paper-ink);
+}
+
+.paper-page__by {
+  padding-top: 2px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--paper-quiet);
+}
+
+.paper-page__body {
+  padding-top: 8px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--paper-ink);
+  overflow-wrap: anywhere;
+}
+
+.paper-page mark {
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: var(--paper-mark);
+  color: inherit;
+}
+
+.paper-page u {
+  text-decoration: underline 2px #378352;
+  text-underline-offset: 3px;
+}
+
+.paper-page u.paper-page__other {
+  text-decoration-color: #7747c4;
+}
+
+.paper-page__said {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-top: 12px;
+  line-height: 1.4;
+}
+
+.paper-page__said > span:last-child {
+  padding-top: 3px;
+}
+
+.paper-page__who {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #378352;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.paper-page__who--j {
+  background: #7747c4;
+}
+
+.paper-page__who--e {
+  background: #c93f63;
+}
+
+/* ---------- The sheet in front ---------- */
+
+.paper-front {
+  position: relative;
+  z-index: 3;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 330px;
+  padding: 34px 26px 30px;
+  border-radius: 5px;
+  background: var(--paper-sheet);
+  box-shadow:
+    var(--paper-edge),
+    0 2px 4px rgba(40, 30, 20, 0.1),
+    0 34px 60px -24px rgba(40, 30, 20, 0.5);
+  animation: paper-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* No fade: the sheet is solid all the way up, or the words on the one behind show through it. */
+@keyframes paper-rise {
+  from {
+    transform: translateY(64px) rotate(2deg);
+  }
+}
+
+.paper-step {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.paper-step--roomy {
+  gap: 26px;
+}
+
+.paper-step--close {
+  gap: 14px;
+}
+
+.paper-step__top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paper-step__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paper-step__pair {
+  display: flex;
+  justify-content: space-between;
+}
+
+.paper-heading {
+  margin: 0;
+  font-family: var(--pds-font-display);
+  font-variation-settings: var(--pds-font-display-variation);
+  font-size: 32px;
+  font-weight: 690;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--paper-ink);
+}
+
+.paper-heading:focus {
+  outline: none;
+}
+
+.paper-step__top--small .paper-heading {
+  font-size: 26px;
+}
+
+.paper-heading__mark {
+  padding: 0 0.08em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, transparent 55%, var(--paper-mark) 55%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.paper-lead,
+.paper-small,
+.paper-trouble,
+.paper-said {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--paper-quiet);
+}
+
+.paper-lead strong {
+  font-weight: 640;
+  color: var(--paper-ink);
+  overflow-wrap: anywhere;
+}
+
+.paper-small {
+  font-size: 14px;
+}
+
+.paper-trouble {
+  font-size: 15px;
+  color: var(--paper-trouble);
+}
+
+.paper-said {
+  font-size: 15px;
+}
+
+.paper-said:empty {
+  display: none;
+}
+
+/* ---------- What a connected app can do ---------- */
+
+.paper-app {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--paper-line);
+}
+
+.paper-app img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.paper-app--plain {
+  color: var(--paper-quiet);
+}
+
+.paper-can {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--paper-ink);
+}
+
+.paper-can li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.paper-can svg {
+  flex: none;
+  color: var(--paper-link);
+}
+
+.paper-can--not {
+  margin-top: -4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-line);
+  color: var(--paper-quiet);
+}
+
+.paper-can--not svg {
+  color: inherit;
+}
+
+/* ---------- Fields ---------- */
+
+.paper-field {
+  position: relative;
+}
+
+.paper-field label {
+  display: block;
+  padding: 0 0 7px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--paper-ink);
+}
+
+.paper-field input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1.5px solid var(--paper-line);
+  border-radius: 16px;
+  background: #fff;
+  font: 500 17px var(--pds-font-body);
+  color: var(--paper-ink);
+}
+
+.paper-field input::placeholder {
+  color: #77777e;
+}
+
+.paper-field input:focus {
+  border-color: var(--paper-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(18, 134, 255, 0.14);
+}
+
+.paper-field:has(.paper-field__show) input {
+  padding-right: 72px;
+}
+
+.paper-field__show {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-width: 60px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font: 640 14.5px var(--pds-font-body);
+  --paper-button: var(--paper-link);
+  cursor: pointer;
+}
+
+.paper-code {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* The real box lies over the six drawn ones, there to be tapped and typed in but not seen. */
+.paper-code input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  opacity: 0;
+  font-size: 17px;
+  cursor: text;
+}
+
+.paper-code span {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
+  border: 1.5px solid var(--paper-line);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 25px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-code input:focus ~ .is-next {
+  border-color: var(--paper-blue);
+  box-shadow: 0 0 0 3px rgba(18, 134, 255, 0.14);
+}
+
+.paper-code--wrong span {
+  border-color: var(--paper-trouble);
+  background: #fff5f4;
+}
+
+/* ---------- Buttons ---------- */
+
+/* global.css sets every button's colour with !important, so these have to as well. */
+.paper-stage button {
+  color: var(--paper-button, var(--paper-ink)) !important;
+}
+
+.paper-stage button * {
+  color: inherit !important;
+}
+
+.paper-stage .paper-choice :is(.paper-choice__about, .paper-choice__words + svg) {
+  color: var(--paper-quiet) !important;
+}
+
+.paper-stage .paper-choice--first .paper-choice__icon {
+  color: #fff !important;
+}
+
+.paper-btn {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: 640 16.5px var(--pds-font-body);
+  cursor: pointer;
+}
+
+.paper-btn--main {
+  background: linear-gradient(171deg, #2bb5ff 7%, #006eff 93%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 10px 22px -12px rgba(0, 110, 255, 0.7);
+  --paper-button: #fff;
+}
+
+.paper-btn--quiet {
+  background: rgba(31, 31, 36, 0.07);
+}
+
+.paper-btn--text,
+.paper-btn--soft {
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 15.5px;
+  --paper-button: var(--paper-link);
+}
+
+.paper-btn--soft {
+  --paper-button: var(--paper-quiet);
+}
+
+.paper-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.paper-stage :is(.paper-btn, .paper-choice, .paper-field__show, .paper-stage__foot-link, a):focus-visible {
+  outline: 2px solid var(--paper-blue);
+  outline-offset: 2px;
+}
+
+.paper-choices {
+  overflow: hidden;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.paper-choice {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--pds-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.paper-choice + .paper-choice {
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.paper-stage .paper-choice:focus-visible {
+  outline-offset: -3px;
+  border-radius: 18px;
+}
+
+.paper-choice:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.paper-choice__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: rgba(31, 31, 36, 0.06);
+}
+
+.paper-choice--first .paper-choice__icon {
+  background: linear-gradient(171deg, #2bb5ff 7%, #006eff 93%);
+}
+
+.paper-choice__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.paper-choice__name {
+  font-size: 16.5px;
+  font-weight: 640;
+}
+
+.paper-choice__about {
+  padding-top: 1px;
+  font-size: 14.5px;
+}
+
+.paper-choice > svg {
+  flex: none;
+}
+
+/* ---------- Under the sheet ---------- */
+
+.paper-stage__foot {
+  position: relative;
+  max-width: 340px;
+  margin: 34px auto 0;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--paper-quiet);
+}
+
+.paper-stage__foot a {
+  color: var(--paper-link);
+  text-decoration: underline;
+}
+
+.paper-stage__foot-link {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  --paper-button: var(--paper-quiet);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- The cover ---------- */
+
+.paper-book {
+  --book: #378352;
+  --book-spine: #225f38;
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 128px;
+  aspect-ratio: 1 / 1.28;
+  padding-left: 10px;
+  border-radius: 3px 12px 12px 3px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0)) 10px 0 / 3px 100% no-repeat,
+    linear-gradient(var(--book-spine), var(--book-spine)) 0 0 / 10px 100% no-repeat,
+    var(--book);
+  box-shadow:
+    inset -1px 1px 0 rgba(255, 255, 255, 0.28),
+    3px 3px 0 0 var(--paper-sheet),
+    3px 4px 6px 1px rgba(40, 30, 20, 0.28),
+    3px 20px 34px -9px rgba(40, 30, 20, 0.5);
+  color: #fff;
+}
+
+.paper-book--orange {
+  --book: #cf4f14;
+  --book-spine: #9c380b;
+}
+.paper-book--blue {
+  --book: #1679ad;
+  --book-spine: #0d5a85;
+}
+.paper-book--purple {
+  --book: #7747c4;
+  --book-spine: #5730a0;
+}
+.paper-book--pink {
+  --book: #c93f63;
+  --book-spine: #9d2947;
+}
+.paper-book--ochre {
+  --book: #b87a06;
+  --book-spine: #8a5a00;
+}
+.paper-book--ink {
+  --book: #27364f;
+  --book-spine: #182338;
+}
+
+.paper-swatches {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 -6px;
+}
+
+.paper-swatch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.paper-swatch input {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--book, #378352);
+  cursor: inherit;
+}
+
+.paper-swatch input:checked {
+  box-shadow:
+    0 0 0 2.5px var(--paper-sheet),
+    0 0 0 5px var(--paper-blue);
+}
+
+.paper-swatch input:focus-visible {
+  outline: 2px solid var(--paper-ink);
+  outline-offset: 7px;
+}
+
+/* On a phone the loose pages gather under the cover they pick. */
+.paper-stage--cover {
+  padding-top: 304px;
+}
+
+.paper-stage__cover {
+  position: absolute;
+  top: -254px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+
+.paper-stage__cover .paper-book {
+  width: 150px;
+}
+
+.paper-stage--cover .paper-page--phone-near,
+.paper-stage--cover .paper-page--phone-far {
+  top: -262px;
+  width: 196px;
+  height: 232px;
+  margin-left: -107px;
+  padding: 12px 16px;
+}
+
+.paper-stage--cover .paper-page--phone-far {
+  margin-left: -89px;
+  transform: rotate(8deg);
+}
+
+.paper-stage--cover .paper-page__words {
+  display: none;
+}
+
+/* ---------- Steps with more on them ---------- */
+
+.paper-stage--tall {
+  padding-top: 244px;
+}
+
+.paper-stage--tall .paper-stage__icon {
+  top: 20px;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  border-radius: 17px;
+}
+
+/* ---------- The Harvous 3 to 4 opening ---------- */
+
+.paper-opening {
+  position: fixed;
+  inset: 0;
+  z-index: var(--pds-z-modal, 1000);
+  overflow-y: auto;
+  background: #f1f0eb;
+}
+
+.paper-four {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.paper-four__words,
+.paper-four .paper-step__buttons {
+  align-self: stretch;
+}
+
+.paper-four__words {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paper-four__words .paper-heading {
+  font-size: 28px;
+}
+
+.paper-four__arrives {
+  animation: paper-arrive 900ms cubic-bezier(0.22, 1, 0.36, 1) 2600ms backwards;
+}
+
+@keyframes paper-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.numeral-four {
+  display: block;
+  width: 104px;
+  height: auto;
+  overflow: visible;
+}
+
+.numeral-four--small {
+  width: 56px;
+}
+
+/* Drawn by these, filled by the last. At rest only the filled 4 is left, at its exact weight. */
+.numeral-four__line {
+  fill: none;
+  stroke-width: 28;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-opacity: 0;
+}
+
+.numeral-four__three {
+  fill-opacity: 0;
+}
+
+.numeral-four--drawn .numeral-four__three {
+  animation: four-three-fades 700ms ease 500ms backwards;
+}
+.numeral-four--drawn .numeral-four__line--three {
+  animation: four-three-undraws 1300ms cubic-bezier(0.65, 0, 0.35, 1) 700ms backwards;
+}
+.numeral-four--drawn .numeral-four__line--out {
+  animation: four-draws 1800ms cubic-bezier(0.65, 0, 0.35, 1) 1300ms backwards;
+}
+.numeral-four--drawn .numeral-four__line--in {
+  animation: four-draws 1500ms cubic-bezier(0.65, 0, 0.35, 1) 1600ms backwards;
+}
+.numeral-four--drawn .numeral-four__whole {
+  animation: four-fills 800ms cubic-bezier(0.22, 1, 0.36, 1) 2400ms backwards;
+}
+
+@keyframes four-three-fades {
+  from {
+    fill-opacity: 1;
+  }
+  to {
+    fill-opacity: 0;
+  }
+}
+@keyframes four-three-undraws {
+  0% {
+    stroke-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  99% {
+    stroke-opacity: 1;
+    stroke-dashoffset: -1;
+  }
+  100% {
+    stroke-opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes four-draws {
+  0% {
+    stroke-opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  75% {
+    stroke-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes four-fills {
+  from {
+    fill-opacity: 0;
+  }
+}
+
+/* ---------- A computer: four sheets, fanned to both sides ---------- */
+
+@media (min-width: 900px) {
+  .paper-stage {
+    padding-top: 196px;
+  }
+
+  .paper-stage--tall {
+    padding-top: 168px;
+  }
+
+  .paper-stage--cover {
+    padding-top: 190px;
+  }
+
+  .paper-stage__sky {
+    height: 520px;
+  }
+
+  .paper-stage__icon {
+    top: 50px;
+    width: 84px;
+    height: 84px;
+    margin-left: -42px;
+    border-radius: 27px;
+  }
+
+  .paper-stage--tall .paper-stage__icon {
+    top: 44px;
+    width: 76px;
+    height: 76px;
+    margin-left: -38px;
+  }
+
+  .paper-stage__stack {
+    max-width: 428px;
+    /* As far down as the fanned pages reach in the middle, so they never cover the words below. */
+    min-height: 480px;
+  }
+
+  .paper-front {
+    min-height: 402px;
+    padding: 40px 36px 34px;
+  }
+
+  .paper-heading {
+    font-size: 34px;
+  }
+
+  .paper-stage .paper-page {
+    display: block;
+    z-index: 1;
+    left: 0;
+    width: 320px;
+    height: 440px;
+    margin-left: 0;
+    padding: 24px 26px;
+  }
+
+  .paper-stage .paper-page__words {
+    display: block;
+  }
+
+  .paper-stage .paper-page--1 {
+    top: 30px;
+    left: -108px;
+    z-index: 2;
+    transform: rotate(-5deg);
+  }
+  .paper-stage .paper-page--2 {
+    top: 66px;
+    left: -230px;
+    transform: rotate(-11deg);
+  }
+  .paper-stage .paper-page--3 {
+    top: 30px;
+    left: 216px;
+    z-index: 2;
+    transform: rotate(5deg);
+  }
+  .paper-stage .paper-page--4 {
+    top: 66px;
+    left: 338px;
+    transform: rotate(11deg);
+  }
+
+  /* Their own words are worth reading, so the fan opens wider and each keeps to what shows. */
+  .paper-stage__stack--own .paper-page--1 {
+    left: -170px;
+  }
+  .paper-stage__stack--own .paper-page--2 {
+    left: -292px;
+  }
+  .paper-stage__stack--own .paper-page--3 {
+    left: 278px;
+  }
+  .paper-stage__stack--own .paper-page--4 {
+    left: 400px;
+  }
+  .paper-stage__stack--own .paper-page__title {
+    font-size: 19px;
+  }
+  .paper-stage__stack--own .paper-page--1 .paper-page__words {
+    width: 134px;
+  }
+  .paper-stage__stack--own .paper-page--2 .paper-page__words {
+    width: 100px;
+  }
+  .paper-stage__stack--own .paper-page--3 .paper-page__words {
+    width: 130px;
+    margin-left: 142px;
+  }
+  .paper-stage__stack--own .paper-page--4 .paper-page__words {
+    width: 92px;
+    margin-left: 180px;
+  }
+
+  .paper-stage__cover {
+    top: -142px;
+    z-index: 4;
+  }
+
+  .paper-stage__cover .paper-book {
+    width: 128px;
+  }
+
+  .paper-stage--cover .paper-front {
+    padding-top: 62px;
+  }
+
+  .numeral-four {
+    width: 112px;
+  }
+
+  .numeral-four--small {
+    width: 56px;
+  }
+
+  .paper-four__words .paper-heading {
+    font-size: 31px;
+  }
+}
+
+/* A short phone: give up some of the pages before any of the sheet. */
+@media (max-width: 899px) and (max-height: 740px) {
+  .paper-stage {
+    padding-top: 236px;
+  }
+
+  .paper-stage__icon {
+    top: 18px;
+    width: 52px;
+    height: 52px;
+    margin-left: -26px;
+    border-radius: 17px;
+  }
+
+  .paper-stage--cover {
+    padding-top: 220px;
+  }
+
+  .paper-stage__cover {
+    top: -196px;
+  }
+
+  .paper-stage__cover .paper-book {
+    width: 116px;
+  }
+
+  .paper-stage--cover .paper-page--phone-near,
+  .paper-stage--cover .paper-page--phone-far {
+    top: -204px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-front,
+  .paper-four__arrives,
+  .numeral-four * {
+    animation: none !important;
+  }
+}

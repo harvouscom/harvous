@@ -11,6 +11,7 @@ export default defineConfig({
       'spa/src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
       'server/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
       'scripts/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+      'cloudflare/**/*.{test,spec}.ts',
     ],
     exclude: ['node_modules', 'dist', '.astro'],
     coverage: {

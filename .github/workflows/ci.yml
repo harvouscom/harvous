@@ -52,6 +52,10 @@ jobs:
       - name: Typecheck ratchet
         run: npm run typecheck:ratchet
 
+      # Harvous HQ's Worker has its own tsconfig (cloudflare/ is outside the root one) and no backlog.
+      - name: Typecheck Harvous HQ
+        run: npx tsc -p cloudflare/hq
+
       # Every var(--pds-*) must name a token that exists. An undefined one is dropped
       # silently by CSS, and 31 of them had shipped. See scripts/check-pds-tokens.mjs.
       - name: Design token references

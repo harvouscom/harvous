@@ -6,12 +6,10 @@
  * (which the site's Worker forwards to /api/church-applications/intake). Before this, the queue
  * filled quietly and the only way to know was to go and look.
  *
- * Two channels, each on when its setting is present, both best-effort:
- *   - Email through Cloudflare Email Sending (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_EMAIL_API_TOKEN,
- *     the same pair the parent-notice script uses), to CHURCH_REQUEST_NOTIFY_EMAIL or
- *     derek@harvous.com. Reply goes to the person who asked.
- *   - Slack through an incoming webhook: CHURCH_REQUEST_SLACK_WEBHOOK_URL, else the support
- *     channel's SUPPORT_SLACK_WEBHOOK_URL.
+ * By email through Cloudflare Email Sending (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_EMAIL_API_TOKEN, the
+ * same pair the parent-notice script uses), to CHURCH_REQUEST_NOTIFY_EMAIL or derek@harvous.com.
+ * Reply goes to the person who asked. Slack is Harvous HQ's job (docs/HARVOUS_HQ.md): it posts each
+ * request itself, with buttons.
  *
  * The request row is already committed before this runs and the route does not wait for it, so a
  * failed send can never turn a saved request into an error the applicant sees.
@@ -44,9 +42,6 @@ const oneLine = (value: string, max = 60) => {
   const flat = value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
-
-/** Slack reads <, > and & as markup; everything here was typed by a visitor. */
-const slackSafe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function rows(n: ChurchRequestNotice): [string, string][] {
   const where = [n.city, n.state, n.country].filter(Boolean).join(', ');
@@ -87,76 +82,41 @@ ${list
   return { subject, html, text };
 }
 
-/** Pure: the Slack message (mrkdwn). */
-export function buildChurchRequestSlackText(n: ChurchRequestNotice): string {
-  const where = [n.city, n.state, n.country].filter(Boolean).join(', ');
-  const who = [n.applicantName, n.applicantRole].filter(Boolean).join(', ');
-  const head = n.sameChurchWaiting ? ':church: Another request from a church already waiting' : ':church: New church request';
-  const lines = [
-    `${head}: *${slackSafe(oneLine(n.churchName, 120))}*${where ? ` (${slackSafe(where)})` : ''}`,
-    who || n.contactEmail ? `${slackSafe(who || 'Someone')}${n.contactEmail ? ` · ${slackSafe(n.contactEmail)}` : ''}` : null,
-    n.source === 'site' ? 'From the harvous.com form' : 'From the app',
-    n.notes ? slackSafe(n.notes) : null,
-    `<${ADMIN_REQUESTS_URL}|Review in admin>`,
-  ];
-  return lines.filter(Boolean).join('\n');
-}
-
 type Env = Record<string, string | undefined>;
 
-/** Whether either channel has its settings, so callers can skip the lookups a ping needs. */
+/** Whether email has its settings, so callers can skip the lookups a ping needs. */
 export function isChurchRequestNotifyConfigured(env: Env = process.env): boolean {
-  return Boolean(
-    cloudflareEmailConfig(env as NodeJS.ProcessEnv) ||
-      env.CHURCH_REQUEST_SLACK_WEBHOOK_URL?.trim() ||
-      env.SUPPORT_SLACK_WEBHOOK_URL?.trim(),
-  );
+  return cloudflareEmailConfig(env as NodeJS.ProcessEnv) !== null;
 }
 
-/** Sends whatever is configured. Never throws; returns what went out, for logs and tests. */
+/** Sends the email when it is set up. Never throws; returns whether it went out, for logs and tests. */
 export async function notifyChurchRequest(
   n: ChurchRequestNotice,
   env: Env = process.env,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ email: boolean; slack: boolean }> {
-  const sent = { email: false, slack: false };
-  const jobs: Promise<void>[] = [];
-
+): Promise<{ email: boolean }> {
   const mail = cloudflareEmailConfig(env as NodeJS.ProcessEnv);
-  if (mail) {
-    const { subject, html, text } = buildChurchRequestEmail(n);
-    const to = env.CHURCH_REQUEST_NOTIFY_EMAIL?.trim() || DEFAULT_TO;
-    jobs.push(
-      sendCloudflareEmail(
-        mail,
-        { to, subject, html, text, from: NOTICE_FROM, replyTo: n.contactEmail ?? undefined },
-        fetchImpl,
-      )
-        .then((result) => {
-          if (result.ok) sent.email = true;
-          else console.error('[church-request-notify] email failed', result.status, result.code);
-        })
-        .catch((error) => console.error('[church-request-notify] email threw', error)),
-    );
+  if (!mail) {
+    console.warn('[church-request-notify] no email settings; nothing sent.');
+    return { email: false };
   }
 
-  const webhook = env.CHURCH_REQUEST_SLACK_WEBHOOK_URL?.trim() || env.SUPPORT_SLACK_WEBHOOK_URL?.trim();
-  if (webhook) {
-    jobs.push(
-      fetchImpl(webhook, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: buildChurchRequestSlackText(n) }),
-      })
-        .then(async (res) => {
-          if (res.ok) sent.slack = true;
-          else console.error('[church-request-notify] Slack failed', res.status, await res.text().catch(() => ''));
-        })
-        .catch((error) => console.error('[church-request-notify] Slack threw', error)),
+  const { subject, html, text } = buildChurchRequestEmail(n);
+  const to = env.CHURCH_REQUEST_NOTIFY_EMAIL?.trim() || DEFAULT_TO;
+  // This email reaches derek@harvous.com through HQ, which already posts every new request. The
+  // header keeps it out of Slack. A second person from a waiting church adds no request for HQ to
+  // post, so that email is the only word of it and must show.
+  const headers = n.sameChurchWaiting ? undefined : { 'X-Harvous-HQ': '1' };
+  try {
+    const result = await sendCloudflareEmail(
+      mail,
+      { to, subject, html, text, from: NOTICE_FROM, replyTo: n.contactEmail ?? undefined, headers },
+      fetchImpl,
     );
+    if (!result.ok) console.error('[church-request-notify] email failed', result.status, result.code);
+    return { email: result.ok };
+  } catch (error) {
+    console.error('[church-request-notify] email threw', error);
+    return { email: false };
   }
-
-  if (!jobs.length) console.warn('[church-request-notify] no email or Slack settings; nothing sent.');
-  await Promise.all(jobs);
-  return sent;
 }

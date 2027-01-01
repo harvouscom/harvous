@@ -11,6 +11,8 @@
  * bounce MX on the cf-bounce subdomain), and an API token with "Email Sending: Edit".
  */
 
+import { canEmailFromTestSite, isTestSite } from '../test-site';
+
 export const NOTICE_FROM = 'derek@harvous.com';
 
 export interface CloudflareEmailConfig { accountId: string; apiToken: string }
@@ -27,6 +29,10 @@ export interface OutgoingEmail {
   from?: string;
   /** Where "Reply" goes, when it should not be the sender. */
   replyTo?: string;
+  /** Extra headers, such as X-Harvous-HQ. */
+  headers?: Record<string, string>;
+  /** The person it goes to asked for it just now, such as a sign-in code. */
+  askedFor?: boolean;
 }
 
 export type SendResult =
@@ -35,6 +41,10 @@ export type SendResult =
 
 export async function sendCloudflareEmail(config: CloudflareEmailConfig, email: OutgoingEmail,
   fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+  // The private test site holds copies of real groups, whose other members must never hear from it.
+  if (isTestSite() && !email.askedFor && !canEmailFromTestSite(email.to)) {
+    return { ok: false, status: 0, code: 'the test site only emails its testers', retryable: false };
+  }
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/email/sending/send`;
   let response: Response;
   try {
@@ -45,6 +55,7 @@ export async function sendCloudflareEmail(config: CloudflareEmailConfig, email: 
       body: JSON.stringify({
         from: email.from ?? NOTICE_FROM, to: email.to, subject: email.subject, html: email.html, text: email.text,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+        ...(email.headers ? { headers: email.headers } : {}),
       })
     });
   } catch (error) {

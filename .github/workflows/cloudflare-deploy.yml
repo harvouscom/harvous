@@ -45,22 +45,16 @@ jobs:
 
       - run: npm run build:spa
         env:
-          # EXACTLY the 10 build-time vars Netlify's PRODUCTION context sets, verified
+          # The 10 build-time vars Netlify's PRODUCTION context set, verified
           # 2026-08-30 via `netlify env:list --context production`. Do not add to this list
           # on the theory that a var "looks needed": Phase A must produce a bundle
           # indistinguishable from today's, and a var Netlify leaves unset is a var this
           # build must leave unset too.
           #
-          # VITE_SUPABASE_* were deliberately absent during the cutover, to keep the bundle
-          # byte-identical to Netlify's. Added 2026-09-02, after the cutover, to TURN REALTIME
-          # ON — it has never run in production because these two were the only missing piece.
-          # Everything else was already in place: the RLS policies and
-          # harvous_realtime_topic_allowed() exist in the production database, and Fly has
-          # SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, so the server could always broadcast —
-          # there were simply no subscribers. The anon key is public by design; it ships in
-          # the browser bundle and RLS on realtime.messages is what actually enforces access.
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Turns live updates on: where the browser opens its sockets (cloudflare/worker.ts,
+          # docs/REALTIME_DURABLE_OBJECTS.md). Absolute, because the app is also served from
+          # hosts whose sockets still belong here. Empty means off, and shared lists poll.
+          VITE_REALTIME_ORIGIN: ${{ github.ref_name == 'main' && 'wss://app.harvous.com' || '' }}
           # Still ABSENT on purpose, though the code reads them:
           #   VITE_API_BASE_URL — unset, so the SPA calls its own origin. Correct, since the
           #     Worker proxies /api/* to Fly.
@@ -212,8 +206,25 @@ jobs:
             exit 1
           fi
 
+      # The Worker accepts live updates only from the API. Both sides derive the same value from
+      # the maintenance secret they already share (server/utils/realtime-publish.ts), one-way, so
+      # the Worker never holds the original. After rotating BACKUP_CRON_SECRET, run this workflow.
+      - name: Derive the live-updates secret
+        env:
+          BACKUP_CRON_SECRET: ${{ secrets.BACKUP_CRON_SECRET }}
+        run: |
+          node -e '
+            const secret = (process.env.BACKUP_CRON_SECRET || "").trim();
+            if (!secret) { console.error("::error::BACKUP_CRON_SECRET is not set"); process.exit(1); }
+            const value = require("crypto").createHmac("sha256", secret).update("harvous-realtime").digest("hex");
+            console.log("::add-mask::" + value);
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "REALTIME_SECRET=" + value + "\n");
+          '
+
       - uses: cloudflare/wrangler-action@v3
         with:
+          environment: ${{ github.ref_name != 'main' && 'staging' || '' }}
+          secrets: REALTIME_SECRET
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # ONLY main reaches the production Worker; everything else — the staging branch and
@@ -257,106 +268,6 @@ jobs:
           HOST: ${{ github.ref_name == 'main' && 'app.harvous.com' || 'new.harvous.com' }}
           EXPECT: ${{ github.ref_name == 'main' && 'pk_live_' || 'pk_test_' }}
           FORBID: ${{ github.ref_name == 'main' && 'pk_test_' || 'pk_live_' }}
-        run: |
-          set -uo pipefail
-
-          EXPECTED_BUNDLE=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' dist-spa/index.html | head -1)
-          if [ -z "$EXPECTED_BUNDLE" ]; then
-            echo "::error::no assets/index-*.js reference in dist-spa/index.html"; exit 1
-          fi
-          SHA8=$(printf '%s' "$GITHUB_SHA" | cut -c1-8)
-
-          # Pin the IP from a public resolver. A runner holds no stale cache, but the lesson
-          # from the cutover (docs/CLOUDFLARE_MIGRATION.md) is to verify against what public
-          # DNS answers, never against whatever the local box happens to have. If dig is
-          # unavailable the checks still run, just unpinned.
-          CURL=(curl -fsS --max-time 30 -H 'Cache-Control: no-cache')
-          IP=$(dig +short "$HOST" @1.1.1.1 2>/dev/null | grep -E '^[0-9.]+$' | head -1)
-          if [ -n "$IP" ]; then
-            CURL+=(--resolve "$HOST:443:$IP")
-            echo "pinned $HOST to $IP"
-          else
-            echo "dig returned nothing for $HOST — falling back to the runner's resolver"
-          fi
-
-          # The edge can answer `/` from cache for a moment after a deploy, so retry rather
-          # than fail on a race. `/` is no-cache/must-revalidate, so this settles quickly.
-          # Every fetch lands in a file before it is read. A `curl … | grep -q` pipeline
-          # looks equivalent and is not: grep exits at the first match, curl takes SIGPIPE,
-          # and pipefail then reports a passing check as a failure — intermittently, since
-          # it depends on whether curl finished writing first.
-          #
-          # A failed fetch leaves no served.html, and grep on a missing file exits 2 — which
-          # the step's `bash -e` turned into an instant failure on attempt 1, skipping every
-          # retry. So the grep is allowed to come up empty.
-          SERVED=""
-          for attempt in 1 2 3 4 5 6; do
-            rm -f served.html
-            "${CURL[@]}" "https://$HOST/" -o served.html || true
-            SERVED=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' served.html 2>/dev/null | head -1 || true)
-            [ "$SERVED" = "$EXPECTED_BUNDLE" ] && break
-            echo "attempt $attempt: serving '${SERVED:-nothing}', want '$EXPECTED_BUNDLE'"
-            sleep 10
-          done
-          if [ "$SERVED" != "$EXPECTED_BUNDLE" ]; then
-            # Say whether the edge refused us, so a block on the runner never reads as a bad
-            # deploy. Since 2026-10-29 Cloudflare answers this runner 403 while serving the
-            # build correctly to everyone else (cf-mitigated names the zone's security rule).
-            STATUS=$(curl -sS --max-time 30 -o /dev/null -D - ${IP:+--resolve "$HOST:443:$IP"} "https://$HOST/" 2>/dev/null \
-              | grep -iE '^(HTTP/|cf-mitigated|cf-ray)' | tr -d '\r' | paste -sd' ' - || true)
-            echo "last response: ${STATUS:-none}"
-            if printf '%s' "$STATUS" | grep -qE '^HTTP/[0-9.]+ 403'; then
-              echo "::error::$HOST refused this runner with 403 — a Cloudflare security rule (Bot Fight Mode / WAF), not this build. Check the live host by hand, then allow GitHub runners to this check."
-            else
-              echo "::error::$HOST never served $EXPECTED_BUNDLE from this deploy"
-            fi
-            exit 1
-          fi
-
-          # The asset itself is a distinct object from `/` with its own edge-propagation
-          # timing — confirmed live on 2026-09-10, where `/` already named the new bundle on
-          # the first attempt but the JS file 404'd for several seconds after. One un-retried
-          # fetch here failed a deploy that had actually succeeded: `/`, the asset and `/sw.js`
-          # all served correctly seconds later, checked by hand against the live host.
-          BUNDLE_OK=1
-          for attempt in 1 2 3 4 5 6; do
-            "${CURL[@]}" "https://$HOST/$SERVED" -o bundle.js && { BUNDLE_OK=0; break; }
-            echo "attempt $attempt: could not fetch $SERVED"
-            sleep 10
-          done
-          if [ "$BUNDLE_OK" != "0" ]; then
-            echo "::error::could not fetch $SERVED"; exit 1
-          fi
-
-          # A trailing run of key characters is what separates a real key from the badge's own
-          # `startsWith("pk_test_")` literal, which is present in EVERY build by design.
-          # Forbidden first: a bundle carrying the other instance's key is the failure this
-          # step exists for, and it deserves the actionable message rather than the generic
-          # "no key found" one it would otherwise trip on.
-          if grep -qE "${FORBID}[A-Za-z0-9]{20,}" bundle.js; then
-            echo "::error::$HOST is serving a ${FORBID} Clerk key — WRONG INSTANCE, roll back"; exit 1
-          fi
-          if ! grep -qE "${EXPECT}[A-Za-z0-9]{20,}" bundle.js; then
-            echo "::error::$HOST is serving a bundle with no ${EXPECT} Clerk key"; exit 1
-          fi
-          rm -f bundle.js
-
-          # A byte-identical sw.js means the browser never re-runs install/activate, so the
-          # previous deploy's cache is never dropped. The build id is what prevents that.
-          #
-          # Same edge-propagation race as `/` above, and it needs the same retry: `/sw.js`
-          # served stale on the very first check after a real, correct deploy (2026-09-07),
-          # failing the job over a race rather than a wrong build.
-          SW_OK=1
-          for attempt in 1 2 3 4 5 6; do
-            "${CURL[@]}" "https://$HOST/sw.js" -o sw.js || true
-            grep -q "CACHE_NAME = 'harvous-cache-.*-${SHA8}'" sw.js 2>/dev/null && { SW_OK=0; break; }
-            echo "attempt $attempt: /sw.js does not yet carry ${SHA8}"
-            sleep 10
-          done
-          if [ "$SW_OK" != "0" ]; then
-            echo "::error::$HOST /sw.js does not carry this build's id (${SHA8}) — stale caches will persist"; exit 1
-          fi
-
-          rm -f served.html sw.js
-          echo "$HOST serves $SERVED with a ${EXPECT} key, sw.js pinned to ${SHA8}"
+          # Same Worker, outside the harvous.com bot protection. Used only when HOST challenges us.
+          WORKER_HOST: ${{ github.ref_name == 'main' && 'harvous-app.harvous.workers.dev' || 'harvous-app-staging.harvous.workers.dev' }}
+        run: scripts/verify-live-host.sh

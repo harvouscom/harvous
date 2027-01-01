@@ -98,3 +98,13 @@ describe('toolbar hover fills', () => {
     expect(tiptap).toMatch(/^\.tiptap-toolbar button:active:not\(:disabled\) \{/m);
   });
 });
+
+describe('the study dock band with the keyboard up', () => {
+  it('stays when the field being typed into is in one of its cards', () => {
+    const shell = readFileSync(resolve(process.cwd(), 'spa/src/styles/prototype-shell.css'), 'utf8');
+    // Hiding it for a highlight's own note field removed the field as the keyboard arrived.
+    expect(shell).toMatch(
+      /html\[data-proto-keyboard-open\]\s+\.proto-shell__study-dock-layer:not\(\s*:has\(:is\(textarea, input,/,
+    );
+  });
+});

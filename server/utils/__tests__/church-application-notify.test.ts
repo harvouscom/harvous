@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildChurchRequestEmail,
-  buildChurchRequestSlackText,
   isChurchRequestNotifyConfigured,
   notifyChurchRequest,
   type ChurchRequestNotice,
@@ -21,10 +20,8 @@ const notice: ChurchRequestNotice = {
 };
 
 const ok = () =>
-  vi.fn(async (url: string) =>
-    String(url).includes('cloudflare')
-      ? new Response(JSON.stringify({ success: true, result: { message_id: '<m>' } }), { status: 200 })
-      : new Response('ok', { status: 200 }),
+  vi.fn(async () =>
+    new Response(JSON.stringify({ success: true, result: { message_id: '<m>' } }), { status: 200 }),
   ) as unknown as typeof fetch;
 
 describe('church request email', () => {
@@ -43,51 +40,46 @@ describe('church request email', () => {
   });
 });
 
-describe('church request Slack text', () => {
-  it('neutralises Slack markup and links to admin', () => {
-    const text = buildChurchRequestSlackText({ ...notice, churchName: '<!channel> Grace' });
-    expect(text).not.toContain('<!channel>');
-    expect(text).toContain('<https://app.harvous.com/admin/churches|Review in admin>');
-  });
-});
-
 describe('notifyChurchRequest', () => {
+  const env = { CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_EMAIL_API_TOKEN: 'tok' };
+  const sentBody = (fetchImpl: typeof fetch) =>
+    JSON.parse((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+
   it('sends nothing without settings', async () => {
     const fetchImpl = ok();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(isChurchRequestNotifyConfigured({})).toBe(false);
-    expect(await notifyChurchRequest(notice, {}, fetchImpl)).toEqual({ email: false, slack: false });
+    expect(await notifyChurchRequest(notice, {}, fetchImpl)).toEqual({ email: false });
     expect(fetchImpl).not.toHaveBeenCalled();
+    warned.mockRestore();
   });
 
-  it('emails Derek with reply-to the applicant, and posts to Slack', async () => {
+  it('emails Derek with reply-to the applicant, marked so HQ does not post it twice', async () => {
     const fetchImpl = ok();
-    const env = {
-      CLOUDFLARE_ACCOUNT_ID: 'acct',
-      CLOUDFLARE_EMAIL_API_TOKEN: 'tok',
-      SUPPORT_SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/x',
-    };
     expect(isChurchRequestNotifyConfigured(env)).toBe(true);
-    expect(await notifyChurchRequest(notice, env, fetchImpl)).toEqual({ email: true, slack: true });
-    const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls;
-    const mail = calls.find(([url]) => String(url).includes('cloudflare'))!;
-    expect(JSON.parse(mail[1].body)).toMatchObject({ to: 'derek@harvous.com', reply_to: 'sam@example.com' });
-    expect(calls.some(([url]) => url === 'https://hooks.slack.com/services/x')).toBe(true);
+    expect(await notifyChurchRequest(notice, env, fetchImpl)).toEqual({ email: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sentBody(fetchImpl)).toMatchObject({
+      to: 'derek@harvous.com', reply_to: 'sam@example.com', headers: { 'X-Harvous-HQ': '1' },
+    });
   });
 
-  it('prefers the church webhook and recipient when set', async () => {
+  it('lets HQ show a second person from a waiting church, which it has no request for', async () => {
     const fetchImpl = ok();
-    await notifyChurchRequest(notice, {
-      CHURCH_REQUEST_SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/church',
-      SUPPORT_SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/support',
-    }, fetchImpl);
-    const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls;
-    expect(calls.map(([url]) => url)).toEqual(['https://hooks.slack.com/services/church']);
+    await notifyChurchRequest({ ...notice, sameChurchWaiting: true }, env, fetchImpl);
+    expect(sentBody(fetchImpl)).not.toHaveProperty('headers');
   });
 
-  it('never throws when a channel fails', async () => {
+  it('uses the recipient from settings', async () => {
+    const fetchImpl = ok();
+    await notifyChurchRequest(notice, { ...env, CHURCH_REQUEST_NOTIFY_EMAIL: 'team@example.com' }, fetchImpl);
+    expect(sentBody(fetchImpl).to).toBe('team@example.com');
+  });
+
+  it('never throws when the send fails', async () => {
     const fetchImpl = vi.fn(async () => { throw new Error('down'); }) as unknown as typeof fetch;
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(notifyChurchRequest(notice, { SUPPORT_SLACK_WEBHOOK_URL: 'https://h' }, fetchImpl)).resolves.toEqual({ email: false, slack: false });
+    await expect(notifyChurchRequest(notice, env, fetchImpl)).resolves.toEqual({ email: false });
     errors.mockRestore();
   });
 });

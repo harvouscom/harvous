@@ -77,14 +77,6 @@ test.describe('guest editor scripture pills (WebKit iPhone)', () => {
   });
 
   test('typing on after the space commits the pill and keeps the words in order', async ({ page }) => {
-    // KNOWN BUG — the first letter typed after "reference + space" jumps to the end of what follows
-    // ("and more" lands as " nd morea"). On mobile the draft commits from `selectionUpdate` once
-    // that letter detaches the caret (TiptapEditor.tsx:7658), and `confirmScriptureDraftView`
-    // then collapses the selection to just after the pill's spacer
-    // (TiptapScriptureDraft.ts:1153) — before the letter that triggered the commit, rather
-    // than mapping the caret the user already had. Reproduces in Chromium at an iOS user agent too, at any
-    // typing speed. Remove `test.fail` once fixed.
-    test.fail();
     await openGuestNote(page);
     await page.keyboard.type('Exodus 32:1-35 ', { delay: 30 });
     await expect.poll(async () => runWith(await snapshot(page), 'scriptureDraft')?.text).toBe('Exodus 32:1-35');
@@ -147,5 +139,66 @@ test.describe('guest editor scripture pills (WebKit iPhone)', () => {
       .toBe('Exodus 32:15-20');
     const text = (await snapshot(page)).runs.map((r) => r.text).join('');
     expect(text).toMatch(/^Moses came down in Exodus 32:15-20\s+and saw the calf\.$/);
+  });
+});
+
+test.describe('guest editor toolbar and cards by touch (WebKit iPhone)', () => {
+  async function selectRange(page: Page, from: number, to: number) {
+    await page.evaluate(
+      ([a, b]) => (document.querySelector('.ProseMirror') as any).editor.commands.setTextSelection({ from: a, to: b }),
+      [from, to],
+    );
+  }
+
+  test('Highlight acts on the selected words, and its colour can be changed', async ({ page }) => {
+    const editor = await openGuestNote(page);
+    await page.keyboard.type('Grace upon grace and truth');
+    await selectRange(page, 7, 17);
+    // The bar is a React portal: its press used to bubble into the note, collapse the selection,
+    // and leave the finger lifting off "Numbered list" instead.
+    await page.getByRole('button', { name: 'Highlight selected text' }).tap();
+    await expect(editor.locator('mark')).toHaveText('upon grace');
+    await expect(editor.locator('ol')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Accent color/ }).tap();
+    await page.getByRole('button', { name: 'Coral', exact: true }).tap();
+    await expect.poll(async () =>
+      page.evaluate(() => {
+        let color: string | null = null;
+        (document.querySelector('.ProseMirror') as any).editor.state.doc.descendants((n: any) => {
+          color = n.marks.find((m: any) => m.type.name === 'highlight')?.attrs.color ?? color;
+        });
+        return color;
+      }),
+    ).toBe('coralRose');
+  });
+
+  test('the colour palette on a scripture card stays on screen', async ({ page }) => {
+    const editor = await openGuestNote(page);
+    await typeAndConfirmPill(page, 'John 3:16');
+    await editor.locator('span.scripture-pill').tap();
+    await page.getByRole('button', { name: /^Accent color/ }).tap();
+    const coral = await page.getByRole('button', { name: 'Coral', exact: true }).boundingBox();
+    expect(coral!.x + coral!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
+  test('tapping the title leaves an unfinished reference instead of bouncing back', async ({ page }) => {
+    await openGuestNote(page);
+    await page.keyboard.type('John 3:16', { delay: 60 });
+    await expect.poll(async () => runWith(await snapshot(page), 'scriptureDraft')?.text).toBe('John 3:16');
+    const title = page.getByPlaceholder('Title');
+    await title.tap();
+    await page.waitForTimeout(300); // past the 100ms refocus that used to steal it back
+    await expect(title).toBeFocused();
+  });
+
+  test('tapping back into the note brings the format bar back over an open card', async ({ page }) => {
+    const editor = await openGuestNote(page);
+    await page.keyboard.type('Grace upon grace and truth');
+    await selectRange(page, 7, 17);
+    await page.getByRole('button', { name: 'Highlight selected text' }).tap();
+    await expect(page.getByRole('button', { name: 'Toggle bold' })).toBeHidden();
+    await editor.tap({ position: { x: 190, y: 12 } });
+    await expect(page.getByRole('button', { name: 'Toggle bold' })).toBeVisible();
   });
 });

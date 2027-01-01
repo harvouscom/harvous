@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
 import { createClerkClient } from '@clerk/backend';
+import { ownPerson } from '../auth/people';
 import { getAuth } from '../middleware/auth';
 
 // TTL so admin revocation (email removed from HARVOUS_ADMIN_EMAILS, or email
@@ -86,7 +87,8 @@ export async function isHarvousAdmin(c: Context): Promise<boolean> {
   const adminEmails = parseHarvousAdminEmails(process.env.HARVOUS_ADMIN_EMAILS);
   if (adminEmails.size === 0) return false;
 
-  const email = await clerkPrimaryEmail(userId);
+  const own = await ownPerson(userId);
+  const email = own ? own.email : await clerkPrimaryEmail(userId);
   return email != null && adminEmails.has(email);
 }
 

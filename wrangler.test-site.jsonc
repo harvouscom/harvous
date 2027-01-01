@@ -1,0 +1,25 @@
+// The private Harvous 4 test site, next.harvous.com (docs/TEST_SITE.md). Same code as
+// wrangler.jsonc, its own everything else. Deployed by .github/workflows/test-site-deploy.yml.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "harvous-test-site",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-08-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist-test-site",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Everything, so the door is checked before any file is handed out.
+    "run_worker_first": true
+  },
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD come from the workflow. Without them every page is refused.
+  "vars": { "TEST_SITE": "on", "API_ORIGIN": "https://harvous-test-site.fly.dev" },
+  "r2_buckets": [{ "binding": "ATTACHMENTS", "bucket_name": "harvous-test-note-attachments" }],
+  "durable_objects": { "bindings": [{ "name": "REALTIME", "class_name": "RealtimeRoom" }] },
+  "migrations": [{ "tag": "v1-realtime", "new_sqlite_classes": ["RealtimeRoom"] }],
+  // The API publishes live updates here. Pages are refused on this address: Access isn't in front.
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{ "pattern": "next.harvous.com", "custom_domain": true }]
+}

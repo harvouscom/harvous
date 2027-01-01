@@ -1,7 +1,8 @@
 import { isSiteInspiredAuthHost } from '@/lib/prototype-path';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { OWN_SIGN_IN } from '@/lib/own-sign-in';
 import DevModeBadge from '../components/DevModeBadge';
 import ClerkPrebuiltAuth from '../components/auth/ClerkPrebuiltAuth';
 import ClassicAuthMeshColumn from '../components/auth/ClassicAuthMeshColumn';
@@ -12,6 +13,8 @@ import { clearUserClientStorageCaches } from '@/utils/clear-user-client-caches';
 import { deletePersistedQueryCache } from '@/utils/query-cache-persistence';
 import { useQueryClient } from '@tanstack/react-query';
 import { postAuthDestination } from '../lib/notification-return';
+
+const PaperSignIn = OWN_SIGN_IN ? lazy(() => import('./paper-sign-in/PaperSignIn')) : null;
 
 export default function SignInPage() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -73,6 +76,14 @@ export default function SignInPage() {
   </div>;
 
   if (isLoaded && isSignedIn) return null;
+
+  if (PaperSignIn) {
+    return (
+      <Suspense fallback={null}>
+        <PaperSignIn />
+      </Suspense>
+    );
+  }
 
   if (siteInspired) {
     return (

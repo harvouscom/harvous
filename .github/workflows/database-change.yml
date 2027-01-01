@@ -1,0 +1,44 @@
+# Add tables, columns or indexes to the live database (AGENTS.md, "Database").
+#
+# Run by hand with the name of a file in server/db/manual. `check` runs it and undoes it; `apply`
+# keeps it. The connection string stays in Fly: the file runs on a temporary Fly machine.
+name: Database change
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'A file in server/db/manual, such as create-churches.sql'
+        type: string
+        required: true
+      step:
+        description: check runs it and undoes it; apply keeps it
+        type: choice
+        options: [check, apply]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-change
+
+env:
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+  FLY_APP: harvous
+
+jobs:
+  run:
+    # Only reviewed SQL reaches the live database.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: |
+          [[ "$FILE" =~ ^[a-z0-9-]+\.sql$ ]]
+          scripts/database-change/on-machine.sh "$STEP" "server/db/manual/$FILE"
+        env:
+          FILE: ${{ inputs.file }}
+          STEP: ${{ inputs.step }}

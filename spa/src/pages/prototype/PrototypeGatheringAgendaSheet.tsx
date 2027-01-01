@@ -19,6 +19,7 @@ import {
   type AgendaItem,
 } from '../../hooks/queries/useStudyPlanLeaderKit';
 import { selectCurrentSpaceThread, useSpaceGroupThreads } from '../../hooks/queries/useSpaceGroupThreads';
+import { currentLessonId } from '../../lib/class-lessons';
 import { useThreadNotes } from '../../hooks/queries/useThreadNotes';
 import ProtoPopoverShell from './ProtoPopoverShell';
 import ProtoDialogBackdrop, { portaledDialogShellClassName } from './ProtoDialogBackdrop';
@@ -59,7 +60,10 @@ export default function PrototypeGatheringAgendaSheet({
   }, [threads.data]);
   const planNotes = useThreadNotes(open && plan ? plan.id : undefined, spaceId);
   const firstPage = planNotes.data?.pages[0];
-  const currentStepId = firstPage?.sequence?.currentNoteId ?? null;
+  const currentStepId =
+    (firstPage && currentLessonId(firstPage.notes.map((note) => note.id), firstPage.lessonDates)) ??
+    firstPage?.sequence?.currentNoteId ??
+    null;
   const currentStep = firstPage?.notes.find((note) => note.id === currentStepId) ?? null;
   const kit = useStudyPlanLeaderKit(plan?.id, { enabled: open && Boolean(plan) });
   const stepQuestions = currentStepId ? kit.data?.guides[currentStepId]?.questions ?? [] : [];

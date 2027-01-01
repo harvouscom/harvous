@@ -17,6 +17,12 @@ primary_region = 'iad'
   # host does not serve. Without this they would derive the Fly hostname from
   # the proxied request and capture a page that does not exist here.
   PUBLIC_APP_ORIGIN = 'https://app.harvous.com'
+  # Where live updates are published (docs/REALTIME_DURABLE_OBJECTS.md). The Worker's own
+  # address, not app.harvous.com: bot protection on that domain challenges servers.
+  REALTIME_ORIGIN = 'https://harvous-app.harvous.workers.dev'
+  # Church staff lists live in Harvous's own tables, not Clerk organizations, which are switched off
+  # in the live Clerk (docs/CLERK_EXIT.md, "Church staff lists").
+  CHURCH_ROSTER = 'harvous'
 
 [http_service]
   internal_port = 8080

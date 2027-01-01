@@ -1,0 +1,44 @@
+{
+  "display_information": {
+    "name": "Harvous HQ",
+    "description": "Email, support, church requests and map review for Harvous and Here's My Church.",
+    "background_color": "#1a1a1a"
+  },
+  "features": {
+    "bot_user": { "display_name": "Harvous HQ", "always_online": true },
+    "slash_commands": [
+      {
+        "command": "/hq",
+        "url": "https://harvous-hq.harvous.workers.dev/slack/command",
+        "description": "Tickets, church requests, the map and email. Only you see the answer.",
+        "usage_hint": "[tickets | churches | map church name | map add | mail | problems | numbers | find words]",
+        "should_escape": false
+      },
+      {
+        "command": "/email",
+        "url": "https://harvous-hq.harvous.workers.dev/slack/command",
+        "description": "Write a new email. Answers show up in Slack.",
+        "usage_hint": "[name@church.org]",
+        "should_escape": false
+      }
+    ],
+    "shortcuts": [
+      { "name": "New email", "type": "global", "callback_id": "new_email", "description": "Write a new email. Answers show up in Slack." }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["chat:write", "commands", "users:read", "users:read.email", "channels:history", "groups:history", "reactions:write", "files:read", "files:write"]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://harvous-hq.harvous.workers.dev/slack/events",
+      "bot_events": ["message.channels", "message.groups"]
+    },
+    "interactivity": { "is_enabled": true, "request_url": "https://harvous-hq.harvous.workers.dev/slack/interactive" },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

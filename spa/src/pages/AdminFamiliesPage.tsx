@@ -22,6 +22,7 @@ import {
 } from '@/hooks/queries/useAdminFamilies';
 import { FAMILY_ROLE_LABEL, FAMILY_ROLES, type FamilyRole } from '@/lib/family-roles';
 import { prototypeAdminFamiliesRouteTo } from '@/lib/prototype-path';
+import HqIcon from '@/components/react/hq/HqIcon';
 import { toast } from '@/utils/toast';
 import '@/styles/admin-usage.css';
 
@@ -43,6 +44,15 @@ const EVENT_LABEL: Record<string, string> = {
   unfrozen: 'Resumed changes',
   ownership_transferred: 'Transferred ownership',
 };
+
+function FamilyState({ stage, children }: { stage: string; children: ReactNode }) {
+  return (
+    <span className="hq-chip">
+      <span className="hq-dot" data-stage={stage} aria-hidden />
+      {children}
+    </span>
+  );
+}
 
 function when(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -272,7 +282,7 @@ function FamiliesPanel({ initialFamilyId }: { initialFamilyId: string | null }) 
   return (
     <div>
       <form
-        style={{ display: 'flex', gap: 8, margin: '0 0 16px' }}
+        style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '0 0 12px' }}
         onSubmit={(e) => {
           e.preventDefault();
           setSubmitted(query.trim());
@@ -280,7 +290,7 @@ function FamiliesPanel({ initialFamilyId }: { initialFamilyId: string | null }) 
       >
         <input
           className="proto-settings-field__input"
-          style={{ flex: '1 1 auto', minWidth: 0 }}
+          style={{ flex: '1 1 auto', minWidth: 0, maxWidth: 420, margin: 0 }}
           value={query}
           placeholder="Email, user id, or family id"
           onChange={(e) => setQuery(e.target.value)}
@@ -295,17 +305,21 @@ function FamiliesPanel({ initialFamilyId }: { initialFamilyId: string | null }) 
         <button
           key={f.id}
           type="button"
-          style={{ ...rowStyle, width: '100%', background: 'none', border: 0, borderBottom: '0.5px solid var(--pds-border)', textAlign: 'left', cursor: 'pointer' }}
+          className="hq-row"
           onClick={() => void navigate({ to: `${prototypeAdminFamiliesRouteTo()}/${f.id}` as never })}
         >
-          <span>
-            <strong>{f.name}</strong> · {f.members} {f.members === 1 ? 'person' : 'people'}
+          <span className="hq-tile" aria-hidden>
+            <HqIcon name="family" size={17} />
           </span>
-          <span className="pds-caption" style={{ color: f.escalated || f.frozen ? 'var(--pds-destructive)' : 'var(--pds-text-secondary)' }}>
-            {[f.escalated ? 'review requested' : null, f.pendingRequests ? `${f.pendingRequests} pending` : null, f.frozen ? 'paused' : null]
-              .filter(Boolean)
-              .join(' · ') || 'nothing open'}
+          <span className="hq-row__main">
+            <strong>{f.name}</strong>
+            <span>
+              {f.members} {f.members === 1 ? 'person' : 'people'}
+            </span>
           </span>
+          {f.escalated ? <FamilyState stage="requests">Asked for review</FamilyState> : null}
+          {f.pendingRequests ? <FamilyState stage="pilot">{f.pendingRequests} waiting</FamilyState> : null}
+          {f.frozen ? <FamilyState stage="ended">Paused</FamilyState> : null}
         </button>
       ))}
     </div>

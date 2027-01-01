@@ -44,3 +44,4 @@ echo "your next push, before expecting the nightly job to succeed against Netlif
 echo
 echo "Verify against Fly (already live, no redeploy needed):"
 echo "  bash scripts/verify-backup-cron-secret.sh"
+echo "Then run the \"Deploy to Cloudflare\" workflow: the Worker holds a value derived from this one."

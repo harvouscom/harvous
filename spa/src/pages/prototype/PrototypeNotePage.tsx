@@ -2576,7 +2576,12 @@ export default function PrototypeNotePage() {
       newTitle: string,
       newContent: string,
       collectionExtras?: NoteCollectionExtras,
-      saveOptions?: { bumpUpdatedAt?: boolean; saveOrigin?: string },
+      saveOptions?: {
+        bumpUpdatedAt?: boolean;
+        saveOrigin?: string;
+        baseVersion?: number;
+        baseContent?: string;
+      },
     ) => {
       if (isEffectivelyEmptyPrototypeNote(newTitle, newContent)) {
         return;
@@ -2632,6 +2637,8 @@ export default function PrototypeNotePage() {
         ...(sharedContextSpaceId ? {} : (collectionExtras ?? {})),
         ...(saveOptions?.bumpUpdatedAt === false ? { bumpUpdatedAt: false } : {}),
         ...(saveOptions?.saveOrigin ? { saveOrigin: saveOptions.saveOrigin } : {}),
+        ...(saveOptions?.baseVersion !== undefined ? { baseVersion: saveOptions.baseVersion } : {}),
+        ...(saveOptions?.baseContent !== undefined ? { baseContent: saveOptions.baseContent } : {}),
         ...provenanceExtras,
       });
       if (sharedContextSpaceId) {
@@ -3311,6 +3318,7 @@ export default function PrototypeNotePage() {
                 onCoEditEditorActivity={isCoEditable ? onCoEditEditorActivity : undefined}
                 onCoEditEditorBlur={isCoEditable ? onCoEditEditorBlur : undefined}
                 currentVersion={note?.currentVersion}
+                contentVersion={note?.currentVersion ?? note?.__bodyVersion}
                 onSharedAnnotationCreated={noteInSharedSpace ? refreshSharedAnnotations : undefined}
                 highlightOpenRequest={highlightOpenRequest}
                 onHighlightOpenRequestConsumed={onHighlightOpenRequestConsumed}
