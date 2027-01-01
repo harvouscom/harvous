@@ -31,7 +31,7 @@ Review › Send to list. `server/utils/email-sender.ts` does it, `server/utils/r
 - **Once only:** approving names the version and the number of people shown. If either has changed, it asks again.
 - **When it's fixed:** who gets it is settled on approval, not at the set time. Anyone who unsubscribes at Resend or deletes their account in between is still left out.
 - **At Resend:** the addresses a mailing went to, and the words its merge tags needed (`fill_1`, `fill_2`). An account that is deleted is deleted there too.
-- **Unsubscribes and bounces** come back to `POST /api/webhooks/resend`. Resend keeps its own record as well, and a mailing never turns somebody back on there.
+- **Unsubscribes and bounces** come back to `POST /api/webhooks/resend`. The Resend account also sends for other products, so bounces and complaints count only for emails from our own address. Resend keeps its own record as well, and a mailing never turns somebody back on there.
 - **What we learn:** opens, button presses, and how many members who had been away a week were back within a week. Totals with no names (Derek, 2027-01-01). Everybody's email has the same links in it. Who had been away is kept for that week, then dropped. Keep Resend's own open and click tracking off.
 
 ### Setting it up

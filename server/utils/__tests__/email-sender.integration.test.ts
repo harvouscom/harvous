@@ -208,13 +208,16 @@ run('sending to the list', () => {
       return emailEvents.request('/api/webhooks/resend', { method: 'POST', body, headers: { 'svix-id': 'm', 'svix-timestamp': time, 'svix-signature': signature } });
     };
     const at = (who: string) => `${who}.${RUN}@example.com`;
+    const from = 'Derek from Harvous <hello@news.harvous.com>';
     expect((await emailEvents.request('/api/webhooks/resend', { method: 'POST', body: '{}' })).status).toBe(401);
-    await hook({ type: 'email.bounced', data: { to: [at('away')], bounce: { type: 'Transient' } } });
+    await hook({ type: 'email.bounced', data: { from, to: [at('away')], bounce: { type: 'Transient' } } });
+    // The same Resend account sends for other products.
+    await hook({ type: 'email.complained', data: { from: 'Other <hi@other.example>', to: [at('away')] } });
     await hook({ type: 'contact.updated', created_at: '2020-01-01T00:00:00Z', data: { email: at('away'), unsubscribed: true } });
     expect((await contact('away')).status).toBe('subscribed');
     await hook({ type: 'contact.updated', data: { email: at('away'), unsubscribed: true } });
-    await hook({ type: 'email.bounced', data: { to: [at('here')], bounce: { type: 'Permanent' } } });
-    await hook({ type: 'email.bounced', data: { to: [at('stopped')], bounce: { type: 'Permanent' } } });
+    await hook({ type: 'email.bounced', data: { from, to: [at('here')], bounce: { type: 'Permanent' } } });
+    await hook({ type: 'email.bounced', data: { from, to: [at('stopped')], bounce: { type: 'Permanent' } } });
     expect([(await contact('away')).status, (await contact('here')).status, (await contact('stopped')).status]).toEqual(['unsubscribed', 'bounced', 'unsubscribed']);
   });
 });
