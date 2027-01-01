@@ -35,6 +35,7 @@ import { clerkAuth, getAuth } from '../../middleware/auth';
 import { deleteOwnSignIn } from '../../utils/delete-account';
 import { getCachedUserData } from '../../utils/user-cache';
 import authRoutes from '../../routes/auth';
+import ownAccountRoutes from '../../routes/own-account';
 import { __resetAttempts, __resetBetterAuth, getBetterAuth } from '../better-auth';
 
 const run = LOCAL ? describe : describe.skip;
@@ -42,6 +43,7 @@ const ORIGIN = 'https://app.harvous.com';
 const app = new Hono();
 app.use('/api/*', clerkAuth);
 app.route('/', authRoutes);
+app.route('/', ownAccountRoutes);
 for (const path of ['/api/whoami', '/api/realtime/authorize', '/api/child-accounts/whoami']) app.get(path, (c) => c.json({ userId: getAuth(c).userId, source: getAuth(c).source ?? null }));
 
 let n = 0;
@@ -122,7 +124,7 @@ run('own sign-in', () => {
     const main = unique('main');
     const other = unique('other');
     const unproven = unique('unproven');
-    clerkPerson(`user_clerk${++n}`, [[main, true], [other, true], [unproven, false]]);
+    clerkPerson(`user_clerk${Date.now()}${++n}`, [[main, true], [other, true], [unproven, false]]);
     const id = people[0]!.id as string;
 
     expect((await whoami((await signIn(other)).cookie)).userId).toBe(id);
@@ -174,14 +176,13 @@ run('own sign-in', () => {
   it('adds a first password of ten characters, only to someone who just signed in', async () => {
     const email = unique('first-pw');
     const { cookie } = await signIn(email);
-    expect((await post('/api/auth-move/password', { newPassword: 'a long one here' })).status).toBe(401);
-    expect((await post('/api/auth-move/password', { newPassword: 'too short' }, cookie)).status).toBe(400);
-    expect((await post('/api/auth-move/password', { newPassword: 'a lamp to my feet' }, cookie)).status).toBe(200);
+    expect((await post('/api/own-account/password', { newPassword: 'a long one here' })).status).toBe(401);
+    expect((await post('/api/own-account/password', { newPassword: 'too short' }, cookie)).status).toBe(400);
+    expect((await post('/api/own-account/password', { newPassword: 'a lamp to my feet' }, cookie)).status).toBe(200);
     expect((await post('/api/auth/sign-in/email', { email, password: 'a lamp to my feet' })).status).toBe(200);
-    expect((await post('/api/auth-move/password', { newPassword: 'another long one' }, cookie)).status).toBe(409);
     const { userId } = await whoami(cookie);
     await db.update(AuthSessions).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(AuthSessions.userId, userId));
-    expect((await post('/api/auth-move/password', { newPassword: 'another long one' }, cookie)).status).toBe(403);
+    expect((await post('/api/own-account/password', { newPassword: 'another long one' }, cookie)).status).toBe(403);
   });
 
   it('lets a live-updates token open live updates and nothing else', async () => {
@@ -273,5 +274,135 @@ run('own sign-in', () => {
     expect((await whoami(cookie)).userId).toBeNull();
     expect((await post('/api/auth/email-otp/send-verification-otp', { email: 'a@b.co', type: 'sign-in' })).status).toBe(404);
     expect((await post('/api/auth-move/session', {}, '__session=user_x')).status).toBe(404);
+  });
+
+  describe('Settings', () => {
+    const settings = async (cookie: string) => (await app.request(`${ORIGIN}/api/own-account`, { headers: { Cookie: cookie } })).json();
+    const waitAWhile = (userId: string, hours = 2) =>
+      db.update(AuthSessions).set({ createdAt: new Date(Date.now() - hours * 3_600_000) }).where(eq(AuthSessions.userId, userId));
+    const code = () => mail.sent.at(-1)!.code;
+    const other = (right: string) => (right === '000000' ? '000001' : '000000');
+    const own = (path: string, body: unknown, cookie: string) => post(`/api/own-account${path}`, body, cookie);
+
+    async function someone(name = 'set') {
+      const email = unique(name);
+      const { cookie } = await signIn(email);
+      return { email, cookie, id: (await whoami(cookie)).userId as string };
+    }
+
+    it('answers nobody who is signed out, and nothing while it is off', async () => {
+      expect((await app.request(`${ORIGIN}/api/own-account`)).status).toBe(401);
+      expect((await own('/password/remove', {}, '')).status).toBe(401);
+      vi.stubEnv('BETTER_AUTH', '');
+      expect((await app.request(`${ORIGIN}/api/own-account`)).status).toBe(404);
+      expect((await own('/password/remove', {}, '')).status).toBe(404);
+    });
+
+    it('asks for a code before changing how someone gets in, when they signed in a while ago', async () => {
+      const me = await someone();
+      await waitAWhile(me.id);
+      const refused = await own('/emails/send', { email: unique('x') }, me.cookie);
+      expect([refused.status, (await refused.json()).code]).toEqual([403, 'SIGN_IN_AGAIN']);
+      for (const [path, body] of [['/password/remove', {}], ['/passkeys/remove', { id: 'x' }], ['/emails/main', { email: 'x@example.com' }]] as const) {
+        expect((await own(path, body, me.cookie)).status).toBe(403);
+      }
+
+      expect((await own('/confirm/send', {}, me.cookie)).status).toBe(200);
+      expect(mail.sent.at(-1)!.to).toBe(me.email);
+      const right = code();
+      expect((await own('/confirm', { code: other(right) }, me.cookie)).status).toBe(400);
+      expect((await own('/confirm', { code: right }, me.cookie)).status).toBe(200);
+      expect((await own('/emails/send', { email: unique('x') }, me.cookie)).status).toBe(200);
+      expect((await own('/confirm', { code: right }, me.cookie)).status).toBe(400);
+    });
+
+    it('throws a code away after three wrong tries', async () => {
+      const me = await someone();
+      await own('/confirm/send', {}, me.cookie);
+      const right = code();
+      for (let i = 0; i < 3; i++) await own('/confirm', { code: other(right) }, me.cookie);
+      const res = await own('/confirm', { code: right }, me.cookie);
+      expect([res.status, (await res.json()).code]).toEqual([400, 'OTP_EXPIRED']);
+    });
+
+    it('adds an address, signs in with it, makes it the main one and removes the old', async () => {
+      const me = await someone();
+      const added = unique('added');
+      await own('/emails/send', { email: added.toUpperCase() }, me.cookie);
+      expect(mail.sent.at(-1)!.to).toBe(added);
+      expect((await own('/emails/add', { email: added, code: code() }, me.cookie)).status).toBe(200);
+      expect((await settings(me.cookie)).otherEmails).toEqual([added]);
+      expect((await whoami((await signIn(added)).cookie)).userId).toBe(me.id);
+
+      expect((await own('/emails/main', { email: added }, me.cookie)).status).toBe(200);
+      expect(await settings(me.cookie)).toMatchObject({ email: added, otherEmails: [me.email] });
+      expect((await getCachedUserData(me.id)).email).toBe(added);
+      const [contact] = await db.select().from(EmailContacts).where(eq(EmailContacts.userId, me.id));
+      expect(contact?.email).toBe(added);
+
+      expect((await own('/emails/remove', { email: added }, me.cookie)).status).toBe(404);
+      expect((await own('/emails/remove', { email: me.email }, me.cookie)).status).toBe(200);
+      expect((await whoami((await signIn(me.email)).cookie)).userId).not.toBe(me.id);
+    });
+
+    it('does not let Clerk bring back an address that was removed', async () => {
+      const main = unique('main');
+      const old = unique('old');
+      clerkPerson(`user_settings${Date.now()}`, [[main, true], [old, true]]);
+      const id = people[0]!.id as string;
+      const { cookie } = await signIn(main);
+      expect((await settings(cookie)).otherEmails).toEqual([old]);
+      expect((await own('/emails/remove', { email: old }, cookie)).status).toBe(200);
+      expect((await whoami((await signIn(old)).cookie)).userId).not.toBe(id);
+      expect((await settings(cookie)).otherEmails).toEqual([]);
+    });
+
+    it('never takes an address from someone else, here or in Clerk', async () => {
+      const me = await someone();
+      const them = await someone('them');
+      const inClerk = unique('clerk');
+      clerkPerson(`user_theirs${Date.now()}`, [[inClerk, true]]);
+      for (const email of [them.email, inClerk]) {
+        await own('/emails/send', { email }, me.cookie);
+        const res = await own('/emails/add', { email, code: code() }, me.cookie);
+        expect([res.status, (await res.json()).code]).toEqual([409, 'EMAIL_TAKEN']);
+      }
+      expect((await settings(me.cookie)).otherEmails).toEqual([]);
+      // A code sent for my account is no use to another one.
+      const mine = unique('mine');
+      await own('/emails/send', { email: mine }, me.cookie);
+      expect((await own('/emails/add', { email: mine, code: code() }, them.cookie)).status).toBe(400);
+    });
+
+    it('sets a password, replaces it without the old one, signs the others out and removes it', async () => {
+      const me = await someone();
+      const elsewhere = (await signIn(me.email)).cookie;
+      const withPassword = (password: string) => post('/api/auth/sign-in/email', { email: me.email, password });
+      expect((await own('/password', { newPassword: 'a lamp to my feet' }, me.cookie)).status).toBe(200);
+      expect((await withPassword('a lamp to my feet')).status).toBe(200);
+      await waitAWhile(me.id);
+      expect((await own('/password', { newPassword: 'a light to my path' }, me.cookie)).status).toBe(403);
+      await waitAWhile(me.id, 0);
+      expect((await own('/password', { newPassword: 'a light to my path', signOutOthers: true }, me.cookie)).status).toBe(200);
+      expect((await withPassword('a lamp to my feet')).status).toBe(401);
+      expect((await whoami(elsewhere)).userId).toBeNull();
+      expect((await whoami(me.cookie)).userId).toBe(me.id);
+      expect((await settings(me.cookie)).hasPassword).toBe(true);
+      expect((await own('/password/remove', {}, me.cookie)).status).toBe(200);
+      expect((await withPassword('a light to my path')).status).toBe(401);
+    });
+
+    it('lists devices and signs out only their own', async () => {
+      const me = await someone();
+      const them = await someone('them');
+      const elsewhere = (await signIn(me.email)).cookie;
+      const { devices } = await settings(me.cookie);
+      expect(devices.filter((d: { here: boolean }) => d.here)).toHaveLength(1);
+      const away = devices.find((d: { here: boolean }) => !d.here);
+      await own('/devices/sign-out', { id: away.id }, them.cookie);
+      expect((await whoami(elsewhere)).userId).toBe(me.id);
+      await own('/devices/sign-out', { id: away.id }, me.cookie);
+      expect((await whoami(elsewhere)).userId).toBeNull();
+    });
   });
 });

@@ -48,6 +48,8 @@ const LIMITS: Record<string, { max: number; windowMs: number }> = {
   '/email-otp/check-verification-otp': { max: 15, windowMs: 15 * 60_000 },
   '/email-otp/reset-password': { max: 15, windowMs: 15 * 60_000 },
   '/sign-in/email': { max: 10, windowMs: 15 * 60_000 },
+  // Codes sent from Settings, counted for the person asking and for the address (own-account.ts).
+  '/own-account/code': { max: 5, windowMs: 15 * 60_000 },
 };
 const attempts = new Map<string, { count: number; resetAt: number }>();
 
@@ -124,6 +126,8 @@ function build() {
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [origin],
     telemetry: { enabled: false },
+    // Settings does these itself (server/routes/own-account.ts), and asks for a recent sign-in first.
+    disabledPaths: ['/passkey/delete-passkey', '/passkey/update-passkey', '/change-password'],
     database: withKnownPeople(
       drizzleAdapter(db, {
         provider: 'pg',

@@ -15,6 +15,7 @@ export function Field(props: {
   placeholder?: string;
   type?: string;
   autoComplete?: string;
+  inputMode?: 'email' | 'numeric';
   onChange: (v: string) => void;
 }) {
   return (
@@ -26,6 +27,7 @@ export function Field(props: {
         value={props.value}
         placeholder={props.placeholder}
         autoComplete={props.autoComplete}
+        inputMode={props.inputMode}
         onChange={(e) => props.onChange(e.target.value)}
       />
     </label>

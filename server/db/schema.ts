@@ -4164,6 +4164,8 @@ export const AuthEmailAliases = pgTable('AuthEmailAliases', {
   email: text('email').primaryKey(),
   userId: text('userId').notNull().references(() => AuthUsers.id, { onDelete: 'cascade' }),
   createdAt: ts('createdAt').notNull(),
+  /** Taken off the account. Kept, because Clerk may still list it and would bring it back. */
+  removedAt: ts('removedAt'),
 }, (table) => [
   index('AuthEmailAliases_userIdIndex').on(table.userId),
 ]);

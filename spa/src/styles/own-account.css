@@ -1,0 +1,115 @@
+/* Settings › Account on Harvous's own sign-in (own-account/OwnAccountScreen.tsx). Loaded with it. */
+.own-account__about,
+.own-account__hint,
+.own-account__said {
+  margin: 0 0 var(--pds-space-4);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--pds-text-secondary);
+}
+
+.own-account__about strong {
+  font-weight: 600;
+  color: var(--pds-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.own-account__said {
+  color: var(--pds-text-primary);
+}
+
+.own-account__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.own-account__item {
+  padding: 10px 12px;
+}
+
+.own-account__item + .own-account__item {
+  border-top: 0.5px solid var(--pds-border);
+}
+
+.own-account__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--pds-space-4);
+  min-height: 44px;
+}
+
+.own-account__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.own-account__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  color: var(--pds-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.own-account__tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--pds-bg-input);
+  font-size: 0.75rem;
+  color: var(--pds-text-secondary);
+}
+
+.own-account__when {
+  font-size: 0.8125rem;
+  color: var(--pds-text-secondary);
+}
+
+.own-account__actions {
+  display: flex;
+  gap: var(--pds-space-4);
+}
+
+/* The prototype route colours every button with !important. */
+html.harvous-prototype-route [class*='proto-'] button.own-account__link,
+.own-account__link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 560 0.875rem var(--pds-font-body);
+  color: var(--own-account-link, var(--pds-accent)) !important;
+  cursor: pointer;
+}
+
+.own-account__link--danger {
+  --own-account-link: var(--pds-destructive);
+}
+
+.own-account__link--center {
+  display: block;
+  margin: var(--pds-space-2) auto 0;
+}
+
+.own-account__rename {
+  padding: var(--pds-space-2) 0;
+}
+
+.own-account__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: var(--pds-space-3);
+  font-size: 0.9375rem;
+  color: var(--pds-text-primary);
+  cursor: pointer;
+}
