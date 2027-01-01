@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '@/components/react/Icon';
+import { getVisualViewportBox } from '@/utils/visual-viewport-box';
 
 const PROMPT_WIDTH = 320;
 const PROMPT_OFFSET = 8;
@@ -29,13 +30,15 @@ export default function UrlLinkPromptUI({
 
   useLayoutEffect(() => {
     const h = containerRef.current?.offsetHeight ?? 48;
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    // The visible band: on iOS `innerHeight` still counts the space behind the keyboard.
+    const box = getVisualViewportBox();
+    const vw = box.left + box.width;
+    const vh = box.top + box.height;
     let top = rect.bottom + PROMPT_OFFSET;
     if (top + h + VIEWPORT_MARGIN > vh) top = rect.top - h - PROMPT_OFFSET;
-    if (top < VIEWPORT_MARGIN) top = VIEWPORT_MARGIN;
+    if (top < box.top + VIEWPORT_MARGIN) top = box.top + VIEWPORT_MARGIN;
     let left = rect.left + rect.width / 2 - PROMPT_WIDTH / 2;
-    if (left < VIEWPORT_MARGIN) left = VIEWPORT_MARGIN;
+    if (left < box.left + VIEWPORT_MARGIN) left = box.left + VIEWPORT_MARGIN;
     if (left + PROMPT_WIDTH + VIEWPORT_MARGIN > vw) left = vw - PROMPT_WIDTH - VIEWPORT_MARGIN;
     setPos({ top, left });
   }, [rect]);

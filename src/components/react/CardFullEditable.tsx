@@ -731,6 +731,8 @@ export default function CardFullEditable({
   const handledPersistRemountTickRef = useRef(prototypeDraftPersistRemountTick);
   /** User clicked/tapped the body editor — skip any title auto-focus intent for this note. */
   const bodyInteractionRef = useRef(false);
+  /** A touch press on the body's margin that will place the caret if it turns out to be a tap. */
+  const bodyTapPendingRef = useRef(false);
   const onPrototypeEditorUnmountRef = useRef(onPrototypeEditorUnmount);
   onPrototypeEditorUnmountRef.current = onPrototypeEditorUnmount;
   const onPrototypeLiveChangeRef = useRef(onPrototypeLiveChange);
@@ -3675,7 +3677,13 @@ export default function CardFullEditable({
 
   const focusPrototypeBodyEditor = useCallback((event?: React.PointerEvent) => {
     if (editorChromeMode !== 'prototypeNative' || !effectiveIsEditable) return;
+    // The format toolbar, selection bar, study docks and colour palette are React portals: their
+    // presses bubble here though they sit elsewhere on the page. Focusing the end of the note for
+    // one of those collapsed the selection the button was about to act on, and on touch that
+    // unmounted the selection bar mid-press, so the finger lifted onto whatever slid into its place.
+    if (event && !event.currentTarget.contains(event.target as Node)) return;
     bodyInteractionRef.current = true;
+    bodyTapPendingRef.current = false;
     const editor = editorInstanceRef.current;
     if (editor && !editor.isDestroyed) {
       // Click landed inside the editable text: let ProseMirror's own mousedown place the
@@ -3685,19 +3693,14 @@ export default function CardFullEditable({
       if (target && target.closest('.ProseMirror')) {
         return;
       }
-      // Study-dock chrome is React-portaled out of this subtree, but React portal events still
-      // bubble through THIS handler. Refocusing the editor here yanks DOM focus mid-gesture and
-      // kills drag-select in the dock passage — never steal focus from dock interactions.
-      if (
-        target &&
-        target.closest(
-          '.study-dock-card, .study-dock-carousel, .scripture-pill-chrome, .highlight-dock-web, .reference-dock-web, .scripture-delete-confirm',
-        )
-      ) {
-        return;
-      }
       // Click landed in the surrounding padding (outside .ProseMirror): focus at the end so
       // tapping below the text still starts editing.
+      // A finger going down here may be the start of a scroll, so touch waits for the tap to
+      // finish (`focusPrototypeBodyOnTap`); otherwise scrolling from the margin raised the keyboard.
+      if (event?.pointerType === 'touch') {
+        bodyTapPendingRef.current = true;
+        return;
+      }
       try {
         editor.commands.focus('end');
       } catch {
@@ -3708,6 +3711,19 @@ export default function CardFullEditable({
     shouldFocusEditorRef.current = true;
     setIsContentEditing(true);
   }, [editorChromeMode, effectiveIsEditable]);
+
+  /** The touch half of `focusPrototypeBodyEditor`: a click only follows a press that didn't scroll. */
+  const focusPrototypeBodyOnTap = useCallback(() => {
+    if (!bodyTapPendingRef.current) return;
+    bodyTapPendingRef.current = false;
+    const editor = editorInstanceRef.current;
+    if (!editor || editor.isDestroyed) return;
+    try {
+      editor.commands.focus('end');
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value.slice(0, TITLE_HARD_LIMIT); // Enforce hard limit
@@ -4061,6 +4077,7 @@ export default function CardFullEditable({
                   onPointerDown={
                     editorChromeMode === 'prototypeNative' ? focusPrototypeBodyEditor : undefined
                   }
+                  onClick={editorChromeMode === 'prototypeNative' ? focusPrototypeBodyOnTap : undefined}
                 >
                   {wrapTiptapSuspense(
                     <TiptapEditorComponent
@@ -4398,6 +4415,7 @@ export default function CardFullEditable({
                 onPointerDown={
                   editorChromeMode === 'prototypeNative' ? focusPrototypeBodyEditor : undefined
                 }
+                onClick={editorChromeMode === 'prototypeNative' ? focusPrototypeBodyOnTap : undefined}
               >
                 {wrapTiptapSuspense(
                   <TiptapEditorComponent

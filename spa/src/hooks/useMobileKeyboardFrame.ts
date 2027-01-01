@@ -130,18 +130,27 @@ export function useMobileKeyboardFrame(active: boolean): void {
       const frameInset =
         parseFloat(getComputedStyle(root).getPropertyValue('--pds-shell-frame-inset')) || 8;
       // Anchor the frame to the *visual* viewport, not the layout top: push its top down by
-      // offsetTop so it still sits `frameInset` below the visual top, and subtract the inset on
-      // both ends so the bottom edge sits `frameInset` above the keyboard.
+      // offsetTop on top of its own resting margin (which clears the notch in the installed app),
+      // and end it `frameInset` above the keyboard. The height is measured from where the frame
+      // really starts, because a banner above it (the guest strip) pushes it down; assuming it
+      // starts at the top left the format toolbar behind the keyboard by the banner's height.
       const offsetTop = Math.max(0, Math.round(vv.offsetTop));
-      const frameHeight = Math.max(120, visibleHeight - frameInset * 2);
+      const frames = document.querySelectorAll<HTMLElement>('.proto-shell-frame');
+      let frameTop = frameInset + offsetTop;
+      frames.forEach((frame) => {
+        frame.style.removeProperty('margin-top');
+        const restingMargin = parseFloat(getComputedStyle(frame).marginTop) || frameInset;
+        frame.style.marginTop = `${restingMargin + offsetTop}px`;
+        frameTop = Math.max(restingMargin + offsetTop, Math.round(frame.getBoundingClientRect().top));
+      });
+      const frameHeight = Math.max(120, offsetTop + visibleHeight - frameInset - frameTop);
       root.style.setProperty('--proto-visible-viewport-height', `${frameHeight}px`);
       root.setAttribute('data-proto-keyboard-open', '');
-      document.querySelectorAll<HTMLElement>('.proto-shell-frame').forEach((frame) => {
+      frames.forEach((frame) => {
         frame.style.height = `${frameHeight}px`;
         frame.style.maxHeight = `${frameHeight}px`;
-        frame.style.marginTop = `${frameInset + offsetTop}px`;
       });
-      announceGeometry(`${frameHeight}:${frameInset + offsetTop}`);
+      announceGeometry(`${frameHeight}:${frameTop}`);
     };
 
     apply();
