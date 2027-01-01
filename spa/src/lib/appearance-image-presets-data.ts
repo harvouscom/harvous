@@ -9,6 +9,7 @@ export type AppearanceImagePresetsCatalog = {
     mode: 'light' | 'dark';
     tintLight?: string | null;
     tintDark?: string | null;
+    top?: string | null;
   }[];
 };
 

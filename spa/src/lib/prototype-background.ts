@@ -129,6 +129,12 @@ export type BgImagePreset = {
   mode: 'light' | 'dark';
   tintLight?: string | null;
   tintDark?: string | null;
+  /**
+   * The colour along the picture's top edge as a phone crops it, for `#ios-status-edge`
+   * (spa/index.html): what the installed iPhone app paints behind the clock. iOS
+   * picks black or white for the clock from this colour, so it can match the picture as it is.
+   */
+  top?: string | null;
 };
 
 export type AppearanceImagePresetsCatalog = ImagePresetsCatalogJson;
@@ -505,6 +511,7 @@ export function applyBackground(bg: ProtoBg): void {
   if (bg.kind === 'color') {
     style.setProperty('--pds-canvas-bg', bg.value);
     style.removeProperty('--pds-canvas-image');
+    style.removeProperty('--pds-canvas-top');
     root.classList.remove(WALLPAPER_CLASS, WALLPAPER_IMAGE_CLASS, WALLPAPER_COLOR_CLASS);
     root.classList.add(WALLPAPER_COLOR_CLASS);
     syncThemeColorToCanvas();
@@ -517,6 +524,12 @@ export function applyBackground(bg: ProtoBg): void {
     style.setProperty('--pds-canvas-image', `url("${url}")`);
   } else {
     style.removeProperty('--pds-canvas-image');
+  }
+  const top = imagePresetById(bg.presetId)?.top;
+  if (top) {
+    style.setProperty('--pds-canvas-top', top);
+  } else {
+    style.removeProperty('--pds-canvas-top');
   }
   root.classList.remove(WALLPAPER_CLASS, WALLPAPER_IMAGE_CLASS, WALLPAPER_COLOR_CLASS);
   root.classList.add(WALLPAPER_CLASS, WALLPAPER_IMAGE_CLASS);
@@ -634,6 +647,7 @@ export function clearBackgroundVars(): void {
   const root = document.documentElement;
   root.style.removeProperty('--pds-canvas-bg');
   root.style.removeProperty('--pds-canvas-image');
+  root.style.removeProperty('--pds-canvas-top');
   root.classList.remove(WALLPAPER_CLASS, WALLPAPER_IMAGE_CLASS, WALLPAPER_COLOR_CLASS);
   syncThemeColorToCanvas();
 }
