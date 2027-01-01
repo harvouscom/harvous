@@ -35,7 +35,8 @@ export function parseHarvousAdminUserIds(raw: string | undefined, systemUserId?:
   return set;
 }
 
-function isHarvousAdminSecret(c: Context): boolean {
+/** The caller is a server of ours (Harvous HQ), not a person. */
+export function isHarvousAdminSecret(c: Context): boolean {
   const expectedSecret = process.env.HARVOUS_ADMIN_SECRET?.trim();
   if (!expectedSecret) return false;
   // Netlify's proxy can duplicate the Authorization header → "Bearer <tok>, Bearer <tok>"

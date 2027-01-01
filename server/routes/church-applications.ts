@@ -38,6 +38,7 @@ import { claimSiteApplications, cleanSiteIntake, submitSiteApplication } from '.
 import { isChurchRequestNotifyConfigured, notifyChurchRequest } from '../utils/church-application-notify';
 import { createClerkClient } from '@clerk/backend';
 import { ownPerson } from '../auth/people';
+import { adminChanged } from '../utils/admin-changed';
 
 const app = new Hono();
 
@@ -90,7 +91,7 @@ app.get('/api/church-applications/mine', requireAuth, async (c) => {
   try {
     const auth = getAuthenticatedAuth(c);
     // A request they sent from harvous.com before they had an account becomes theirs here.
-    await claimSiteApplications(auth.userId);
+    if (await claimSiteApplications(auth.userId)) adminChanged(c, 'church');
     const row = await latestApplicationFor(auth.userId);
     let church: { id: string; name: string; orgId: string } | null = null;
     if (row?.churchId) {
@@ -121,6 +122,7 @@ app.post('/api/church-applications', requireAuth, rateLimit('write'), async (c) 
       return c.json({ error: result.error, code: result.code, church: result.church ?? null }, result.status);
     }
     const row = result.application;
+    adminChanged(c, 'church');
     pingTeam(async () => {
       const contact = await contactFor(auth.userId);
       await notifyChurchRequest({
@@ -149,6 +151,7 @@ app.post('/api/church-applications/:id/withdraw', requireAuth, rateLimit('write'
     const auth = getAuthenticatedAuth(c);
     const ok = await withdrawApplication(auth.userId, c.req.param('id') ?? '');
     if (!ok) return c.json({ error: 'No waiting request to withdraw', code: 'NOT_PENDING' }, 409);
+    adminChanged(c, 'church');
     return c.json({ success: true });
   } catch (error) {
     const e = handleAPIError(error, { endpoint: '/api/church-applications/[id]/withdraw', action: 'church_application_withdraw' });
@@ -175,6 +178,7 @@ app.post('/api/church-applications/intake', rateLimit('write'), async (c) => {
     if (!input.ok) return c.json({ error: input.error, code: 'BAD_REQUEST' }, 400);
     const result = await submitSiteApplication(input.value);
     if (!result.ok) return c.json({ error: result.error, code: result.code }, result.status);
+    if (!result.duplicate) adminChanged(c, 'church');
     // The same email asking again while their request waits is not news. A second person from a
     // church that is already waiting (duplicate with no id of their own) is.
     if (!result.duplicate || !result.id) {
@@ -250,6 +254,7 @@ app.post('/api/admin/church-applications/:id/approve', async (c) => {
     const adminUserId = getAuth(c)?.userId ?? getHarvousSystemUserId();
     const result = await approveApplication({ id: c.req.param('id'), adminUserId });
     if (!result.ok) return c.json({ error: result.error, code: result.code }, result.status);
+    adminChanged(c, 'church');
     return c.json({
       success: true,
       church: result.church,
@@ -271,6 +276,7 @@ app.post('/api/admin/church-applications/:id/decline', async (c) => {
     const adminUserId = getAuth(c)?.userId ?? getHarvousSystemUserId();
     const ok = await declineApplication({ id: c.req.param('id'), adminUserId, note });
     if (!ok) return c.json({ error: 'That request was already decided', code: 'NOT_PENDING' }, 409);
+    adminChanged(c, 'church');
     return c.json({ success: true });
   } catch (error) {
     const e = handleAPIError(error, { endpoint: '/api/admin/church-applications/[id]/decline', action: 'decline_church_application' });

@@ -5,10 +5,11 @@ import type { Block, Env, Member, Place, Product, SlackMessage } from './types';
 const FIVE_MINUTES = 5 * 60;
 
 /** True when Slack signed this body in the last five minutes. */
-export async function signedBySlack(secret: string, headers: Headers, body: string, now = Date.now()): Promise<boolean> {
-  const at = headers.get('x-slack-request-timestamp') ?? '';
-  const given = headers.get('x-slack-signature') ?? '';
-  if (!secret || !/^\d+$/.test(at) || Math.abs(now / 1000 - Number(at)) > FIVE_MINUTES) return false;
+export const signedBySlack = (secret: string, headers: Headers, body: string, now?: number) => signed(secret, headers.get('x-slack-request-timestamp'), headers.get('x-slack-signature'), body, now);
+
+/** Slack's way of signing a request, which Harvous's API uses too, with its own secret (server/utils/admin-changed.ts). */
+export async function signed(secret: string, at: string | null, given: string | null, body: string, now = Date.now()): Promise<boolean> {
+  if (!secret || !at || !given || !/^\d+$/.test(at) || Math.abs(now / 1000 - Number(at)) > FIVE_MINUTES) return false;
 
   const bytes = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', bytes.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

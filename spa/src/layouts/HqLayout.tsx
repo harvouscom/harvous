@@ -11,6 +11,7 @@ import { useAuth, useUser } from '@clerk/clerk-react';
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { shouldRedirectPrototypeToSignIn } from '@/utils/prototype-shell-auth';
 import { useHarvousAdminCheck } from '@/hooks/queries/useVotdPreview';
+import { useAdminLive } from '@/hooks/useAdminLive';
 import { useAdminInbox } from '@/hooks/queries/useAdminInbox';
 import { HqPhoneBar, HqSidebar } from '@/components/react/hq/HqSidebar';
 import { ADMIN_GO_TO_EVENT, hqPageName, hqPlaceFor } from '@/components/react/hq/hq-places';
@@ -65,6 +66,7 @@ export default function HqLayout() {
 }
 
 function HqPlaces() {
+  useAdminLive();
   const inbox = useAdminInbox();
   const { user } = useUser();
   const [goTo, setGoTo] = useState(false);

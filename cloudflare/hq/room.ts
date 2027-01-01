@@ -16,8 +16,9 @@ import { clip, emailHtml, emailText, fromRichText, oneLine, plain } from './word
  * itself, so nothing here can loop.
  *
  * Tickets, church requests and map edits are read from the two apps on a schedule and posted
- * once each. A press calls the app's own admin API, then redraws the post. Something decided in
- * an admin page instead is noticed on the next look, and its post redrawn too.
+ * once each. A press calls the app's own admin API, then redraws the post. Harvous also says when
+ * something changed, so what was decided in its admin is redrawn at once; the schedule is for
+ * whatever that missed.
  */
 
 const MIN = 60_000;
@@ -56,6 +57,8 @@ export class HqRoom implements Desk {
   private readonly harvous: HarvousApi;
   private readonly hmc: HmcApi;
   private readonly review: Review;
+  private readonly lastLook = new Map<string, Promise<void>>();
+  private readonly nextLook = new Map<string, Promise<void>>();
 
   constructor(ctx: { storage: { sql: SqlStorage } }, private readonly env: Env) {
     this.store = new Store(ctx.storage.sql);
@@ -92,6 +95,8 @@ export class HqRoom implements Desk {
         return this.receive(job.mail);
       case 'tick':
         return this.tick(job.at);
+      case 'changed':
+        return this.quietly(job.what, () => this.look(job.what, Date.now()));
       case 'review':
         return this.review.run(job);
     }
@@ -453,7 +458,24 @@ export class HqRoom implements Desk {
     }
   }
 
-  private async look(kind: 'ticket' | 'church', now: number): Promise<void> {
+  /**
+   * One look at a time: an older list read slowly must not be drawn over a newer one. Asked again
+   * while one waits its turn, that one will do, since it hasn't read anything yet.
+   */
+  private look(kind: 'ticket' | 'church', now: number): Promise<void> {
+    const waiting = this.nextLook.get(kind);
+    if (waiting) return waiting;
+    const before = this.lastLook.get(kind) ?? Promise.resolve();
+    const mine = before.catch(() => {}).then(() => {
+      this.nextLook.delete(kind);
+      return this.lookNow(kind, now);
+    });
+    this.nextLook.set(kind, mine);
+    this.lastLook.set(kind, mine);
+    return mine;
+  }
+
+  private async lookNow(kind: 'ticket' | 'church', now: number): Promise<void> {
     const rows: (Ticket | ChurchRequest)[] = kind === 'ticket' ? await this.harvous.openTickets() : await this.harvous.requests('pending');
     // The first look posts only the newest few; `/hq tickets` and `/hq churches` list them all.
     const first = this.store.once(`first:${kind}`, FOREVER);
@@ -466,7 +488,7 @@ export class HqRoom implements Desk {
         this.store.setPost(key, null, null, QUIET);
         continue;
       }
-      // The list leaves out whether a ticket was answered; keep what we know.
+      // An older Harvous's list leaves out whether a ticket was answered; keep what we know.
       const known = kind === 'ticket' && was ? { repliedAt: was.data.repliedAt } : {};
       await this.show(this.store.putItem(key, kind, data.id, { ...known, ...data }, now));
     }

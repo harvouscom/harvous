@@ -56,6 +56,7 @@ export type SupportTicketListItem = {
   userEmail: string | null;
   status: SupportTicketStatus;
   unread: boolean;
+  repliedAt: string | null;
   createdAt: string;
 };
 
@@ -72,7 +73,6 @@ export type SupportTicketDetail = SupportTicketListItem & {
   clientEnvironment: string | null;
   adminNote: string | null;
   adminReadAt: string | null;
-  repliedAt: string | null;
   closedAt: string | null;
   /** Features this account can actually use. Empty means no paid access. */
   userFeatures: string[];

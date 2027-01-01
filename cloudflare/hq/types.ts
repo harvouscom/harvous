@@ -127,6 +127,8 @@ export type Job =
   | { kind: 'note'; member: Member; item: string; note: string }
   | { kind: 'mail'; mail: InboundMail }
   | { kind: 'tick'; at: number }
+  /** Harvous says one of these changed. */
+  | { kind: 'changed'; what: 'ticket' | 'church' }
   | ReviewJob;
 
 /** What a map form does after Slack has its answer. */
