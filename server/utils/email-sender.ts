@@ -17,6 +17,7 @@ import { emailProblems, personalFills, renderEmail } from '@/utils/email-blocks'
 import { cleanDelivery, deliveryProblems } from '@/utils/email-delivery';
 import { isTestSite } from '../test-site';
 import { reaches, tagFacts } from './email-audience';
+import { peopleStopped } from './email-contacts';
 import * as resend from './resend';
 
 export const STOP_WINDOW = 10 * 60_000;
@@ -39,7 +40,7 @@ class Stopped extends Error {}
 /** What sending is missing on this server, or nothing. */
 export function sendingProblem(): string | null {
   if (isTestSite()) return 'The test site never emails the list.';
-  if (!resend.resendKey() || !process.env.RESEND_WEBHOOK_SECRET?.trim()) return 'Resend isn’t set up yet.';
+  if (!resend.resendKey()) return 'Resend isn’t set up yet.';
   return mailingAddress() ? null : 'The mailing address isn’t set yet.';
 }
 
@@ -174,6 +175,24 @@ export async function settleEmails(now = new Date()): Promise<void> {
   }
   const week = await db.select().from(Emails).where(and(eq(Emails.status, 'sent'), isNull(Emails.cameBack), isNotNull(Emails.sending), lt(Emails.sentAt, new Date(now.getTime() - WEEK))));
   for (const email of week) await countAfter(email);
+}
+
+/**
+ * Every hour: who unsubscribed, and whose address doesn't work. Resend already leaves them out of
+ * every mailing by itself, so this keeps our own list true. Bounces are asked for one mailing at a
+ * time, for the week after it: the Resend account also sends for other products, and what happens to
+ * their emails is not about this list.
+ */
+export async function learnWhoStopped(): Promise<void> {
+  const asked = new Date();
+  await peopleStopped(await resend.everybodyStopped(), 'unsubscribed', asked);
+  const recent = await db.select().from(Emails).where(and(eq(Emails.status, 'sent'), isNotNull(Emails.sending)));
+  for (const { sending, sentAt } of recent) {
+    if (!sending?.broadcastId || !sentAt) continue;
+    // "This is spam" is a stop too.
+    await peopleStopped(await resend.stoppedBy(sending.broadcastId, 'complained'), 'unsubscribed', sentAt);
+    for (const how of ['bounced&bounce_type=permanent', 'suppressed'] as const) await peopleStopped(await resend.stoppedBy(sending.broadcastId, how), 'bounced', sentAt);
+  }
 }
 
 /** How many of the members who'd been away have been in since. A number is kept; who they are is dropped. */

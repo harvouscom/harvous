@@ -3,12 +3,11 @@
  * address, and the words that mailing's merge tags needed. Ours is the list
  * (server/utils/email-contacts.ts).
  *
- * Set on Fly: RESEND_API_KEY, and RESEND_WEBHOOK_SECRET for stops and bounces coming back. Keep
- * open and click tracking off in Resend: we count totals ourselves, with no names.
+ * Set on Fly: RESEND_API_KEY. Keep open and click tracking off in Resend: we count totals
+ * ourselves, with no names. There is no webhook: the free plan allows one, and another product in
+ * the same Resend account has it. So we ask who stopped (everybodyStopped, stoppedBy) every hour.
  * API: https://resend.com/docs/api-reference (read 2027-01-01).
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
 export type Broadcast = { id: string; status: string; sent_at: string | null };
 type Json = Record<string, unknown>;
 
@@ -104,14 +103,19 @@ export const forgetAtResend = async (email: string): Promise<void> => void (rese
 /** Somebody who had stopped asked for the emails again, and proved the address is theirs. */
 export const welcomeBackAtResend = async (email: string): Promise<void> => void (resendKey() && (await call('PATCH', at('/contacts', email), { unsubscribed: false }).catch(gone)));
 
-/** Whether a webhook really is from Resend. It signs the way Svix does: https://docs.svix.com/receiving/verifying-payloads/how-manual */
-export function resendSigned(headers: Headers, body: string, now = Date.now()): boolean {
-  const secret = process.env.RESEND_WEBHOOK_SECRET?.trim();
-  const [id, time, signatures] = ['svix-id', 'svix-timestamp', 'svix-signature'].map((name) => headers.get(name) ?? '');
-  if (!secret || !id || !signatures || !(Math.abs(now / 1000 - Number(time)) < 300)) return false;
-  const ours = createHmac('sha256', Buffer.from(secret.replace(/^whsec_/, ''), 'base64')).update(`${id}.${time}.${body}`).digest();
-  return signatures.split(' ').some((signature) => {
-    const theirs = Buffer.from(signature.replace(/^v1,/, ''), 'base64');
-    return signature.startsWith('v1,') && theirs.length === ours.length && timingSafeEqual(theirs, ours);
-  });
+/** Every page of a list there. */
+async function all<T extends { id: string }>(path: string): Promise<T[]> {
+  const found: T[] = [];
+  for (let after = ''; ; ) {
+    const page = await call<{ data: T[]; has_more?: boolean }>('GET', `${path}${path.includes('?') ? '&' : '?'}limit=100${after}`);
+    found.push(...page.data);
+    if (!page.has_more || !page.data.length) return found;
+    after = `&after=${encodeURIComponent(page.data[page.data.length - 1].id)}`;
+  }
 }
+/** Everybody who has pressed Unsubscribe, in any mailing. */
+export const everybodyStopped = async () => (await all<{ id: string; email: string; unsubscribed: boolean }>('/contacts')).filter((c) => c.unsubscribed).map((c) => c.email);
+/** Who one mailing couldn't reach, or who called it spam. A full inbox isn't a dead address, so only the permanent kind of bounce counts. */
+export const stoppedBy = async (broadcast: string, how: 'bounced&bounce_type=permanent' | 'suppressed' | 'complained') =>
+  // A mailing deleted over there has nothing more to say.
+  ((await all<{ id: string; email: string }>(`${at('/broadcasts', broadcast)}/recipients?type=${how}`).catch(gone)) ?? []).map((r) => r.email);

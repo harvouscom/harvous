@@ -3,7 +3,6 @@
  * storage-migration.integration.test.ts: only a local, disposable MOVE_TEST_DATABASE_URL.
  */
 import { Blob as NodeBlob } from 'node:buffer';
-import { createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const LOCAL = vi.hoisted(() => {
@@ -22,21 +21,23 @@ import { EmailContacts, Emails, UserMetadata } from '../../db/schema';
 import emailEvents from '../../routes/email-events';
 import { EMAIL_STARTERS } from '@/data/email-starters';
 import { DEFAULT_DELIVERY } from '@/utils/email-delivery';
-import { settleEmails, startSending, stopSending } from '../email-sender';
+import { learnWhoStopped, settleEmails, startSending, stopSending } from '../email-sender';
 
 const run = LOCAL ? describe : describe.skip;
 const RUN = Date.now().toString(36);
 const ID = `eml_${RUN}`;
 const DAY = 86_400_000;
-const SECRET = Buffer.from('webhook').toString('base64');
 
 /** Just enough of Resend: one broadcast, and everything it was asked. */
-const resend = { asked: [] as string[], csv: '', broadcast: null as null | { status: string; html: string }, down: '', hold: null as null | Promise<void> };
+const resend = { asked: [] as string[], csv: '', broadcast: null as null | { status: string; html: string }, down: '', hold: null as null | Promise<void>, stopped: [] as string[], recipients: {} as Record<string, string[]> };
 async function pretend(url: string, init: { method: string; body?: FormData | string }) {
   const path = url.replace('https://api.resend.com', '');
   const ask = `${init.method} ${path}`;
   resend.asked.push(ask);
   if (resend.down && ask.includes(resend.down)) return Response.json({ message: 'Nope' }, { status: 500 });
+  const list = (emails: string[] = []) => Response.json({ has_more: false, data: emails.map((email) => ({ id: email, email, unsubscribed: true })) });
+  if (path.startsWith('/contacts?')) return list(resend.stopped);
+  if (path.startsWith('/broadcasts/bro/recipients?type=')) return list(resend.recipients[path.slice(32).replace('&limit=100', '')]);
   if (path.startsWith('/contact-properties')) return Response.json({ data: [], id: 'p' });
   if (ask === 'POST /segments') return Response.json({ id: 'seg' });
   if (ask === 'POST /contacts/imports') {
@@ -69,13 +70,13 @@ const contact = (who: string) => db.select().from(EmailContacts).where(eq(EmailC
 
 run('sending to the list', () => {
   beforeEach(async () => {
-    Object.assign(resend, { asked: [], csv: '', broadcast: null, down: '', hold: null });
+    Object.assign(resend, { asked: [], csv: '', broadcast: null, down: '', hold: null, stopped: [], recipients: {} });
     vi.stubGlobal('fetch', pretend);
     // The browser-like Blob the tests run with can't be read back as text.
     vi.stubGlobal('Blob', NodeBlob);
     vi.stubGlobal('FormData', class extends Map { append(key: string, value: unknown) { this.set(key, value); } });
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const [name, value] of Object.entries({ RESEND_API_KEY: 're_x', RESEND_WEBHOOK_SECRET: `whsec_${SECRET}`, EMAIL_MAILING_ADDRESS: '1 Main St', PUBLIC_APP_ORIGIN: 'https://app.harvous.com' })) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries({ RESEND_API_KEY: 're_x', EMAIL_MAILING_ADDRESS: '1 Main St', PUBLIC_APP_ORIGIN: 'https://app.harvous.com' })) vi.stubEnv(name, value);
     const at = new Date(Date.now() - 90 * DAY);
     const people = { away: new Date(Date.now() - 40 * DAY), here: new Date(), none: null, stopped: new Date() };
     for (const [who, lastActiveAt] of Object.entries(people)) {
@@ -200,24 +201,23 @@ run('sending to the list', () => {
     expect(await email()).toMatchObject({ opens: 1, presses: 1 });
   });
 
-  it('takes an unsubscribe or a dead address from Resend, but not old news or a full inbox', async () => {
-    const hook = (event: object) => {
-      const body = JSON.stringify({ created_at: new Date().toISOString(), ...event });
-      const time = String(Math.floor(Date.now() / 1000));
-      const signature = `v1,${createHmac('sha256', Buffer.from(SECRET, 'base64')).update(`m.${time}.${body}`).digest('base64')}`;
-      return emailEvents.request('/api/webhooks/resend', { method: 'POST', body, headers: { 'svix-id': 'm', 'svix-timestamp': time, 'svix-signature': signature } });
-    };
+  it('learns who stopped from Resend, but not over a newer yes', async () => {
     const at = (who: string) => `${who}.${RUN}@example.com`;
-    const from = 'Derek from Harvous <hello@news.harvous.com>';
-    expect((await emailEvents.request('/api/webhooks/resend', { method: 'POST', body: '{}' })).status).toBe(401);
-    await hook({ type: 'email.bounced', data: { from, to: [at('away')], bounce: { type: 'Transient' } } });
-    // The same Resend account sends for other products.
-    await hook({ type: 'email.complained', data: { from: 'Other <hi@other.example>', to: [at('away')] } });
-    await hook({ type: 'contact.updated', created_at: '2020-01-01T00:00:00Z', data: { email: at('away'), unsubscribed: true } });
-    expect((await contact('away')).status).toBe('subscribed');
-    await hook({ type: 'contact.updated', data: { email: at('away'), unsubscribed: true } });
-    await hook({ type: 'email.bounced', data: { from, to: [at('here')], bounce: { type: 'Permanent' } } });
-    await hook({ type: 'email.bounced', data: { from, to: [at('stopped')], bounce: { type: 'Permanent' } } });
-    expect([(await contact('away')).status, (await contact('here')).status, (await contact('stopped')).status]).toEqual(['unsubscribed', 'bounced', 'unsubscribed']);
+    await begin();
+    await status('scheduled');
+    resend.broadcast!.status = 'sent';
+    await db.update(Emails).set({ sendAt: new Date(Date.now() - DAY) }).where(eq(Emails.id, ID));
+    await settleEmails();
+    resend.stopped = [at('away')];
+    resend.recipients = { 'bounced&bounce_type=permanent': [at('here'), at('none'), at('stopped')] };
+    // This one asked for the emails again after the mailing went out.
+    await db.update(EmailContacts).set({ statusChangedAt: new Date() }).where(eq(EmailContacts.id, `none_${RUN}`));
+    await learnWhoStopped();
+    const now = await Promise.all(['away', 'here', 'none', 'stopped'].map(contact));
+    expect(now.map((c) => c.status)).toEqual(['unsubscribed', 'bounced', 'subscribed', 'unsubscribed']);
+    resend.recipients = { complained: [at('here')] };
+    await db.update(EmailContacts).set({ statusChangedAt: new Date(Date.now() - 2 * DAY) }).where(eq(EmailContacts.id, `here_${RUN}`));
+    await learnWhoStopped();
+    expect((await contact('here')).status).toBe('unsubscribed');
   });
 });

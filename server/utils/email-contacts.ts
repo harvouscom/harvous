@@ -12,7 +12,7 @@
  * import again right before the first mailing from this list.
  */
 import { randomUUID } from 'node:crypto';
-import { db, EmailContacts, UserMetadata, getTableColumns, and, eq, isNotNull, lt, ne, or, sql } from '../db';
+import { db, EmailContacts, UserMetadata, getTableColumns, and, eq, inArray, isNotNull, lt, ne, or, sql } from '../db';
 import { isPgUndefinedRelation } from './pg-undefined-relation';
 import { forgetAtResend, welcomeBackAtResend } from './resend';
 
@@ -126,12 +126,16 @@ export async function personJoinedOrChanged(person: Person): Promise<void> {
   if (left) await forgetAtResend(left).catch((error) => console.error('[email-contacts] old address still at Resend', error));
 }
 
-/** Resend says somebody unsubscribed, or their address doesn't work. Old news never undoes a newer yes. */
-export async function personStopped(email: string, status: 'unsubscribed' | 'bounced', when: Date): Promise<void> {
+/**
+ * Resend says these people unsubscribed, or their addresses don't work. `when` is the latest moment
+ * it can be about: anybody who asked for the emails again after that keeps them.
+ */
+export async function peopleStopped(emails: string[], status: 'unsubscribed' | 'bounced', when: Date): Promise<void> {
+  if (!emails.length) return;
   await db
     .update(EmailContacts)
     .set({ status, statusChangedAt: when, updatedAt: new Date() })
-    .where(and(eq(EmailContacts.email, normalizeEmail(email)), status === 'bounced' ? eq(EmailContacts.status, 'subscribed') : ne(EmailContacts.status, 'unsubscribed'), lt(EmailContacts.statusChangedAt, when)));
+    .where(and(inArray(EmailContacts.email, emails.map(normalizeEmail)), status === 'bounced' ? eq(EmailContacts.status, 'subscribed') : ne(EmailContacts.status, 'unsubscribed'), lt(EmailContacts.statusChangedAt, when)));
 }
 
 /** The row for somebody who asked for the newsletter and confirmed it: the one way back from a stop. */
