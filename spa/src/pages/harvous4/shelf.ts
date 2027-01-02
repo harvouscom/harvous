@@ -112,6 +112,12 @@ export const folderId = (name: string) => `folder_${hash(normalizeFolderKey(name
 /** The folders written in last stand on the shelf. An imported library can hold hundreds. */
 export const FOLDERS_ON_SHELF = 12;
 
+/** Finished ones stand in the library instead, however long ago they were written in, and leave their place free. */
+export function foldersToStand<T extends { name: string }>(folders: T[], finished: Record<string, string>): T[] {
+  let open = 0;
+  return folders.filter((folder) => Boolean(finished[folderId(folder.name)]) || (open += 1) <= FOLDERS_ON_SHELF);
+}
+
 export type ShelfInput = {
   navigation: NavigationData | undefined;
   threads: StudyThreadCluster[];

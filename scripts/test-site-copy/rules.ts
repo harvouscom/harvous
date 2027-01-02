@@ -38,7 +38,7 @@ export const COPIED: Record<string, string> = {
   StudyThreadEntries: `${MINE} AND "parentNoteId" = ANY(:notes)`,
   StudyThreadMemberOrders: MINE, StudyThreadShares: MINE, StudyPlanStepGuides: '"threadId" = ANY(:threads)',
   Comments: `${MINE} AND ${OF_NOTE}`,
-  VerseStickers: MINE, ThreadProgress: MINE,
+  VerseStickers: MINE, ThreadProgress: MINE, FinishedNotebooks: MINE,
 
   // How they study
   ReviewItems: MINE, ReviewEvents: MINE, RecallEvents: MINE, ReadingEvents: MINE, NoteVisitEvents: MINE,

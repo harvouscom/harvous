@@ -5,7 +5,7 @@ import { toast } from '@/utils/toast';
 import { useLeaveSpace } from '../../hooks/mutations/useLeaveSpace';
 import { toastError } from '../../lib/error-copy';
 import Layer from './Layer';
-import { finish } from './finished';
+import { useFinishing } from './finished';
 
 function Row({ icon, title, line, onClick }: { icon: IconName; title: string; line: string; onClick: () => void }) {
   return (
@@ -24,6 +24,7 @@ export default function GroupMenu({ id, title, people, canLeave, onTools, onGone
 }) {
   const [leaving, setLeaving] = useState(false);
   const leave = useLeaveSpace();
+  const { finish } = useFinishing();
   if (leaving) {
     const go = () =>
       leave.mutate({ spaceId: id }, {
@@ -60,7 +61,7 @@ export default function GroupMenu({ id, title, people, canLeave, onTools, onGone
       <h2>{title}</h2>
       <ul className="h4-rows">
         <Row icon="user-group" title="People and tools" line="Invite someone, plan and settings" onClick={onTools} />
-        <Row icon="circle-check" title="Finish" line="Moves to Finished, on your shelf only" onClick={() => { finish(id, title); onGone(); }} />
+        <Row icon="circle-check" title="Finish" line="Moves to Finished, on your shelf only" onClick={() => { void finish(id, title); onGone(); }} />
         {canLeave ? <Row icon="right-from-bracket" title="Leave group" line="Your pages stay yours" onClick={() => setLeaving(true)} /> : null}
       </ul>
     </Layer>

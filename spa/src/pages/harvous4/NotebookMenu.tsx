@@ -11,7 +11,7 @@ import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
 import { api } from '../../lib/api';
 import { toastError } from '../../lib/error-copy';
 import Layer from './Layer';
-import { finish } from './finished';
+import { useFinishing } from './finished';
 import { NOTEBOOK_PARAM } from './open-notebook';
 import { folderId } from './shelf';
 
@@ -25,6 +25,7 @@ export default function NotebookMenu({ id, name, pages, named, onPages, onClose 
   const queryClient = useQueryClient();
   const { homeSpaceId } = usePrototypeHomeSpaceId();
   const removeFolder = useRemoveFolder();
+  const { finish, renamed } = useFinishing();
   const [text, setText] = useState(name);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,7 @@ export default function NotebookMenu({ id, name, pages, named, onPages, onClose 
     setBusy(true);
     try {
       await api.post('/api/notebooks/rename', { from: name, to: next });
+      await renamed(id, folderId(next));
       await queryClient.invalidateQueries({ queryKey: ['prototype', 'space'] });
       void queryClient.invalidateQueries({ queryKey: ['space'] });
       void queryClient.invalidateQueries({ queryKey: ['note'] });
@@ -96,7 +98,7 @@ export default function NotebookMenu({ id, name, pages, named, onPages, onClose 
           </li>
         ) : null}
         <li>
-          <button type="button" onClick={() => { finish(id, name); onClose(); void navigate({ to: prototypeHomeRouteTo() }); }}>
+          <button type="button" onClick={() => { void finish(id, name); onClose(); void navigate({ to: prototypeHomeRouteTo() }); }}>
             <span className="h4-rows__tile"><Icon name="circle-check" size={15} aria-hidden /></span>
             <span className="h4-rows__text"><strong>Finish</strong><span>Moves to Finished, with every page</span></span>
             <Icon name="caret-right" size={12} aria-hidden />

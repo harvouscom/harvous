@@ -81,6 +81,7 @@ export {
   StudyThreadMemberOrders,
   StudyThreadShares,
   VerseStickers,
+  FinishedNotebooks,
   VerseTextCache,
   BibleTranslations,
   BibleVerses,

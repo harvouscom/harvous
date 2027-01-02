@@ -48,7 +48,7 @@ import Shelf, { Board, type OpenPlace } from './Shelf';
 import { trying } from './try';
 import { useGoToPlace } from './settings/useGoToPlace';
 import Today, { type TodayGathering, type TodayLine } from './Today';
-import { buildNotebooks, coverFor, FOLDERS_ON_SHELF, whenLabel, type Notebook } from './shelf';
+import { buildNotebooks, coverFor, FOLDERS_ON_SHELF, foldersToStand, whenLabel, type Notebook } from './shelf';
 import { NOTEBOOK_PARAM } from './open-notebook';
 import { groupNews, MAX_LINES, newsTitle, questionsLeft } from './today';
 
@@ -130,6 +130,7 @@ export default function Harvous4Home({ library = false }: { library?: boolean })
   );
 
   const folders = useOwnFolders().data;
+  const finished = useFinished();
   const familySpace = useFamilySpaceId();
   const notebooks = useMemo(
     () =>
@@ -137,12 +138,12 @@ export default function Harvous4Home({ library = false }: { library?: boolean })
         navigation: navigation.data,
         threads: threads.data ?? [],
         plans: plans.data?.plans ?? [],
-        folders: folders?.slice(0, FOLDERS_ON_SHELF) ?? [],
+        folders: foldersToStand(folders ?? [], finished.when),
         gatherings: cards.contexts,
         noteCount: home.countForLogic,
         now,
       }),
-    [navigation.data, threads.data, plans.data, folders, cards, home.countForLogic, now],
+    [navigation.data, threads.data, plans.data, folders, finished.when, cards, home.countForLogic, now],
   );
 
   const openSpace = useCallback(
@@ -250,7 +251,7 @@ export default function Harvous4Home({ library = false }: { library?: boolean })
   };
 
   const firstName = user?.firstName?.trim() ?? '';
-  const ready = home.contentReady && !feed.isPending;
+  const ready = home.contentReady && !feed.isPending && finished.settled;
 
   const keep = (show: string) => void navigate({ to: prototypeHomeRouteTo(), search: { [NOTEBOOK_PARAM]: KEPT, show } } as any);
   const offline = useIsOffline();
@@ -258,8 +259,7 @@ export default function Harvous4Home({ library = false }: { library?: boolean })
   const tryFirst = trying('first-day');
   const firstDay = tryFirst || (ready && notes.ready && notes.notes.length === 0 && !folders?.length);
   const isFamily = ({ target }: Notebook) => target.kind === 'space' && Boolean(familySpace) && normalizePrototypeApiSpaceId(target.space.id) === normalizePrototypeApiSpaceId(familySpace!);
-  const finished = useFinished();
-  const { open: standing, done } = splitFinished(notebooks.filter((n) => !isFamily(n)), finished);
+  const { open: standing, done } = splitFinished(notebooks.filter((n) => !isFamily(n)), finished.when);
   const tryDone = trying('finished');
   const finishedOnes = tryDone ? madeUp(now) : done;
   const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : standing;

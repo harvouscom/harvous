@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { marksByVerse, pieces } from '../chapter';
 import { byBook } from '../kept';
-import { byYear, finish, finishedLine, madeUp, splitFinished, studyAgain } from '../finished';
+import { QueryClient } from '@tanstack/react-query';
+import { api } from '../../../lib/api';
+import { byYear, FINISHED_KEY, finishedLine, finishing, loadFinished, madeUp, splitFinished } from '../finished';
 import { belongsTo, CORNER, cornerPhoto, isHardToRead, splitTitle } from '../scan-photo';
-import { buildNotebooks } from '../shelf';
+import { buildNotebooks, folderId, foldersToStand } from '../shelf';
 
 vi.mock('@/utils/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const now = new Date('2026-12-31T15:00:00Z');
@@ -43,9 +45,16 @@ describe('a photographed page', () => {
 
 describe('finished notebooks', () => {
   const store = new Map<string, string>();
+  const client = new QueryClient();
+  const kept = () => client.getQueryData(FINISHED_KEY);
+  const put = vi.spyOn(api, 'put');
   beforeEach(() => {
     store.clear();
-    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } });
+    client.clear();
+    put.mockReset().mockResolvedValue({ success: true });
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
+    });
   });
   const shelf = buildNotebooks({
     navigation: undefined, threads: [], plans: [], gatherings: [], noteCount: 3, now,
@@ -53,14 +62,44 @@ describe('finished notebooks', () => {
   });
   const jonah = shelf.find((n) => n.title === 'Jonah')!;
 
-  it('moves one off the shelf, and back', () => {
-    finish(jonah.id, 'Jonah');
-    const when = JSON.parse(store.get('harvous-4-finished')!);
-    const split = splitFinished(shelf, when);
+  it('moves one off the shelf, and back', async () => {
+    const { finish, studyAgain } = finishing(client);
+    await finish(jonah.id, 'Jonah');
+    const split = splitFinished(shelf, kept() as Record<string, string>);
     expect(split.done.map((one) => one.notebook.title)).toEqual(['Jonah']);
     expect(split.open).not.toContain(jonah);
-    studyAgain(jonah.id, 'Jonah');
-    expect(JSON.parse(store.get('harvous-4-finished')!)).toEqual({});
+    await studyAgain(jonah.id, 'Jonah');
+    expect(kept()).toEqual({});
+    expect(put.mock.calls.map(([, body]) => (body as { finishedAt: string | null }).finishedAt === null)).toEqual([false, true]);
+  });
+  it('puts it back on the shelf when it could not be saved', async () => {
+    put.mockRejectedValue(new Error('offline'));
+    await finishing(client).finish(jonah.id, 'Jonah');
+    expect(kept()).toEqual({});
+  });
+  it('takes the date along to a new name, and loses nothing when that fails', async () => {
+    const at = now.toISOString();
+    client.setQueryData(FINISHED_KEY, { old: at });
+    await finishing(client).renamed('old', 'new');
+    expect(kept()).toEqual({ new: at });
+    put.mockRejectedValue(new Error('offline'));
+    await finishing(client).renamed('new', 'newer');
+    expect(kept()).toEqual({ new: at });
+  });
+  it('hands over what only this browser knew, once', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ finished: { a: '2026-01-01T00:00:00.000Z' } });
+    store.set('harvous-4-finished', JSON.stringify({ a: '2020-01-01T00:00:00.000Z', b: now.toISOString(), c: 'soon' }));
+    expect(await loadFinished()).toEqual({ a: '2026-01-01T00:00:00.000Z', b: now.toISOString() });
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(store.size).toBe(0);
+  });
+  it('keeps an old finished folder, and gives its place to another', () => {
+    const folders = Array.from({ length: 15 }, (_, i) => ({ name: `Folder ${i}` }));
+    const names = foldersToStand(folders, { [folderId('Folder 2')]: now.toISOString(), [folderId('Folder 14')]: now.toISOString() }).map((f) => f.name);
+    expect(names).toHaveLength(14);
+    expect(names).toContain('Folder 14');
+    expect(names).toContain('Folder 12');
+    expect(names).not.toContain('Folder 13');
   });
   it('never finishes the year, and ignores a date it cannot read', () => {
     const year = shelf.find((n) => n.target.kind === 'all-notes')!;

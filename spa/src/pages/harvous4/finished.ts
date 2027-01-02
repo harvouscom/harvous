@@ -2,55 +2,96 @@
  * Notebooks you have finished. Finishing one only moves it from the shelf to your library: nothing in
  * it changes, and for a group's notebook it is your own shelf that changes, nobody else's.
  *
- * Kept in this browser for now. Keeping it with the account needs a place in the live database.
+ * Kept with the account. The shelf moves at once, and moves back if it could not be saved.
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from '@/utils/toast';
+import { useAuthReady } from '../../hooks/useAuthReady';
+import { api } from '../../lib/api';
+import { toastError } from '../../lib/error-copy';
 import type { Cover, Glyph, Notebook } from './shelf';
 
-const KEY = 'harvous-4-finished';
+/** Where this browser kept them before the account did. Handed over once, then removed. */
+const OLD_KEY = 'harvous-4-finished';
+const PATH = '/api/notebooks/finished';
+export const FINISHED_KEY = ['prototype', 'finished-notebooks'] as const;
 /** `/?notebook=finished`, the library. */
 export const LIBRARY = 'finished';
 /** Up to this many lie in a pile. More stand in a row. */
 export const PILE = 5;
 
 type When = Record<string, string>;
-let memory: When | null = null;
-const listeners = new Set<() => void>();
+const NONE: When = {};
 
-function read(): When {
-  if (memory) return memory;
+function keptHere(): When {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as unknown;
-    memory = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as When) : {};
+    const stored = JSON.parse(window.localStorage.getItem(OLD_KEY) ?? '{}') as unknown;
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+    return Object.fromEntries(Object.entries(stored).filter(([, at]) => typeof at === 'string' && !Number.isNaN(Date.parse(at))));
   } catch {
-    memory = {};
+    return {};
   }
-  return memory;
 }
-function write(next: When): void {
-  memory = next;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    /* it still holds for this visit */
-  }
-  listeners.forEach((listener) => listener());
+/** What the account has, and what only this browser knew until now. */
+export async function loadFinished(): Promise<When> {
+  const { finished } = await api.get<{ finished: When }>(PATH);
+  const only = Object.entries(keptHere()).filter(([id]) => !finished[id]);
+  await Promise.all(only.map(([id, at]) => api.put(PATH, { notebookId: id, finishedAt: at })));
+  try { window.localStorage.removeItem(OLD_KEY); } catch { /* handed over again next time */ }
+  return { ...finished, ...Object.fromEntries(only) };
 }
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-export const useFinished = () => useSyncExternalStore(subscribe, read, read);
 
-export function studyAgain(id: string, title: string): void {
-  const { [id]: _gone, ...rest } = read();
-  write(rest);
-  toast.success(`${title} is back on your shelf`);
+/** `settled` is false only while the first answer is on its way, so a finished one never flashes on the shelf. */
+export function useFinished(): { when: When; settled: boolean } {
+  const authReady = useAuthReady();
+  const { data, isPending, failureCount, fetchStatus } = useQuery({ queryKey: FINISHED_KEY, enabled: authReady, queryFn: loadFinished });
+  return { when: data ?? NONE, settled: !isPending || failureCount > 0 || fetchStatus === 'paused' };
 }
-export function finish(id: string, title: string): void {
-  write({ ...read(), [id]: new Date().toISOString() });
-  toast.success(`${title} is finished`, { action: { label: 'Undo', onAction: () => studyAgain(id, title) } });
+
+export function finishing(client: QueryClient) {
+  const put = (id: string, at: string | null) =>
+    client.setQueryData<When>(FINISHED_KEY, (now = NONE) => {
+      const { [id]: _was, ...rest } = now;
+      return at ? { ...rest, [id]: at } : rest;
+    });
+  const at = (id: string) => client.getQueryData<When>(FINISHED_KEY)?.[id] ?? null;
+  /** False when it could not be saved, and then it is back as it was. */
+  const save = async (id: string, next: string | null): Promise<boolean> => {
+    // An answer already on its way would undo this on screen.
+    await client.cancelQueries({ queryKey: FINISHED_KEY });
+    const was = at(id);
+    put(id, next);
+    try {
+      await api.put(PATH, { notebookId: id, finishedAt: next });
+      return true;
+    } catch (error) {
+      if (at(id) === next) put(id, was);
+      toastError(error, next ? 'Could not finish it. It is still on your shelf.' : 'Could not put it back on your shelf.');
+      return false;
+    } finally {
+      void client.invalidateQueries({ queryKey: FINISHED_KEY });
+    }
+  };
+  const studyAgain = async (id: string, title: string) => {
+    if (await save(id, null)) toast.success(`${title} is back on your shelf`);
+  };
+  return {
+    studyAgain,
+    finish: async (id: string, title: string) => {
+      if (!(await save(id, new Date().toISOString()))) return;
+      toast.success(`${title} is finished`, { action: { label: 'Undo', onAction: () => void studyAgain(id, title) } });
+    },
+    /** A folder's id comes from its name, so a new name takes the date along. */
+    renamed: async (from: string, to: string) => {
+      const date = at(from);
+      if (date && from !== to && (await save(to, date))) await save(from, null);
+    },
+  };
+}
+export function useFinishing() {
+  const client = useQueryClient();
+  return useMemo(() => finishing(client), [client]);
 }
 
 export type Done = { notebook: Notebook; at: Date };

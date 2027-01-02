@@ -10,7 +10,7 @@ import Layer from './Layer';
 import { NotebookCover, NotebookGlyph, NotebookSpine, paint } from './Notebook';
 import { Screen, TopBar } from './Screen';
 import { Board } from './Shelf';
-import { byYear, finishedIn, finishedLine, PILE, studyAgain, type Done } from './finished';
+import { byYear, finishedIn, finishedLine, PILE, type Done, useFinishing } from './finished';
 import { spineWidth, usualPages, type Notebook } from './shelf';
 
 type Open = (notebook: Notebook) => void;
@@ -60,10 +60,11 @@ function About({ one }: { one: Done }) {
 }
 
 function Choices({ one, onOpen, onClose }: { one: Done; onOpen: Open; onClose?: () => void }) {
+  const { studyAgain } = useFinishing();
   return (
     <>
       <button type="button" className="h4-go" onClick={() => onOpen(one.notebook)}>Open</button>
-      <button type="button" className="h4-pill" onClick={() => { onClose?.(); studyAgain(one.notebook.id, one.notebook.title); }}>Study again</button>
+      <button type="button" className="h4-pill" onClick={() => { onClose?.(); void studyAgain(one.notebook.id, one.notebook.title); }}>Study again</button>
     </>
   );
 }
