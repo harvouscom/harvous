@@ -8,3 +8,5 @@ CREATE TABLE IF NOT EXISTS "FinishedNotebooks" (
   "finishedAt" timestamp with time zone NOT NULL,
   CONSTRAINT "FinishedNotebooks_userId_notebookId_pk" PRIMARY KEY ("userId", "notebookId")
 );
+
+ALTER TABLE "FinishedNotebooks" ENABLE ROW LEVEL SECURITY;
