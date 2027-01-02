@@ -131,7 +131,7 @@ export default function PageFoot({
           onClick={() => openPageHistory(onDetails)}
         />
       ) : null}
-      <Row icon="circle-info" title="Details" line={isOwn ? 'Links, templates and folders' : 'When it was written, and what people added'} onClick={onDetails} />
+      <Row icon="circle-info" title="Details" line={isOwn ? 'Linked pages and templates' : 'When it was written, and what people added'} onClick={onDetails} />
     </footer>
   );
 }

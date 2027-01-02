@@ -3113,6 +3113,7 @@ export default function PrototypeNotePage() {
    */
   const draftHasTemplateContent = isDraft && templateApplyEpoch > 0;
   const inspectorReservesEditorSpace =
+    !HARVOUS_4 &&
     inspectorOpen &&
     !parkedBehindReader &&
     !inspectorExiting &&

@@ -31,6 +31,7 @@ import { useProfile } from '../../hooks/queries/useProfile';
 import { useForeignSharedNote } from '../../hooks/useForeignSharedNote';
 import { stripServerAutoUntitledNoteTitleForDisplay } from '@/utils/server-auto-untitled-note-display';
 import Icon from '@/components/react/Icon';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { toast } from '@/utils/toast';
 import { APIError } from '../../lib/api';
 import { useDeleteNote } from '../../hooks/mutations/useDeleteNote';
@@ -366,6 +367,14 @@ export default function PrototypeInspectorPane({
 
   return (
     <div className="proto-inspector">
+      {HARVOUS_4 ? (
+        <header className="h4-details__head">
+          <h2>Details</h2>
+          <button type="button" onClick={closeInspector} aria-label="Close">
+            <Icon name="xmark" size={15} aria-hidden />
+          </button>
+        </header>
+      ) : null}
       <section className="proto-inspector-section">
         <PrototypeSectionHeader>Info</PrototypeSectionHeader>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -454,6 +463,8 @@ export default function PrototypeInspectorPane({
 
       {!isForeignNote && !isDraftCompose ? (
         <>
+      {/* In Harvous 4 these are at the foot of the page itself, and so are its notebooks. */}
+      {HARVOUS_4 ? null : (
       <section className="proto-inspector-section">
         <PrototypeSectionHeader>Tags</PrototypeSectionHeader>
         {isGuest ? (
@@ -466,6 +477,7 @@ export default function PrototypeInspectorPane({
           />
         )}
       </section>
+      )}
 
       {/*
         Thread — the notes this one is connected to, and the way to connect
@@ -479,7 +491,7 @@ export default function PrototypeInspectorPane({
       */}
       <section className="proto-inspector-section">
         <div className="proto-inspector-section__head">
-          <PrototypeSectionHeader style={{ marginBottom: 0 }}>Thread</PrototypeSectionHeader>
+          <PrototypeSectionHeader style={{ marginBottom: 0 }}>{HARVOUS_4 ? 'Linked pages' : 'Thread'}</PrototypeSectionHeader>
           {spaceId ? (
             <button
               type="button"
@@ -558,14 +570,15 @@ export default function PrototypeInspectorPane({
               onClick={() => openStudyThreadPopover()}
             >
               <Icon name="arrow-right-arrow-left" size={11} aria-hidden />
-              <span>Open Thread</span>
+              <span>{HARVOUS_4 ? 'See them together' : 'Open Thread'}</span>
             </button>
           </>
         ) : connectOpen ? null : (
-          <p className="proto-inspector-muted">Add a related note to start a Thread.</p>
+          <p className="proto-inspector-muted">{HARVOUS_4 ? 'Link a page that goes with this one.' : 'Add a related note to start a Thread.'}</p>
         )}
       </section>
 
+      {HARVOUS_4 ? null : (
       <section className="proto-inspector-section">
         <PrototypeSectionHeader>Folders</PrototypeSectionHeader>
         {isGuest ? (
@@ -578,12 +591,13 @@ export default function PrototypeInspectorPane({
           />
         )}
       </section>
+      )}
 
 
         </>
       ) : null}
 
-      {destructiveAction && !isDraftCompose ? (
+      {destructiveAction && !isDraftCompose && !(HARVOUS_4 && destructiveAction === 'delete-everywhere') ? (
         <div className="proto-inspector-delete">
           <button
             type="button"
