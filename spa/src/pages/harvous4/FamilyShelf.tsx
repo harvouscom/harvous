@@ -22,19 +22,19 @@ const COVERS: Record<string, Cover> = {
   blue: 'blue', green: 'green', purple: 'purple', pink: 'pink', orange: 'orange', yellow: 'ochre',
 };
 
-type Child = Pick<FamilyChild, 'id' | 'displayName' | 'status' | 'notebookPreferences' | 'bibleTranslations'>;
+export type Child = Pick<FamilyChild, 'id' | 'displayName' | 'status' | 'notebookPreferences' | 'bibleTranslations'>;
 
 /** Made up, for `/?try=family`: children's notebooks are never copied to the test site. */
-const TRY_CHILDREN: Child[] = [
+export const TRY_CHILDREN: Child[] = [
   { id: '', displayName: 'Noah', status: 'active', bibleTranslations: ['ERV', 'CEV'], notebookPreferences: { ...defaultChildPreferences, coverColor: 'blue', coverPattern: 'stripes', coverSymbol: 'sailboat' } },
   { id: '', displayName: 'Ruth', status: 'active', bibleTranslations: ['ERV'], notebookPreferences: { ...defaultChildPreferences, coverColor: 'pink', coverPattern: 'dots', coverSymbol: 'star' } },
 ];
-const TRY_FAMILY: Notebook = {
+export const TRY_FAMILY: Notebook = {
   id: 'try-family', title: 'Our family', cover: 'ochre', glyph: 'tree', next: null, line: 'Psalm 23, together',
   who: { kind: 'people', label: 'Just us' }, pages: 3, fresh: 0, year: 2027, book: null, target: { kind: 'all-notes' },
 };
 
-function ChildCover({ child, small = true }: { child: Child; small?: boolean }) {
+export function ChildCover({ child, small = true }: { child: Child; small?: boolean }) {
   const look = child.notebookPreferences ?? defaultChildPreferences;
   return (
     <span className={`h4-cover h4-cover--child${small ? '' : ' h4-cover--held'}`} style={paint(COVERS[look.coverColor] ?? 'blue')} aria-hidden>

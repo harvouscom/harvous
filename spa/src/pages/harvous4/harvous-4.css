@@ -1127,8 +1127,8 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   display: none;
 }
 
-:is(.h4, .h4-layer) .h4-go,
-:is(.h4, .h4-layer) .h4-pill {
+:is(.h4, .h4-layer, .h4-none) .h4-go,
+:is(.h4, .h4-layer, .h4-none) .h4-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1142,7 +1142,7 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   white-space: nowrap;
 }
 
-:is(.h4, .h4-layer) .h4-go {
+:is(.h4, .h4-layer, .h4-none) .h4-go {
   flex: 1;
   background: linear-gradient(180deg, #2bb5ff 0%, #006eff 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 22px -12px rgba(0, 110, 255, 0.7);
@@ -3538,24 +3538,24 @@ html.harvous-4-facing .h4-writing {
   padding-top: 26px;
 }
 
-.h4-bones {
+.h4-wait {
   display: grid;
   gap: 14px;
   margin-top: 22px;
 }
 
-.h4-bones > span {
+.h4-wait > span {
   width: 92%;
   height: 12px;
   border-radius: 999px;
   background: var(--h4-tint);
 }
 
-.h4-bones > :nth-child(2) {
+.h4-wait > :nth-child(2) {
   width: 70%;
 }
 
-.h4-bones > :nth-child(3) {
+.h4-wait > :nth-child(3) {
   width: 46%;
 }
 
@@ -4256,6 +4256,11 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
 }
 
 /* ─── Home before it is ready ─────────────────────────────────────────────────────────── */
+.h4-bones {
+  box-sizing: border-box;
+  width: 100%;
+}
+
 .h4-bones i {
   display: block;
   border-radius: 999px;
@@ -4308,4 +4313,155 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
 
 .h4 .h4-scan__do .h4-go {
   flex: none;
+}
+
+/* ─── A passage pressed on a page, and a search that finds nothing ────────────────────── */
+.h4-pressed {
+  min-height: 62px;
+  margin: 14px 0 18px;
+}
+
+.h4-pressed .h4-verse {
+  margin: 0;
+  color: var(--h4-ink);
+  font-size: 19px;
+  font-weight: 450;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.h4-pressed__quiet {
+  margin: 0;
+  color: var(--h4-muted);
+}
+
+.h4-pressed__bible {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--h4-tile);
+  color: var(--h4-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.h4-none {
+  margin: 0 auto;
+  padding: 34px 20px 38px;
+}
+
+.h4-none h2,
+.h4-none p {
+  margin: 0;
+}
+
+.h4-none > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.h4-empty.h4-none .h4-go {
+  margin-top: 0;
+}
+
+/* ─── A child's own home ──────────────────────────────────────────────────────────────── */
+.h4-child .h4-hello {
+  display: block;
+}
+
+.h4 .h4-child__line {
+  margin: 4px 0 16px;
+  color: var(--h4-muted);
+  font-size: 16px;
+}
+
+.h4 .h4-child__verse {
+  margin: 14px 0 4px;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.h4-child__do {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.h4 .h4-child__do .h4-go {
+  flex: none;
+}
+
+.h4-child__today {
+  position: relative;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow);
+}
+
+.h4-child__back {
+  margin-top: 14px;
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow);
+}
+
+.h4 .h4-child__who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 18px 2px 0;
+  color: var(--h4-muted);
+  font-size: 14px;
+}
+
+.h4-child__write {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 190px;
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--h4-ink);
+  font: 450 19px / 1.55 var(--h4-font);
+  resize: none;
+}
+
+.h4-child__pages {
+  display: grid;
+  gap: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.h4-child__pages li p {
+  margin: 3px 0 0;
+  line-height: 1.5;
+}
+
+.h4-child__pages small {
+  color: var(--h4-muted);
+  font-size: 13.5px;
+}
+
+@media (min-width: 900px) {
+  .h4-child__shelf {
+    padding-top: 66px;
+  }
+}
+
+.h4-child .h4-cover--child {
+  width: var(--h4-cover-w);
+  height: var(--h4-cover-h);
+  margin-top: 0;
 }

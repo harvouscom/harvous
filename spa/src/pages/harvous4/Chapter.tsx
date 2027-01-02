@@ -12,7 +12,7 @@ import { adjacentChapter, bookChapterCount, bookFromSlug, bookSlug, orderedCanon
 import { getEffectiveDefaultTranslation } from '@/utils/profile-cache';
 import { useMyBibleTranslation } from '../../hooks/useMyBibleTranslation';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
-import { usePrototypeBibleChapter, type BibleChapterVerse } from '../../hooks/queries/usePrototypeBibleChapter';
+import { usePrototypeBibleChapter } from '../../hooks/queries/usePrototypeBibleChapter';
 import { usePrototypeChapterHighlights } from '../../hooks/queries/usePrototypeChapterHighlights';
 import { usePrototypeChapterNotes, type ChapterNoteAnchor } from '../../hooks/queries/usePrototypeChapterNotes';
 import { usePrototypeSpaceScriptureIndex } from '../../hooks/queries/usePrototypeSpaceScriptureIndex';
@@ -20,16 +20,16 @@ import { useReadingHistory } from '../../hooks/queries/useReadingHistory';
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { buildScripturePillWithQuoteHtml } from '../../lib/votd-scripture-pill-html';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
-import { marksByVerse, pieces, setChapterView, useChapterView, type ChapterView, type VerseMarks } from './chapter';
+import { marksByVerse, setChapterView, useChapterView, type ChapterView, type VerseMarks } from './chapter';
 import { Before } from './FacingPage';
 import Layer from './Layer';
 import { paint } from './Notebook';
 import { Screen, TopBar } from './Screen';
 import { useNotebooksOfPage } from './use-notebooks-of-page';
+import Words, { mark } from './Words';
 
 const Reader = lazy(() => import('../prototype/PrototypeReadPage'));
 const EMPTY: VerseMarks = { accent: null, excerpts: [], notes: [] };
-const mark = (accent: string | null) => (accent ? { background: `color-mix(in srgb, var(--study-dock-accent-${accent}) 38%, transparent)` } : undefined);
 
 /** In the reader, the way back to what is yours stands in the bar. */
 function BackToYours() {
@@ -49,16 +49,6 @@ function BackToYours() {
         bar,
       )
     : null;
-}
-
-function Words({ verse, marks }: { verse: BibleChapterVerse; marks: VerseMarks }) {
-  return (
-    <span style={mark(marks.accent)} className={marks.accent ? 'h4-verse__marked' : undefined}>
-      {marks.accent || !marks.excerpts.length
-        ? verse.text
-        : pieces(verse.text, marks.excerpts).map((piece, i) => <span key={i} style={mark(piece.accent)}>{piece.text}</span>)}
-    </span>
-  );
 }
 
 function NoteRow({ note }: { note: ChapterNoteAnchor }) {
@@ -186,7 +176,7 @@ function ChapterScreen({ view, book, chapter, at }: { view: 'yours' | 'map'; boo
             ) : null}
 
             {!ready ? (
-              <div className="h4-bones" role="status" aria-label="Opening the chapter"><span /><span /><span /></div>
+              <div className="h4-wait" role="status" aria-label="Opening the chapter"><span /><span /><span /></div>
             ) : !verses.length ? (
               <p className="h4-bible__quiet">{book} {chapter} isn’t in the {translation}.</p>
             ) : view === 'map' ? (
