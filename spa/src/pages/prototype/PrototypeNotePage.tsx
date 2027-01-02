@@ -153,7 +153,8 @@ import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
 
 
 const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
-const Harvous4PageFoot = HARVOUS_4 ? lazy(() => import('../harvous4/PageFoot')) : null;
+const Harvous4PageAbout = HARVOUS_4 ? lazy(() => import('../harvous4/PageAbout')) : null;
+const Harvous4StartFromTemplate = HARVOUS_4 ? lazy(() => import('../harvous4/StartFromTemplate')) : null;
 const Harvous4FacingPage = HARVOUS_4 ? lazy(() => import('../harvous4/FacingPage')) : null;
 const Harvous4PassageSheet = HARVOUS_4 ? lazy(() => import('../harvous4/PassageSheet')) : null;
 const Harvous4PagePhoto = HARVOUS_4 ? lazy(() => import('../harvous4/PagePhoto')) : null;
@@ -2122,8 +2123,8 @@ export default function PrototypeNotePage() {
     ],
   );
 
-  /** Harvous 4 says who can read a page at its foot, not above its title. */
-  const destinationInFoot = Boolean(HARVOUS_4 && destinationLabel && !notePurpose && audienceBarMode !== 'loud');
+  /** Harvous 4 says who can read a page on its cover and in its details, not above its title. */
+  const destinationInDetails = Boolean(HARVOUS_4 && destinationLabel && !notePurpose && audienceBarMode !== 'loud');
   const destinationSheet = canOpenDestinations ? (
     <PrototypeNoteDestinationSheet
       open={destinationOpen}
@@ -3144,6 +3145,39 @@ export default function PrototypeNotePage() {
         document.body
       : null;
 
+  /* Harvous 4 keeps the page for writing: what it is, and who can read it, open from its cover. */
+  const pageAbout =
+    HARVOUS_4 && inspectorNote && !parkedBehindReader
+      ? {
+          note: inspectorNote,
+          isDraft: isDraft || inspectorNote === draftInspectorNote,
+          isOwn: isOwnNote,
+          authorName: noteAuthorDisplayName ?? null,
+          destination: destinationInDetails
+            ? {
+                label: destinationLabel,
+                isHome: destinationIsHome,
+                anchorRef: destinationAnchorRef,
+                sheet: destinationSheet,
+                isOpen: destinationOpen,
+                onOpen: canOpenDestinations ? () => setDestinationOpen((v) => !v) : undefined,
+              }
+            : null,
+        }
+      : null;
+  const pageAboutLayer =
+    Harvous4PageAbout && pageAbout ? (
+      <Suspense fallback={null}>
+        <Harvous4PageAbout
+          {...pageAbout}
+          contextSpaceId={contextSpaceId ?? null}
+          spaceId={effectiveSpaceId || null}
+          html={liveNoteSnapshot.content || editorNote.content || ''}
+          onClose={closeInspector}
+        />
+      </Suspense>
+    ) : null;
+
   const desktopInspectorLayer =
     showInspectorDesktop && inspectorNote && rightPanelPortalTarget
       ? createPortal(
@@ -3166,6 +3200,7 @@ export default function PrototypeNotePage() {
           >
             <PrototypeInspectorPane
               note={inspectorNote}
+              about={pageAboutLayer}
               spaceId={effectiveSpaceId}
               contextSpaceId={contextSpaceId}
               sharedSpaceId={sharedActionSpaceId}
@@ -3201,6 +3236,7 @@ export default function PrototypeNotePage() {
             >
               <PrototypeInspectorPane
                 note={inspectorNote}
+                about={pageAboutLayer}
                 spaceId={effectiveSpaceId}
                 contextSpaceId={contextSpaceId}
                 sharedSpaceId={sharedActionSpaceId}
@@ -3250,6 +3286,8 @@ export default function PrototypeNotePage() {
                     noteId={isDraft ? null : noteId}
                     spaceId={effectiveSpaceId || null}
                     note={!isDraft && isOwnNote && note ? note : null}
+                    about={pageAbout}
+                    onDetails={openInspector}
                   />
                 </Suspense>
               ) : null}
@@ -3266,7 +3304,7 @@ export default function PrototypeNotePage() {
                 of the bar, not a child — putting `position: relative` on the bar itself
                 left the sheet anchoring to whatever positioned ancestor it found next.
               */}
-              {destinationInFoot ? null : (
+              {destinationInDetails ? null : (
               <div className="proto-note-destination-anchor" ref={destinationAnchorRef}>
               {/* Quiet "Shared with …" in My Home; the full pen banner inside a
                   shared space or the moment someone else starts writing. */}
@@ -3404,7 +3442,17 @@ export default function PrototypeNotePage() {
                 prototypeDraftPersistRemountTick={draftPersistRemountTick}
                 noteCreatedAtIso={editorNote.createdAt ?? null}
               />
-              {showBlankNoteScanOffer ? <BlankNoteScanOffer /> : null}
+              {showBlankNoteScanOffer ? (
+                <BlankNoteScanOffer
+                  instead={
+                    Harvous4StartFromTemplate && inspectorTemplates ? (
+                      <Suspense fallback={null}>
+                        <Harvous4StartFromTemplate templates={inspectorTemplates} />
+                      </Suspense>
+                    ) : undefined
+                  }
+                />
+              ) : null}
               {Harvous4PassageSheet && !parkedBehindReader ? (
                 <Suspense fallback={null}>
                   <Harvous4PassageSheet canChange={isDraft || isOwnNote} />
@@ -3418,30 +3466,6 @@ export default function PrototypeNotePage() {
                     html={liveNoteSnapshot?.content ?? editorNote.content ?? ''}
                     createdAt={editorNote.createdAt ?? null}
                     onSave={handleNoteSave}
-                  />
-                </Suspense>
-              ) : null}
-              {Harvous4PageFoot && inspectorNote && !parkedBehindReader ? (
-                <Suspense fallback={null}>
-                  <Harvous4PageFoot
-                    note={inspectorNote}
-                    isDraft={isDraft || inspectorNote === draftInspectorNote}
-                    isOwn={isOwnNote}
-                    authorName={noteAuthorDisplayName ?? null}
-                    contextSpaceId={contextSpaceId ?? null}
-                    spaceId={effectiveSpaceId || null}
-                    onDetails={openInspector}
-                    destination={
-                      destinationInFoot
-                        ? {
-                            label: destinationLabel,
-                            isHome: destinationIsHome,
-                            anchorRef: destinationAnchorRef,
-                            sheet: destinationSheet,
-                            onOpen: canOpenDestinations ? () => setDestinationOpen((v) => !v) : undefined,
-                          }
-                        : null
-                    }
                   />
                 </Suspense>
               ) : null}

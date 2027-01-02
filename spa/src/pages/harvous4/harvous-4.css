@@ -1177,6 +1177,115 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   margin-top: 12px;
 }
 
+/* The start of a page, or of the passage you meet about. Whatever runs past the bottom fades. */
+.h4-words {
+  --words: 230px;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  max-height: var(--words);
+  padding-top: 16px;
+  font-size: 18.5px;
+  line-height: 1.5;
+  text-align: left;
+  text-wrap: pretty;
+  -webkit-mask-image: linear-gradient(#000 calc(var(--words) - 76px), transparent var(--words));
+  mask-image: linear-gradient(#000 calc(var(--words) - 76px), transparent var(--words));
+}
+
+button.h4-words > span {
+  display: block;
+}
+
+button.h4-words > span + span {
+  margin-top: 0.6em;
+}
+
+.h4-leaf .h4-leaf__verse.h4-words {
+  --words: 176px;
+}
+
+/* A small page, standing in a list of them. */
+.h4-mini {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 46px;
+  border-radius: 7px;
+  background:
+    linear-gradient(var(--h4-tint), var(--h4-tint)) 8px 11px / 12px 4px no-repeat,
+    linear-gradient(var(--h4-tint), var(--h4-tint)) 8px 20px / 20px 2.5px no-repeat,
+    linear-gradient(var(--h4-tint), var(--h4-tint)) 8px 26px / 20px 2.5px no-repeat,
+    linear-gradient(var(--h4-tint), var(--h4-tint)) 8px 32px / 14px 2.5px no-repeat,
+    var(--h4-raised);
+  box-shadow: 0 3px 7px -3px rgba(40, 30, 20, 0.35), 0 0 0 0.5px var(--h4-edge);
+  font-size: 15px;
+  font-weight: 680;
+}
+
+.h4-mini--new {
+  border: 1.5px dashed var(--h4-faint);
+  background: none;
+  box-shadow: none;
+}
+
+.h4-lines--open .h4-line {
+  gap: 16px;
+  padding: 13px 0;
+}
+
+.h4-lines--open .h4-line__text strong {
+  font-size: 17.5px;
+}
+
+.h4-lines--open .h4-line__text > span {
+  font-size: 15px;
+}
+
+/* Where pages will stand, drawn faintly until there is one. */
+.h4-unwritten > div {
+  display: grid;
+  gap: 20px;
+  margin-top: 26px;
+}
+
+.h4-unwritten > div > span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.h4-unwritten i {
+  width: 36px;
+  height: 46px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--h4-faint);
+  border-radius: 7px;
+  opacity: 0.6;
+}
+
+.h4-unwritten b {
+  width: 46%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+.h4-unwritten span:nth-child(2) { opacity: 0.66; }
+.h4-unwritten span:nth-child(2) b { width: 58%; }
+.h4-unwritten span:nth-child(3) { opacity: 0.36; }
+.h4-unwritten span:nth-child(3) b { width: 38%; }
+
+@media (max-width: 899px) {
+  /* On a phone the pages come one under the other, and one empty one is enough. */
+  .h4-leaf--right:has(> .h4-unwritten:only-child) {
+    display: none;
+  }
+}
+
 /* ─── Settings: the panel from your avatar, and the six places ─────────── */
 .proto-settings-modal.h4-settings,
 .proto-settings-sheet.h4-settings,
@@ -1376,7 +1485,7 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   align-items: center;
   box-sizing: border-box;
   height: 46px;
-  padding: 0 8px 0 16px;
+  padding: 0 8px;
 }
 
 .h4-page-cover::before {
@@ -1400,12 +1509,34 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   gap: 8px;
   min-width: 0;
   height: 100%;
-  padding: 0 0 0 64px;
+  padding: 0;
   font-size: 15px;
   font-weight: 620;
 }
 
+.h4-page-cover__who {
+  flex: none;
+  min-width: 80px;
+}
+
+.h4-page-cover__who button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+.h4-page-cover__who button:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
 .h4-page-cover__open,
+.h4-page-cover__who button,
 .h4-page-cover .proto-toolbar-icon-btn {
   --pds-text-primary: #ffffff;
   --pds-text-secondary: #ffffff;
@@ -1436,17 +1567,17 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   font-weight: 560;
 }
 
-html.harvous-4-shell .proto-editor-surface [data-proto-note-title] {
-  font-size: 1.95rem !important;
+html.harvous-4-shell .proto-editor-paper :is(.card-full-editable textarea[placeholder='Title'], .proto-note-readonly__title) {
+  font-size: 36px !important;
   font-weight: 680 !important;
-  line-height: 1.18 !important;
+  line-height: 1.1 !important;
   letter-spacing: -0.014em !important;
   margin-bottom: 12px !important;
 }
 
 @media (max-width: 899px) {
-  html.harvous-4-shell .proto-editor-surface [data-proto-note-title] {
-    font-size: 1.65rem !important;
+  html.harvous-4-shell .proto-editor-paper :is(.card-full-editable textarea[placeholder='Title'], .proto-note-readonly__title) {
+    font-size: 30px !important;
     margin-bottom: 8px !important;
   }
 }
@@ -1460,24 +1591,17 @@ html.harvous-4-shell .proto-editor-surface .scripture-pill:not(.scripture-pill-d
   font-weight: 620 !important;
 }
 
-/* The paper grows with the page and its foot, and the foot follows the writing. */
-html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) {
+/* The paper grows with the writing. */
+html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   flex: 1 0 auto;
 }
 
-html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-editable {
-  flex: none;
-  height: auto;
-  min-height: 190px;
+/* What a page is, first thing in its details. */
+.h4-details__about {
+  padding: 4px 14px 8px;
 }
 
-.h4-page-foot {
-  margin: 30px 12px 40px;
-  padding-top: 18px;
-  border-top: 1px solid var(--h4-line);
-}
-
-.h4-page-foot button {
+.h4-details__about button {
   cursor: pointer;
 }
 
@@ -1553,15 +1677,10 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
 }
 
 .h4-choose {
-  position: absolute;
-  z-index: 60;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: min(300px, 100%);
-  padding: 8px;
+  flex: 1 1 100%;
+  padding: 6px;
   border-radius: 20px;
-  background: var(--h4-page);
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+  background: var(--h4-tint);
 }
 
 .h4-choose ul {
@@ -1640,14 +1759,38 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
   position: relative;
 }
 
-.h4-foot-who .proto-note-destination {
-  top: auto;
-  bottom: calc(100% + 2px);
+/* The places it can be shared with open in line, under the row that asked. */
+html.harvous-4-shell .h4-foot-who .proto-note-destination {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0 0 12px;
+  padding: 6px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--h4-tint);
+  box-shadow: none;
+  animation: none;
 }
 
-.h4-page-foot > .h4-foot-row + *,
-.h4-foot-who + .h4-foot-row {
+.h4-details__about > .h4-also {
+  margin: 12px 0;
+}
+
+.h4-details__about > .h4-topics,
+.h4-details__about > .h4-topics__edit {
+  margin-bottom: 12px;
+}
+
+.h4-details__about > * + .h4-foot-row,
+.h4-details__about > .h4-foot-who + * {
   border-top: 1px solid var(--h4-line);
+}
+
+.h4-details__about > .h4-foot-who + .h4-also {
+  margin-top: 0;
+  padding-top: 14px;
 }
 
 .h4-foot-row__tile {
@@ -1868,7 +2011,7 @@ html.harvous-4-shell .pds-reader__column .pds-reader__compare-add {
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  min-width: 72px;
+  min-width: 80px;
 }
 
 html .h4-page-cover .proto-toolbar-icon-btn {
@@ -2196,12 +2339,30 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
   }
 
   .h4-leaf__passage {
-    font-size: 36px;
+    font-size: 42px;
+    line-height: 1.04;
+  }
+
+  .h4-leaf .h4-leaf__when {
+    padding-top: 9px;
+    font-size: 17px;
+  }
+
+  .h4-words,
+  .h4-leaf .h4-leaf__verse.h4-words {
+    --words: calc(100vh - 430px);
+    padding-top: 24px;
+    font-size: 20px;
   }
 
   .h4-leaf .h4-leaf__verse {
-    padding-top: 20px;
-    font-size: 22px;
+    padding-top: 22px;
+    font-size: 23px;
+  }
+
+  .h4 .h4-leaf__ask {
+    margin-top: 24px;
+    font-size: 23px;
   }
 
   .h4-leaf__do {
@@ -2214,7 +2375,7 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
   }
 
   .h4-leaf__title {
-    font-size: 26px;
+    font-size: 28px;
   }
 
   .h4 .h4-back {
@@ -2657,27 +2818,79 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
   padding-bottom: 110px;
 }
 
+/* What the others wrote lies closed until you have written. */
 .h4-covered {
-  margin-bottom: 26px;
-  padding: 22px;
-  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 30px;
+  padding: 30px 20px 28px;
+  border-radius: 28px;
   background: var(--h4-tile);
+  text-align: center;
+}
+
+.h4-closed {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+
+.h4-closed > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  width: 92px;
+  height: 118px;
+  padding: 16px 14px 0;
+  border-radius: 12px;
+  background: var(--h4-raised);
+  box-shadow: 0 10px 20px -10px rgba(40, 30, 20, 0.4), 0 0 0 0.5px var(--h4-edge);
+  transform: rotate(-5deg);
+}
+
+.h4-closed > span + span {
+  margin-left: -14px;
+  transform: rotate(4deg) translateY(4px);
+}
+
+.h4 .h4-closed .h4-face {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 4px;
+  box-shadow: none;
+  font-size: 18px;
+}
+
+.h4-closed i {
+  align-self: stretch;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+.h4-closed i:last-child {
+  width: 60%;
 }
 
 .h4 .h4-covered h2 {
-  margin-top: 12px;
-  font-size: 21px;
-  font-weight: 660;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .h4 .h4-covered p {
-  margin: 4px 0 16px;
+  margin: 6px 0 18px;
   color: var(--h4-muted);
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .h4 .h4-covered .h4-pill {
-  background: var(--h4-page);
+  background: var(--h4-raised);
 }
 
 .h4-said {
@@ -2729,6 +2942,8 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
 
 .h4-facing {
   position: relative;
+  display: flex;
+  flex-direction: column;
   grid-column: 2;
   margin-right: var(--h4-cover-side);
   padding: 42px 46px 60px;
@@ -2820,15 +3035,9 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
 .h4-facing .h4-facing__quiet {
   margin-top: 22px;
   color: var(--h4-muted);
-  font-size: 16px;
+  font-size: 17px;
 }
 
-.h4-facing .h4-facing__quiet--middle {
-  max-width: 300px;
-  margin: 150px auto 0;
-  text-align: center;
-  text-wrap: balance;
-}
 
 .h4-before {
   margin-top: 26px;
@@ -2889,10 +3098,34 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
 
 .h4-before__page {
   display: block;
-  margin-top: 14px;
-  font-size: 18px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 20px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--h4-tile);
   line-height: 1.4;
   text-align: left;
+}
+
+.h4-before__page > * {
+  display: block;
+}
+
+.h4-before__page strong {
+  font-size: 19px;
+  font-weight: 660;
+  line-height: 1.25;
+}
+
+.h4-before__page span {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 17px;
+  line-height: 1.45;
 }
 
 .h4-facing__group {
@@ -3607,39 +3840,41 @@ html.harvous-4-facing .h4-writing {
   border-top: 1px solid var(--h4-line);
 }
 
+/* One thing to press at the foot of every page, in the same spot, with the chapters either side of it. */
 .h4-bible__foot {
-  margin-top: auto;
-  padding-top: 26px;
-}
-
-.h4-bible__foot > .h4-line {
-  width: 100%;
-  border-top: 1px solid var(--h4-line);
-}
-
-.h4-bible__foot nav {
   display: flex;
-  justify-content: space-between;
-  padding-top: 8px;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 28px;
 }
 
-.h4-bible__foot nav button {
-  height: 44px;
-  --pds-text-primary: var(--h4-muted);
-  --color-deep-grey: var(--h4-muted);
-  color: var(--h4-muted);
-  font-size: 15px;
-  font-weight: 600;
+.h4 .h4-bible__foot > :is(.h4-go, .h4-pill) {
+  flex: 1;
 }
 
-.h4-bible .h4-empty {
-  margin: auto;
-  padding: 40px 0;
+.h4 .h4-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--h4-track);
+}
+
+:is(.h4-bible__foot, .h4-leaf__do, .h4-bible .h4-two__keep) > :is(.h4-go, .h4-pill):is(button) {
+  height: 52px;
+  font-size: 17px;
 }
 
 .h4-bible .h4-two__half--yours .h4-two__keep {
+  flex-direction: row;
   margin-top: auto;
-  padding-top: 26px;
+  padding-top: 28px;
+}
+
+.h4-bible .h4-two__half--yours .h4-two__keep > * {
+  flex: 1;
 }
 
 .h4-wait {
@@ -3906,31 +4141,71 @@ html.harvous-4-review .proto-shell__study-dock-layer__slot--review :is(.study-do
   }
 }
 
+/* A page with nothing on it yet: one big picture, a few large words, one thing to press. */
 .h4-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  max-width: 330px;
+  box-sizing: border-box;
+  max-width: 400px;
+  margin: auto;
+  padding: 32px 12px;
   text-align: center;
 }
 
-.h4-empty h2 {
-  font-size: 21px;
-  font-weight: 670;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+.h4-sticker {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 24px;
+  border: 5px solid var(--h4-sticker, #ffffff);
+  border-radius: 32px;
+  background: var(--h4-face) var(--h4-art) center / cover;
+  box-shadow: 0 12px 24px -10px rgba(40, 30, 20, 0.45), 0 0 0 0.5px var(--h4-edge);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  transform: rotate(-5deg);
+}
+
+.h4-sticker .h4-glyph {
+  width: 48px;
+  height: 48px;
+}
+
+:is(.h4, .h4-nothing).h4-empty h2,
+:is(.h4, .h4-layer, .h4-facing) .h4-empty h2 {
+  font-size: 28px;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  line-height: 1.12;
   text-wrap: balance;
 }
 
-.h4-empty p {
+:is(.h4, .h4-nothing).h4-empty p,
+:is(.h4, .h4-layer, .h4-facing) .h4-empty p {
+  margin-top: 8px;
   color: var(--h4-muted);
-  font-size: 15.5px;
+  font-size: 17px;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
-.h4 .h4-empty .h4-go {
+.h4-empty__do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+:is(.h4, .h4-layer, .h4-nothing) .h4-empty__do :is(.h4-go, .h4-pill) {
   flex: none;
-  margin-top: 12px;
+  height: 52px;
+  padding: 0 28px;
+  font-size: 17px;
 }
 
 /* ─── A page read from a photo: the photo in its corner, and large on black ───────────── */
@@ -3976,7 +4251,7 @@ html.harvous-4-shell .proto-editor-surface .ProseMirror img[alt='A page you phot
   object-position: top;
 }
 
-html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [data-proto-note-title]) {
+html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, .card-full-editable textarea[placeholder='Title'], .proto-note-readonly__title) {
   padding-right: 82px !important;
 }
 
@@ -4449,26 +4724,13 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
   font-weight: 600;
 }
 
-.h4-nothing {
+.h4-empty.h4-nothing {
   margin: 0 auto;
-  padding: 34px 20px 38px;
 }
 
-.h4-nothing h2,
-.h4-nothing p {
-  margin: 0;
-}
-
-.h4-nothing > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.h4-empty.h4-nothing .h4-go {
-  margin-top: 0;
+.h4-library > .h4-empty {
+  grid-column: 1 / -1;
+  margin: 12vh auto;
 }
 
 /* ─── A child's own home ──────────────────────────────────────────────────────────────── */
@@ -4568,6 +4830,21 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
   width: var(--h4-cover-w);
   height: var(--h4-cover-h);
   margin-top: 0;
+}
+
+/* The ways to start an empty page, one under the other. */
+html.harvous-4-shell .proto-blank-note-scan:has(.h4-start-template) {
+  display: grid;
+  justify-items: start;
+  margin-top: 10px;
+}
+
+html.harvous-4-shell .proto-blank-note-scan__btn {
+  --pds-text-tertiary: var(--h4-muted);
+  gap: 11px;
+  min-height: 42px;
+  color: var(--h4-muted) !important;
+  font-size: 16.5px;
 }
 
 /* ─── Search ──────────────────────────────────────────────────────────── */

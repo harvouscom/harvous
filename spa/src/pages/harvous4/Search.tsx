@@ -344,7 +344,7 @@ export default function Search() {
                   <div><button type="button" className="h4-pill" onClick={() => { void own.refetch(); if (group) void theirs.refetch(); }}>Try again</button></div>
                 </div>
               ) : waiting && !count ? (
-                <div className="h4-bones" role="status" aria-label="Searching"><span /><span /><span /></div>
+                <div className="h4-wait" role="status" aria-label="Searching"><span /><span /><span /></div>
               ) : !count ? <NothingFound query={query} /> : null}
             </div>
           )}

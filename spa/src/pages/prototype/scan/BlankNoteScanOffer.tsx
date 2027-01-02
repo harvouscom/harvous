@@ -16,7 +16,7 @@
  * went to the Camera app — see scan-pending.ts) the line becomes "Add the photo you just took",
  * because that is the one thing this note is now waiting on.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Icon from '@/components/react/Icon';
 import ScanTextTrigger from './ScanTextTrigger';
 import '../../../styles/scan-offer.css';
@@ -30,7 +30,10 @@ import {
   useScanPending,
 } from './scan-pending';
 
-export default function BlankNoteScanOffer() {
+export default function BlankNoteScanOffer({ instead }: {
+  /** Harvous 4's other way to start, in place of the line about the Camera app. */
+  instead?: ReactNode;
+} = {}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const scanState = useScanPending();
@@ -94,7 +97,7 @@ export default function BlankNoteScanOffer() {
             <Icon name="camera" size={13} aria-hidden />
             <span>or scan a page</span>
           </ScanTextTrigger>
-          {offerCameraApp ? (
+          {instead ?? (offerCameraApp ? (
             <button
               type="button"
               className="proto-blank-note-scan__hint"
@@ -102,7 +105,7 @@ export default function BlankNoteScanOffer() {
             >
               Prefer the Camera app? Take it there, then come back — this note will wait.
             </button>
-          ) : null}
+          ) : null)}
         </>
       )}
     </div>

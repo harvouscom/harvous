@@ -13,6 +13,7 @@ import { useProtoShell } from '../../layouts/proto-shell-context';
 import { followResource } from '../prototype/library-panel/use-open-resource';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
 import { useHomeNotes } from '../prototype/useHomeNotes';
+import Blank from './Blank';
 import { byBook, type KeptMark } from './kept';
 import { pageTitle } from './open-notebook';
 import { readPassage } from './facing';
@@ -82,12 +83,14 @@ export default function Kept({ kind }: { kind: Kind }) {
           <input value={find} onChange={(event) => setFind(event.target.value)} placeholder={`Find in your ${NAME[kind].toLowerCase()}`} aria-label={`Find in your ${NAME[kind].toLowerCase()}`} />
         </label>
         {waiting ? (
-          <div className="h4-bones" role="status" aria-label="Opening"><span /><span /><span /></div>
+          <div className="h4-wait" role="status" aria-label="Opening"><span /><span /><span /></div>
         ) : none ? (
-          <div className="h4-empty">
-            <h2>{wanted ? `Nothing on “${find.trim()}” yet.` : kind === 'notes' ? 'Nothing written yet.' : kind === 'highlights' ? 'Nothing marked yet.' : 'Nothing kept yet.'}</h2>
-            <p>{wanted ? 'Try another word.' : kind === 'highlights' ? 'Mark a verse while you read, and it shows here.' : kind === 'resources' ? 'Links and files you save stand here.' : 'Your first page shows here.'}</p>
-          </div>
+          <Blank
+            cover={kind === 'notes' ? 'ink' : kind === 'highlights' ? 'ochre' : 'blue'}
+            icon={wanted ? 'magnifying-glass' : kind === 'notes' ? 'pen-to-square' : kind === 'highlights' ? 'highlighter' : 'link'}
+            title={wanted ? `Nothing on “${find.trim()}” yet` : kind === 'notes' ? 'Nothing written yet' : kind === 'highlights' ? 'Nothing marked yet' : 'Nothing kept yet'}
+            line={wanted ? 'Try another word.' : kind === 'highlights' ? 'Mark a verse while you read, and it stays here.' : kind === 'resources' ? 'Links and files you save stand here.' : 'Your first page shows up here.'}
+          />
         ) : kind === 'highlights' ? (
           <div className="h4-kept__books">
             {shownGroups.map((group) => (

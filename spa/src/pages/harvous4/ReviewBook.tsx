@@ -12,6 +12,7 @@ import { useReviewSession, type ReviewItemView } from '../../hooks/queries/useRe
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
 import { readPassage } from './facing';
+import Blank from './Blank';
 import { Before } from './FacingPage';
 import { paint } from './Notebook';
 import { Screen, TopBar } from './Screen';
@@ -98,7 +99,7 @@ export default function ReviewBook() {
             {answered && about.current ? (
               <Answered key={about.current.id} item={about.current} />
             ) : (
-              <p className="h4-facing__quiet h4-facing__quiet--middle">Answer first. Your own page opens here.</p>
+              <Blank cover="blue" icon="circle-check" title="Answer first" line="Then your own page opens here." />
             )}
           </div>
         </section>

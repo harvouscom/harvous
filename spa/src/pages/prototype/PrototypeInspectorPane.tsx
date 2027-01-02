@@ -111,6 +111,8 @@ interface PrototypeInspectorPaneProps {
   sharedSpaceId?: string | null;
   noteAuthorUserId?: string | null;
   noteAuthorDisplayName?: string | null;
+  /** Harvous 4: who can read it, its notebooks and topics, and when it was saved. Comes first. */
+  about?: ReactNode;
   onSelectActivity?: (item: NoteActivityItem) => void;
   activeActivityId?: string | null;
   /** Draft compose — light inspector (Templates + muted Info). */
@@ -148,6 +150,7 @@ export function resolveInspectorNoteAction(input: {
 
 export default function PrototypeInspectorPane({
   note,
+  about,
   spaceId = '',
   contextSpaceId = null,
   sharedSpaceId = null,
@@ -365,6 +368,56 @@ export default function PrototypeInspectorPane({
     />
   ) : null;
 
+  /* In Harvous 4 your own page opens with these in plain words, so only what is left is listed, last. */
+  const aboutSaysIt = HARVOUS_4 && !isForeignNote;
+  const hasMoreInfo =
+    !aboutSaysIt ||
+    showTemplateFrom ||
+    (!isDraftCompose &&
+      (note.simpleNoteId != null || Boolean(startedIn) || Boolean(contributorsLine) || Boolean(note.noteType && note.noteType !== 'default')));
+  const info = (
+    <section className="proto-inspector-section">
+      <PrototypeSectionHeader>Info</PrototypeSectionHeader>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {isDraftCompose ? (
+          <>
+            <InspectorRow label="Status" value="Draft" />
+            <InspectorRow label="Words" value={String(wordCount)} />
+            {templateFromRow}
+          </>
+        ) : (
+          <>
+            {note.simpleNoteId != null ? (
+              <InspectorSimpleNoteIdRow simpleNoteId={note.simpleNoteId} />
+            ) : null}
+            {aboutSaysIt ? null : (
+              <>
+                <InspectorRow label="Created" value={createdStr} />
+                <InspectorRow
+                  label="Added by"
+                  value={<InspectorAddedByValue note={note} contextSpaceId={contextSpaceId} />}
+                />
+              </>
+            )}
+            {startedInRow}
+            {aboutSaysIt ? null : <InspectorRow label="Edited" value={updatedStr} />}
+            {contributorsLine ? (
+              <InspectorRow label="Written by" value={contributorsLine} />
+            ) : null}
+            {aboutSaysIt ? null : <InspectorRow label="Words" value={String(wordCount)} />}
+            {templateFromRow}
+            {note.noteType && note.noteType !== 'default' ? (
+              <InspectorRow label="Type" value={capitalize(note.noteType)} />
+            ) : null}
+            {note.isPublic ? (
+              <InspectorRow label="Sharing" value="Anyone with link" />
+            ) : null}
+          </>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <div className="proto-inspector">
       {HARVOUS_4 ? (
@@ -375,42 +428,8 @@ export default function PrototypeInspectorPane({
           </button>
         </header>
       ) : null}
-      <section className="proto-inspector-section">
-        <PrototypeSectionHeader>Info</PrototypeSectionHeader>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {isDraftCompose ? (
-            <>
-              <InspectorRow label="Status" value="Draft" />
-              <InspectorRow label="Words" value={String(wordCount)} />
-              {templateFromRow}
-            </>
-          ) : (
-            <>
-              {note.simpleNoteId != null ? (
-                <InspectorSimpleNoteIdRow simpleNoteId={note.simpleNoteId} />
-              ) : null}
-              <InspectorRow label="Created" value={createdStr} />
-              <InspectorRow
-                label="Added by"
-                value={<InspectorAddedByValue note={note} contextSpaceId={contextSpaceId} />}
-              />
-              {startedInRow}
-              <InspectorRow label="Edited" value={updatedStr} />
-              {contributorsLine ? (
-                <InspectorRow label="Written by" value={contributorsLine} />
-              ) : null}
-              <InspectorRow label="Words" value={String(wordCount)} />
-              {templateFromRow}
-              {note.noteType && note.noteType !== 'default' ? (
-                <InspectorRow label="Type" value={capitalize(note.noteType)} />
-              ) : null}
-              {note.isPublic ? (
-                <InspectorRow label="Sharing" value="Anyone with link" />
-              ) : null}
-            </>
-          )}
-        </div>
-      </section>
+      {about}
+      {HARVOUS_4 ? null : info}
 
       {templates ? <PrototypeInspectorTemplatesSection {...templates} /> : null}
 
@@ -463,7 +482,7 @@ export default function PrototypeInspectorPane({
 
       {!isForeignNote && !isDraftCompose ? (
         <>
-      {/* In Harvous 4 these are at the foot of the page itself, and so are its notebooks. */}
+      {/* In Harvous 4 `about` holds these, and the page's notebooks. */}
       {HARVOUS_4 ? null : (
       <section className="proto-inspector-section">
         <PrototypeSectionHeader>Tags</PrototypeSectionHeader>
@@ -596,6 +615,8 @@ export default function PrototypeInspectorPane({
 
         </>
       ) : null}
+
+      {HARVOUS_4 && hasMoreInfo ? info : null}
 
       {destructiveAction && !isDraftCompose && !(HARVOUS_4 && destructiveAction === 'delete-everywhere') ? (
         <div className="proto-inspector-delete">

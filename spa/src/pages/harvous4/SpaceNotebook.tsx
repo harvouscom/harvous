@@ -32,6 +32,8 @@ import PrototypeSpaceHub from '../prototype/PrototypeSpaceHub';
 import SharedSpaceMemberAvatar from '../prototype/SharedSpaceMemberAvatar';
 import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useServiceNote } from '../prototype/use-service-note';
+import Blank from './Blank';
+import { readPassage } from './facing';
 import OpenNotebook, { PageList } from './OpenNotebook';
 import GroupMenu from './GroupMenu';
 import { useFamilySpaceId } from './FamilyShelf';
@@ -92,7 +94,10 @@ export default function SpaceNotebook() {
 
   const start = passageStart(gathering?.reference);
   const chapter = usePrototypeBibleChapter(start?.book, start?.chapter, getEffectiveDefaultTranslation());
-  const verse = start ? chapter.data?.verses.find((v) => v.number === start.verse)?.text : null;
+  const range = readPassage(gathering?.reference);
+  const verses = start
+    ? (chapter.data?.verses ?? []).filter((v) => v.number >= start.verse && v.number <= Math.max(start.verse, range?.to ?? 0)).slice(0, 12)
+    : [];
 
   /* Write first, then read each other. Anyone can still open theirs sooner. */
   const { isMobileSidebar } = useProtoShell();
@@ -108,6 +113,8 @@ export default function SpaceNotebook() {
   const covered = gathering !== null && theirs.length > 0 && !written && early !== gathering?.id;
 
   const title = spaceTitle ?? 'Notebook';
+  const cover = coverFor(space?.color, activeSpaceId ?? '');
+  const glyph = space?.orgId ? 'church' : glyphFor(title, activeSpaceId ?? '');
   const goHome = () => switchToSpace(null);
 
   if (tools) {
@@ -181,8 +188,8 @@ export default function SpaceNotebook() {
     <>
     <OpenNotebook
       title={title}
-      cover={coverFor(space?.color, activeSpaceId ?? '')}
-      glyph={space?.orgId ? 'church' : glyphFor(title, activeSpaceId ?? '')}
+      cover={cover}
+      glyph={glyph}
       onHome={goHome}
       more={{ label: 'Notebook', onOpen: () => setMenu(true) }}
       people={
@@ -217,13 +224,20 @@ export default function SpaceNotebook() {
             <>
               <h2 className="h4-leaf__passage">{gathering.reference ?? gathering.title}</h2>
               <p className="h4-leaf__when">{meetLine(gathering, now)}</p>
-              {verse ? <p className="h4-leaf__verse">{verse}</p> : null}
+              {verses.length ? (
+                <p className="h4-leaf__verse h4-words">{verses.map((v) => <span key={v.number}>{v.text.trim()} </span>)}</p>
+              ) : null}
             </>
-          ) : coming.isPending ? null : (
+          ) : coming.isPending ? null : thread ? (
             <>
-              <h2 className="h4-leaf__passage">{thread?.title ?? 'Write whenever'}</h2>
-              <p className="h4-leaf__when">{(thread && sequenceStepLabel(thread)) ?? 'No day is set for meeting'}</p>
+              <h2 className="h4-leaf__passage">{thread.title}</h2>
+              <p className="h4-leaf__when">{sequenceStepLabel(thread) ?? 'No day is set for meeting'}</p>
             </>
+          ) : (
+            <Blank
+              cover={cover} glyph={glyph} title="Write whenever"
+              line={canWrite ? 'No day is set for meeting. What you write here, everyone in it can read.' : 'No day is set for meeting. New pages show up here.'}
+            />
           )}
           <div className="h4-leaf__do">
             {thumb ? null : gathering ? (
@@ -256,7 +270,9 @@ export default function SpaceNotebook() {
         <>
           {covered ? (
             <section className="h4-covered">
-              <div className="h4-faces" aria-hidden>{theirs.slice(0, FACES).map((note) => <Face key={note.id} note={note} who={who(note)} />)}</div>
+              <div className="h4-closed" aria-hidden>
+                {theirs.slice(0, 3).map((note) => <span key={note.id}><Face note={note} who={who(note)} /><i /><i /><i /></span>)}
+              </div>
               <h2>{namesLine(theirs.map((note) => who(note).name))}</h2>
               <p>Write yours first, and theirs open here.</p>
               <button type="button" className="h4-pill" onClick={() => setEarly(gathering!.id)}>Read now</button>
@@ -270,7 +286,8 @@ export default function SpaceNotebook() {
           ))}
         <PageList
           title={covered || reading.length ? 'Earlier' : 'Pages'}
-          empty={!notes.ready ? 'Opening…' : covered || reading.length ? 'Earlier pages will be listed here.' : 'Nothing is written here yet.'}
+          empty={covered || reading.length ? 'Pages from other weeks line up here.' : 'What you each write lines up here.'}
+          wait={notes.ready ? undefined : 'Opening…'}
           pages={listed.filter((note) => !reading.includes(note) && note !== mine).slice(0, LISTED).map((note) => {
             const { name, member } = who(note);
             return {

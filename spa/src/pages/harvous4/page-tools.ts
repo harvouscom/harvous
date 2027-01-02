@@ -17,12 +17,12 @@ const subscribe = (listener: () => void) => {
 
 export const usePageToolsHost = () => useSyncExternalStore(subscribe, () => host, () => null);
 
-/** The bar holds a page's older versions; the foot of the page opens them. */
+/** The bar holds a page's older versions; the page's details open them. */
 let history: (() => void) | null = null;
 export function setPageHistory(open: (() => void) | null): void {
   history = open;
 }
-export const openPageHistory = (otherwise: () => void) => (history ?? otherwise)();
+export const openPageHistory = () => history?.();
 
 /** Taking the page out of the notebook it lies in, which the page's menu offers beside Delete. */
 export type PageRemoval = {
