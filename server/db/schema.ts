@@ -3093,6 +3093,18 @@ export const VerseTextCache = pgTable('VerseTextCache', {
   primaryKey({ columns: [table.reference, table.translation] }),
 ]);
 
+// ─── FinishedNotebooks (Harvous 4) ──────────────────────────────────────────
+
+/**
+ * Notebooks a person has taken from their shelf to their library. Only their own shelf changes, also
+ * for a group's notebook. `notebookId` is the shelf's own id: a space, a Thread, or a folder's.
+ */
+export const FinishedNotebooks = pgTable('FinishedNotebooks', {
+  userId: text('userId').notNull(),
+  notebookId: text('notebookId').notNull(),
+  finishedAt: ts('finishedAt').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.notebookId] })]);
+
 // ─── BibleTranslations (registry of supported Bible translations) ─────────────
 
 export const BibleTranslations = pgTable('BibleTranslations', {

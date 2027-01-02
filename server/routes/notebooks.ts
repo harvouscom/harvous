@@ -1,4 +1,4 @@
-/** The folders you made, as the Harvous 4 shelf reads them, and giving one a new name. */
+/** Your notebooks, as the Harvous 4 shelf reads them: the folders you made, a new name, and the finished ones. */
 import { Hono } from 'hono';
 import { handleAPIError } from '@/utils/error-handling';
 import { rateLimit } from '@/utils/rate-limit';
@@ -16,6 +16,7 @@ import {
   removePrototypeEmptyFolderLabel,
   serializePrototypeEmptyFolderLabels,
 } from '../utils/prototype-empty-folder-labels';
+import { finishedInput, listFinished, setFinished } from '../utils/finished-notebooks';
 import { NOT_ONBOARDING_NOTES_THREAD, NOT_ONBOARDING_SYSTEM_NOTES } from '../utils/purge-onboarding-content';
 
 const route = new Hono();
@@ -139,6 +140,30 @@ route.post('/api/notebooks/rename', requireAuth, rateLimit('write'), async (c) =
     return c.json({ success: true, name: to });
   } catch (error) {
     const standardError = handleAPIError(error, { endpoint: '/api/notebooks/rename', action: 'rename_notebook' });
+    return c.json({ error: standardError.message, code: standardError.code }, 500);
+  }
+});
+
+route.get('/api/notebooks/finished', requireAuth, rateLimit('read'), async (c) => {
+  try {
+    const { userId } = getAuthenticatedAuth(c);
+    return c.json({ finished: await listFinished(userId) }, 200, { 'Cache-Control': 'private, max-age=0, no-store' });
+  } catch (error) {
+    const standardError = handleAPIError(error, { endpoint: '/api/notebooks/finished', action: 'get_finished_notebooks' });
+    return c.json({ error: standardError.message, code: standardError.code }, 500);
+  }
+});
+
+/** A date finishes it, and null puts it back on the shelf. */
+route.put('/api/notebooks/finished', requireAuth, rateLimit('write'), async (c) => {
+  try {
+    const { userId } = getAuthenticatedAuth(c);
+    const input = finishedInput.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.json({ error: 'A notebook and a date are required', code: 'BAD_REQUEST' }, 400);
+    await setFinished(userId, input.data);
+    return c.json({ success: true });
+  } catch (error) {
+    const standardError = handleAPIError(error, { endpoint: '/api/notebooks/finished', action: 'set_finished_notebook' });
     return c.json({ error: standardError.message, code: standardError.code }, 500);
   }
 });

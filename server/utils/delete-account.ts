@@ -97,6 +97,7 @@ import {
   UserNodeStates,
   UserSeasonalXP,
   VerseStickers,
+  FinishedNotebooks,
   WeeklyStreaks,
   ClerkUserMapping,
 } from '../db';
@@ -193,6 +194,7 @@ function databaseSteps(userId: string): Step[] {
     ['thread member orders', () => byUser(StudyThreadMemberOrders)],
     ['thread links', () => byUser(StudyThreadShares)],
     ['verse stickers', () => byUser(VerseStickers)],
+    ['finished notebooks', () => byUser(FinishedNotebooks)],
     ['thread progress', () => byUser(ThreadProgress)],
     ['note connections', () => byUser(NoteConnections)],
     ['chat origins', () => byUser(NoteChatOrigins)],
