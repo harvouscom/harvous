@@ -21,7 +21,7 @@ export default function NothingFound({ query }: { query: string }) {
     void navigate({ to: prototypeReadRouteTo(), params: { book: bookSlug(book!), chapter: '1' }, search: {} });
   };
   return (
-    <div className="h4-empty h4-none" role="status">
+    <div className="h4-empty h4-nothing" role="status">
       <h2>Nothing on {book ?? `“${asked}”`} yet</h2>
       <p>{book ? 'You haven’t written about it or marked a verse in it.' : 'None of your pages or highlights say that.'}</p>
       <div>
