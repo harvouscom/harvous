@@ -1,4 +1,4 @@
-/** The words at the foot of a page. */
+/** The words about a page: its date, when it was saved, and who can read it. */
 import type { NoteDetail } from '../../hooks/queries/useNote';
 
 const dayOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -47,4 +47,14 @@ export function whoCanRead(note: Readers, isOwn: boolean, authorName: string | n
   if (spaces.length) return { shared: true, title: where, line: together ? 'They can write on it too' : 'Only you can change it' };
   if (note.isPublic) return { shared: true, title: 'Anyone with the link can read this', line: 'Only you can change it' };
   return { shared: false, title: 'Only you can read this', line: 'Share it from the menu on the cover' };
+}
+
+/** A page that is not saved yet goes by where it is about to be saved. */
+export function whoReads(
+  note: Readers, isDraft: boolean, isOwn: boolean, authorName: string | null,
+  destination: { label: string | null; isHome: boolean } | null,
+) {
+  return isDraft && destination && !destination.isHome
+    ? { shared: true, title: `${destination.label || 'Your group'} can read this`, line: 'Once it is saved' }
+    : whoCanRead(note, isOwn || isDraft, authorName);
 }

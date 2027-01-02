@@ -1376,7 +1376,7 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   align-items: center;
   box-sizing: border-box;
   height: 46px;
-  padding: 0 8px 0 16px;
+  padding: 0 8px;
 }
 
 .h4-page-cover::before {
@@ -1400,12 +1400,34 @@ html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   gap: 8px;
   min-width: 0;
   height: 100%;
-  padding: 0 0 0 64px;
+  padding: 0;
   font-size: 15px;
   font-weight: 620;
 }
 
+.h4-page-cover__who {
+  flex: none;
+  min-width: 80px;
+}
+
+.h4-page-cover__who button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+.h4-page-cover__who button:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
 .h4-page-cover__open,
+.h4-page-cover__who button,
 .h4-page-cover .proto-toolbar-icon-btn {
   --pds-text-primary: #ffffff;
   --pds-text-secondary: #ffffff;
@@ -1460,24 +1482,17 @@ html.harvous-4-shell .proto-editor-surface .scripture-pill:not(.scripture-pill-d
   font-weight: 620 !important;
 }
 
-/* The paper grows with the page and its foot, and the foot follows the writing. */
-html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) {
+/* The paper grows with the writing. */
+html.harvous-4-shell .proto-editor-scroll .proto-editor-paper {
   flex: 1 0 auto;
 }
 
-html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-editable {
-  flex: none;
-  height: auto;
-  min-height: 190px;
+/* What a page is, first thing in its details. */
+.h4-details__about {
+  padding: 4px 14px 8px;
 }
 
-.h4-page-foot {
-  margin: 30px 12px 40px;
-  padding-top: 18px;
-  border-top: 1px solid var(--h4-line);
-}
-
-.h4-page-foot button {
+.h4-details__about button {
   cursor: pointer;
 }
 
@@ -1553,15 +1568,10 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
 }
 
 .h4-choose {
-  position: absolute;
-  z-index: 60;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: min(300px, 100%);
-  padding: 8px;
+  flex: 1 1 100%;
+  padding: 6px;
   border-radius: 20px;
-  background: var(--h4-page);
-  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+  background: var(--h4-tint);
 }
 
 .h4-choose ul {
@@ -1640,14 +1650,38 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
   position: relative;
 }
 
-.h4-foot-who .proto-note-destination {
-  top: auto;
-  bottom: calc(100% + 2px);
+/* The places it can be shared with open in line, under the row that asked. */
+html.harvous-4-shell .h4-foot-who .proto-note-destination {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0 0 12px;
+  padding: 6px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--h4-tint);
+  box-shadow: none;
+  animation: none;
 }
 
-.h4-page-foot > .h4-foot-row + *,
-.h4-foot-who + .h4-foot-row {
+.h4-details__about > .h4-also {
+  margin: 12px 0;
+}
+
+.h4-details__about > .h4-topics,
+.h4-details__about > .h4-topics__edit {
+  margin-bottom: 12px;
+}
+
+.h4-details__about > * + .h4-foot-row,
+.h4-details__about > .h4-foot-who + * {
   border-top: 1px solid var(--h4-line);
+}
+
+.h4-details__about > .h4-foot-who + .h4-also {
+  margin-top: 0;
+  padding-top: 14px;
 }
 
 .h4-foot-row__tile {
@@ -1868,7 +1902,7 @@ html.harvous-4-shell .pds-reader__column .pds-reader__compare-add {
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  min-width: 72px;
+  min-width: 80px;
 }
 
 html .h4-page-cover .proto-toolbar-icon-btn {
@@ -4568,6 +4602,12 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
   width: var(--h4-cover-w);
   height: var(--h4-cover-h);
   margin-top: 0;
+}
+
+/* The ways to start an empty page, one under the other. */
+html.harvous-4-shell .proto-blank-note-scan:has(.h4-start-template) {
+  display: grid;
+  justify-items: start;
 }
 
 /* ─── Search ──────────────────────────────────────────────────────────── */
