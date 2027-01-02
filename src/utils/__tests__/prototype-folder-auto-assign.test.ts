@@ -96,6 +96,46 @@ describe('applyIdleFolderAutoAssign', () => {
     expect(result.collectionUserOverride).toBe(true);
   });
 
+  // Passed as `false` so these keep covering today's app when Harvous 4 is switched on.
+  describe('folders added by hand', () => {
+    const filed: CollectionChromeState = {
+      ...emptyChrome,
+      primaryCollection: 'Salvation',
+      secondaryCollections: ['Journal', 'Grace'],
+      collectionUserOverride: true,
+    };
+    const edit = (prev: CollectionChromeState, body = SALVATION_BODY) =>
+      applyIdleFolderAutoAssign(prev, '10 years ago', body, now, true, false);
+
+    it('survive an edit, whether or not Harvous knows the name', () => {
+      expect(edit(filed).secondaryCollections.slice(0, 2)).toEqual(['Journal', 'Grace']);
+    });
+
+    it('survive a second edit that matches nothing, and clearing the body', () => {
+      expect(edit(edit(filed), '<p>zzz</p>').secondaryCollections).toEqual(expect.arrayContaining(['Journal', 'Grace']));
+      expect(edit(filed, '<p></p>').secondaryCollections).toEqual(['Journal', 'Grace']);
+      expect(edit({ ...filed, collectionPinned: true }, '<p></p>').secondaryCollections).toEqual(['Journal', 'Grace']);
+    });
+
+    it('are all kept past the three Harvous would suggest, with nothing added', () => {
+      const many = { ...filed, secondaryCollections: ['A', 'B', 'C', 'D'] };
+      expect(edit(many, '<p>Been sitting with Romans 8:28 today.</p>').secondaryCollections).toEqual(['A', 'B', 'C', 'D']);
+    });
+
+    it('still leave room for a suggestion', () => {
+      const body = '<p>Wrestling with fear and anxiety while reading John 3:16.</p>';
+      const result = edit({ ...filed, secondaryCollections: ['Journal'] }, body);
+      expect(result.secondaryCollections[0]).toBe('Journal');
+      expect(result.secondaryCollections.length).toBeGreaterThan(1);
+      expect(result.secondaryCollections.length).toBeLessThanOrEqual(3);
+    });
+
+    it('do not stop Harvous refiling a note nobody filed', () => {
+      const auto = { ...filed, collectionUserOverride: false };
+      expect(edit(auto).secondaryCollections).not.toContain('Journal');
+    });
+  });
+
   it('re-ranks primary to the best candidate immediately after a prior auto-update (no cooldown)', () => {
     const stale: CollectionChromeState = {
       ...emptyChrome,

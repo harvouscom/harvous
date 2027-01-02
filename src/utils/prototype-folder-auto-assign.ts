@@ -30,9 +30,9 @@ export function hasAutoFolderBodyContent(bodyHtml: string): boolean {
   return plainBodyForFolderSnapshot(bodyHtml).length > 0;
 }
 
-/** Clear auto-assigned folder chrome; pinned primary is preserved. */
+/** Clear auto-assigned folder chrome; folders someone chose, and a pinned primary, are preserved. */
 export function clearAutoFolderChrome(prev: CollectionChromeState): CollectionChromeState {
-  if (prev.collectionUserOverride && !prev.collectionPinned) return prev;
+  if (prev.collectionUserOverride) return prev;
   if (prev.collectionPinned) {
     return {
       ...prev,
@@ -129,6 +129,19 @@ function withSubjectFolders(
 }
 
 /**
+ * Once someone has filed a note by hand, suggestions may only add to its extra folders. Nothing
+ * records which extras were typed in and which were suggested, so all of them are kept.
+ */
+function keepingFiledFolders(prev: CollectionChromeState, next: CollectionChromeState): CollectionChromeState {
+  const kept = [...prev.secondaryCollections];
+  for (const name of next.secondaryCollections) {
+    if (kept.length >= MAX_SUBJECT_SECONDARIES) break;
+    if (!kept.some((k) => conceptOverlapsForFolders(name, k))) kept.push(name);
+  }
+  return { ...next, secondaryCollections: kept };
+}
+
+/**
  * Full title+body folder assignment (400ms live chip + 700ms autosave).
  * Body text required; title alone does not assign a primary folder.
  */
@@ -152,12 +165,13 @@ export function applyIdleFolderAutoAssign(
   const freezePrimary = prev.collectionPinned || prev.collectionUserOverride;
   const effectiveAllowPrimary = allowPrimaryUpdate && !freezePrimary;
 
-  return withSubjectFolders(
+  const suggested = withSubjectFolders(
     applyAutoCollectionAfterEdit(prev, title, bodyHtml, now, { allowPrimaryUpdate: effectiveAllowPrimary }),
     title,
     bodyHtml,
     effectiveAllowPrimary,
   );
+  return prev.collectionUserOverride ? keepingFiledFolders(prev, suggested) : suggested;
 }
 
 /** True when note-open auto folder should run (saved notes with body text). */
