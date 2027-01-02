@@ -2,6 +2,7 @@
 import { bookIn, daysUntil, whenLabel } from './shelf';
 import { canonicalBookTitle } from '@/utils/scripture-passage-drill';
 import { stripHtmlForListPreview } from '@/utils/html-stripper';
+import { isEncryptedNoteBlob } from '@/utils/note-lock-blob';
 import { stripServerAutoUntitledNoteTitleForDisplay } from '@/utils/server-auto-untitled-note-display';
 import { parseLocalDateInput } from '../../lib/proto-date-picker';
 import { currentSermonFor, formatServiceTime, localTodayIso, type ChurchSermon } from '../../lib/church-services';
@@ -85,6 +86,16 @@ export function pageTitle(note: PageLike): string {
     stripHtmlForListPreview(note.content ?? '', 48) ||
     'New note'
   );
+}
+
+/** The first lines of a page as they were written, one per paragraph, without repeating its title. */
+export function pageLines(html: string | null | undefined, title: string, most = 14): string[] {
+  if (!html || isEncryptedNoteBlob(html)) return [];
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  const blocks = [...body.querySelectorAll('p, h1, h2, h3, h4, li, blockquote')].filter((block) => !block.querySelector('p, li, blockquote'));
+  const lines = (blocks.length ? blocks : [body]).map((block) => (block.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const said = title.replace(/…$/, '').trim();
+  return (said && lines[0]?.startsWith(said) && lines[0].length <= said.length + 1 ? lines.slice(1) : lines).slice(0, most);
 }
 
 /** A Thread's own order when someone set one, otherwise as the server sent it. */

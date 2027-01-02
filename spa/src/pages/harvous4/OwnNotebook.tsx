@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo } from '@/lib/prototype-path';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
+import { useNote } from '../../hooks/queries/useNote';
 import { useOwnFolders } from '../../hooks/queries/useOwnFolders';
 import { usePrototypeStudyThread } from '../../hooks/queries/usePrototypeStudyThread';
 import { usePrototypeStudyThreads } from '../../hooks/queries/usePrototypeStudyThreads';
@@ -11,8 +12,9 @@ import { useLibraryPanelNav } from '../prototype/library-panel/use-library-panel
 import { protoRelativeCaptionAbbrev } from '../prototype/proto-time';
 import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useServiceNote } from '../prototype/use-service-note';
-import OpenNotebook, { PageList } from './OpenNotebook';
-import { inOrder, pageTitle, rememberOpenedFrom } from './open-notebook';
+import Blank from './Blank';
+import OpenNotebook, { PageList, PageWords } from './OpenNotebook';
+import { inOrder, pageLines, pageTitle, rememberOpenedFrom } from './open-notebook';
 import NotebookMenu from './NotebookMenu';
 import { coverFor, folderId, glyphFor } from './shelf';
 import { shown, starterOf, type StarterPage } from './starters';
@@ -85,14 +87,18 @@ export default function OwnNotebook({ id }: { id: string }) {
   const waiting = (starter?.pages ?? []).filter((page) => !startedBy.has(page.id));
   const planned = new Set((starter?.pages ?? []).map((page) => startedBy.get(page.id)));
   const nextUp = waiting[0];
+  const last = useNote(nextUp ? '' : latest?.id ?? '').data;
+  const cover = isYear ? 'ink' : starter?.cover ?? coverFor(null, id);
+  const glyph = isYear ? 'hourglass' : starter?.glyph ?? glyphFor(title, id);
+  const canAdd = isYear || Boolean(folder);
   const row = (page: (typeof all)[number]) => ({
     id: page.id, title: page.title, meta: protoRelativeCaptionAbbrev(page.at), onOpen: () => openPage(page.id),
   });
   const listed = starter?.pages.length
     ? [
-        ...starter.pages.map((page) => {
+        ...starter.pages.map((page, i) => {
           const written = all.find((one) => one.id === startedBy.get(page.id));
-          return written ? row(written) : { id: page.id, title: page.title, meta: shown(page.passage), onOpen: () => write(page) };
+          return written ? row(written) : { id: page.id, title: page.title, meta: shown(page.passage), waiting: i + 1, onOpen: () => write(page) };
         }),
         ...all.filter((page) => !planned.has(page.id)).map(row),
       ]
@@ -102,34 +108,40 @@ export default function OwnNotebook({ id }: { id: string }) {
     <>
     <OpenNotebook
       title={title}
-      cover={isYear ? 'ink' : starter?.cover ?? coverFor(null, id)}
-      glyph={isYear ? 'hourglass' : starter?.glyph ?? glyphFor(title, id)}
+      cover={cover}
+      glyph={glyph}
       people={<span className="h4-nb__who">Only you</span>}
       onHome={() => void navigate({ to: prototypeHomeRouteTo() })}
       more={isYear ? undefined : { label: 'Edit notebook', onOpen: () => setMenu(true) }}
       left={
-        <>
-          <h2 className="h4-leaf__passage">{nextUp ? nextUp.title : latest ? latest.title : 'A clean first page'}</h2>
-          <p className="h4-leaf__when">
-            {nextUp ? shown(nextUp.passage) : latest ? 'Where you left off' : 'Nothing is written here yet'}
-          </p>
-          {nextUp ? <p className="h4-leaf__ask">{nextUp.ask}</p> : null}
-          <div className="h4-leaf__do">
-            {nextUp ? (
-              <button type="button" className="h4-go" onClick={() => write(nextUp)}>Start this page</button>
-            ) : latest ? (
-              <button type="button" className="h4-go" onClick={() => openPage(latest.id)}>Keep writing</button>
-            ) : null}
-            {isYear || folder ? (
-              <button type="button" className={nextUp || latest ? 'h4-pill' : 'h4-go'} onClick={() => write()}>New page</button>
-            ) : null}
-          </div>
-        </>
+        nextUp ? (
+          <>
+            <h2 className="h4-leaf__passage">{nextUp.title}</h2>
+            <p className="h4-leaf__when">{shown(nextUp.passage)}</p>
+            <p className="h4-leaf__ask">{nextUp.ask}</p>
+            <div className="h4-leaf__do"><button type="button" className="h4-go" onClick={() => write(nextUp)}>Start this page</button></div>
+          </>
+        ) : latest ? (
+          <>
+            <h2 className="h4-leaf__passage">{latest.title}</h2>
+            <p className="h4-leaf__when">Where you left off</p>
+            <PageWords lines={pageLines(last?.content, latest.title)} label={`Open ${latest.title}`} onOpen={() => openPage(latest.id)} />
+            <div className="h4-leaf__do"><button type="button" className="h4-go" onClick={() => openPage(latest.id)}>Keep writing</button></div>
+          </>
+        ) : loading ? (
+          <div className="h4-wait" role="status" aria-label="Opening"><span /><span /><span /></div>
+        ) : failed ? null : (
+          <Blank cover={cover} glyph={glyph} title="A clean first page" line="Write anything here. Only you can read it.">
+            {canAdd ? <button type="button" className="h4-go" onClick={() => write()}>Start writing</button> : null}
+          </Blank>
+        )
       }
       right={
         <PageList
           title="Pages"
-          empty={loading ? 'Opening…' : failed ? 'These pages did not load. Try again in a moment.' : 'Your pages will be listed here.'}
+          empty="Each page you write lines up here."
+          wait={loading ? 'Opening…' : failed ? 'These pages did not load. Try again in a moment.' : undefined}
+          onNew={canAdd ? () => write() : undefined}
           pages={listed}
           onAll={hasMore ? () => (isYear ? libraryNav.openList('notes') : openTools()) : undefined}
         />

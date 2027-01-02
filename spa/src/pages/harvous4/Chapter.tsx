@@ -22,6 +22,7 @@ import { buildScripturePillWithQuoteHtml } from '../../lib/votd-scripture-pill-h
 import { noteParamSlug } from '../prototype/proto-route-slugs';
 import { marksByVerse, setChapterView, useChapterView, type ChapterView, type VerseMarks } from './chapter';
 import { Before } from './FacingPage';
+import Blank from './Blank';
 import Layer from './Layer';
 import { paint } from './Notebook';
 import { Screen, TopBar } from './Screen';
@@ -215,33 +216,34 @@ function ChapterScreen({ view, book, chapter, at }: { view: 'yours' | 'map'; boo
                 })}
               </ol>
             ) : (
-              <div className="h4-empty">
-                <Icon name="book-open" size={20} aria-hidden />
-                <h2>Nothing of yours in {book} {chapter} yet</h2>
-                <p>Mark a verse or write about one, and it shows here.</p>
-                <button type="button" className="h4-go" onClick={() => setChapterView('whole')}>Read it here</button>
-              </div>
+              <Blank icon="highlighter" cover="ochre" title="No marks here yet" line={`Mark a verse as you read ${book}\u00a0${chapter}, and it stays on this page.`} />
             )}
 
             <footer className="h4-bible__foot">
-              <button type="button" className="h4-line" onClick={() => setChapterView('whole')}>
-                <span className="h4-line__icon"><Icon name="book-open" size={14} aria-hidden /></span>
-                <span className="h4-line__text"><strong>Read the whole chapter</strong><span>Here, in the {translation}</span></span>
-                <Icon name="caret-right" size={11} className="h4-line__more" aria-hidden />
-              </button>
-              <nav aria-label="Chapters">
-                {before ? <button type="button" onClick={() => go(before.book, before.chapter)}>{before.book} {before.chapter}</button> : <span />}
-                {after ? <button type="button" onClick={() => go(after.book, after.chapter)}>{after.book} {after.chapter}</button> : null}
-              </nav>
+              {before ? (
+                <button type="button" className="h4-step" aria-label={`${before.book} ${before.chapter}`} title={`${before.book} ${before.chapter}`} onClick={() => go(before.book, before.chapter)}>
+                  <Icon name="arrow-left" size={16} aria-hidden />
+                </button>
+              ) : null}
+              <button type="button" className={ready && verses.length && !mine.length ? 'h4-go' : 'h4-pill'} onClick={() => setChapterView('whole')}>Read the chapter</button>
+              {after ? (
+                <button type="button" className="h4-step" aria-label={`${after.book} ${after.chapter}`} title={`${after.book} ${after.chapter}`} onClick={() => go(after.book, after.chapter)}>
+                  <Icon name="arrow-right" size={16} aria-hidden />
+                </button>
+              ) : null}
             </footer>
           </div>
         </section>
         <section className="h4-two__half h4-two__half--yours" style={paint('green')} aria-label="What you wrote">
           <p className="h4-two__name"><Icon name="pen-to-square" size={15} aria-hidden /> <span>What you wrote</span></p>
           <div className="h4-two__page">
-            {detail ?? <p className="h4-facing__quiet h4-facing__quiet--middle">Tap a verse, and what you wrote about it opens here.</p>}
-            {verse ? <Before key={verse.number} noteId={null} reference={`${book} ${chapter}:${verse.number}`} /> : null}
-            <div className="h4-two__keep"><button type="button" className="h4-go" onClick={write}>Write a note</button></div>
+            {detail ?? (!ready ? null : view === 'yours' && !mine.length ? (
+              <Blank cover="green" icon="pen-to-square" title="Nothing written yet" line="What you write about this chapter stays beside it." />
+            ) : (
+              <Blank cover="green" icon="bookmark" title="Tap a verse" line="What you wrote about it opens on this page." />
+            ))}
+            {verse ? <Before key={verse.number} noteId={null} none="You haven’t written about this verse yet." reference={`${book} ${chapter}:${verse.number}`} /> : null}
+            <div className="h4-two__keep"><button type="button" className={ready && verses.length && !mine.length ? 'h4-pill' : 'h4-go'} onClick={write}>Write a note</button></div>
           </div>
         </section>
       </div>

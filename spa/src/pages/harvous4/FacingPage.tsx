@@ -24,7 +24,8 @@ import { useHomeNotes } from '../prototype/useHomeNotes';
 import { typedHtml } from './FirstLine';
 import { NotebookCover } from './Notebook';
 import { passageAt, readPassage, threadPath } from './facing';
-import { pageTitle } from './open-notebook';
+import Blank from './Blank';
+import { pageLines, pageTitle } from './open-notebook';
 import { shown } from './starters';
 import ThumbBar, { useKeptDraft } from './ThumbBar';
 import { useNotebooksOfPage } from './use-notebooks-of-page';
@@ -169,12 +170,15 @@ function Beside({ noteId, title, phone }: { noteId: string; title: string; phone
   );
 }
 
-export function Before({ noteId, reference }: { noteId: string | null; reference: string }) {
+export function Before({ noteId, reference, none = 'This is the first time you have written about it.' }: { noteId: string | null; reference: string; none?: string }) {
   const navigate = useNavigate();
+  const { notesById } = useHomeNotes();
   const rows = (useNotesByReference(reference).data?.notes ?? []).filter((note) => note.id !== noteId).slice(0, 4).reverse();
   const [picked, setPicked] = useState<string | null>(null);
   const at = rows.find((row) => row.id === picked) ?? rows[rows.length - 1];
-  if (!at) return <p className="h4-facing__quiet">This is the first time you have written about it.</p>;
+  if (!at) return <p className="h4-facing__quiet">{none}</p>;
+  const title = pageTitle(at);
+  const words = pageLines(notesById.get(at.id)?.content, title, 3).join(' ');
   return (
     <div className="h4-before">
       <ol>
@@ -190,7 +194,8 @@ export function Before({ noteId, reference }: { noteId: string | null; reference
         type="button" className="h4-before__page"
         onClick={() => void navigate({ to: prototypeNoteRouteTo(), params: { noteId: noteParamSlug(at.id) } })}
       >
-        {pageTitle(at)}
+        <strong>{title}</strong>
+        {words ? <span>{words}</span> : null}
       </button>
     </div>
   );
@@ -290,7 +295,7 @@ export default function FacingPage({ noteId, isOwn, title, spaceId }: {
             {spaceId && spaceId !== homeSpaceId ? <Group noteId={noteId} spaceId={spaceId} chapter={`${passage.book} ${passage.chapter}`} /> : null}
           </>
         ) : isOwn || !noteId ? (
-          <p className="h4-facing__quiet h4-facing__quiet--middle">Name a passage, and it opens here with what you wrote about it before.</p>
+          <Blank icon="book-open" title="Type a passage, like Romans 8:16" line="It opens on this page, with what you wrote about it before." />
         ) : null}
       </aside>
       {passage && (isOwn || !noteId) ? <Thread line={line} target={top} /> : null}

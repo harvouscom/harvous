@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '@/components/react/Icon';
 import { useProtoShell } from '../../layouts/proto-shell-context';
+import Blank from './Blank';
 import Layer from './Layer';
 import { NotebookCover, NotebookGlyph, NotebookSpine, paint } from './Notebook';
 import { Screen, TopBar } from './Screen';
@@ -163,10 +164,10 @@ export default function Library({ done, onOpen, onHome }: { done: Done[]; onOpen
             )}
           </>
         ) : (
-          <div className="h4-empty">
-            <h2>Nothing finished yet</h2>
-            <p>When a study is done, choose Finish behind its three dots. It moves here with every page in it.</p>
-          </div>
+          <Blank
+            cover="green" icon="circle-check" title="Nothing finished yet"
+            line="When a study is done, choose Finish behind its three dots. It moves here with every page in it."
+          />
         )}
       </div>
       {sheet ? <Sheet one={sheet} onOpen={onOpen} onClose={() => setSheet(null)} /> : null}
