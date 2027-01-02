@@ -31,6 +31,7 @@ type Sort = (typeof SORTS)[number]['id'];
 
 const SORT_KEY = 'harvous-4-shelf-sort';
 const COLUMN = 122;
+const ROWS = 3;
 
 function readSort(): Sort {
   try {
@@ -98,13 +99,13 @@ export function Standing({ notebook, now, onOpen }: { notebook: Notebook; now: D
 }
 
 /** A dashed place on a new shelf, for what could stand there. */
-export type OpenPlace = { id: string; icon: IconName; title: string; line: string; onOpen: () => void };
+export type OpenPlace = { id: string; icon: IconName; title: string; line: string; count?: number; onOpen: () => void };
 
 function Waiting({ place }: { place: OpenPlace }) {
   return (
     <button type="button" className="h4-standing" onClick={place.onOpen}>
       <span className="h4-standing__cover">
-        <span className="h4-blank" aria-hidden><Icon name={place.icon} size={18} /></span>
+        <span className="h4-blank" aria-hidden>{place.count ? <strong>+{place.count}</strong> : <Icon name={place.icon} size={18} />}</span>
       </span>
       <span className="h4-standing__title">{place.title}</span>
       <span className="h4-standing__line">{place.line}</span>
@@ -197,8 +198,9 @@ export default function Shelf({
   };
 
   const books = useMemo(() => new Map(scriptureBooks.map((b) => [b.bookOrder, b.noteCount])), [scriptureBooks]);
-  const standing = (items: Notebook[], withNew = false) =>
-    rowsOf<Notebook | OpenPlace | null>(withNew ? [...items, ...(places.length ? places : [null])] : items, columns).map((row, i) => (
+  const [all, setAll] = useState(false);
+  const standing = (items: Notebook[], withNew = false, last?: OpenPlace) =>
+    rowsOf<Notebook | OpenPlace | null>(last ? [...items, last] : withNew ? [...items, ...(places.length ? places : [null])] : items, columns).map((row, i) => (
       <Board key={i} columns={columns}>
         {row.map((n) =>
           n && 'onOpen' in n ? (
@@ -301,7 +303,14 @@ export default function Shelf({
         </section>
       ));
     }
-    return standing(sortByNext(notebooks, now), true);
+    const inOrder = sortByNext(notebooks, now);
+    /* Two full rows and a bit are enough to look along. The rest are one press away. */
+    const room = columns * ROWS - 1;
+    if (all || inOrder.length <= room + 1) return standing(inOrder, true);
+    const more: OpenPlace = {
+      id: 'all', icon: 'layer-group', title: 'See all', line: `${inOrder.length} open`, count: inOrder.length - room, onOpen: () => setAll(true),
+    };
+    return standing(inOrder.slice(0, room), false, more);
   };
 
   return (

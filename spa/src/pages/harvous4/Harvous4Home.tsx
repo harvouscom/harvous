@@ -13,6 +13,7 @@ import { PROTOTYPE_NOTE_LIST_NAV_SEARCH } from '@/utils/prototype-sidebar-highli
 import { stripServerAutoUntitledNoteTitleForDisplay } from '@/utils/server-auto-untitled-note-display';
 import { buildStudyFeedDays, studyFeedItemNoteId, type StudyFeedItem } from '@/utils/study-feed-items';
 import { bookSlug } from '@/utils/bible-book-chapters';
+import { useIsOffline } from '@/hooks/useIsOffline';
 import { useLocalDay } from '../../hooks/useLocalDay';
 import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
 import { useSwitchToSpace } from '../../hooks/useSwitchToSpace';
@@ -39,8 +40,11 @@ import { useServiceNote } from '../prototype/use-service-note';
 import { Screen, TopBar } from './Screen';
 import FamilyShelf, { useFamilySpaceId } from './FamilyShelf';
 import FirstLine from './FirstLine';
+import { KEPT } from './Kept';
 import NewNotebook, { type StartAt } from './NewNotebook';
-import Shelf, { type OpenPlace } from './Shelf';
+import Library, { FinishedShelf } from './Finished';
+import { LIBRARY, madeUp, splitFinished, useFinished } from './finished';
+import Shelf, { Board, type OpenPlace } from './Shelf';
 import { trying } from './try';
 import { useGoToPlace } from './settings/useGoToPlace';
 import Today, { type TodayGathering, type TodayLine } from './Today';
@@ -48,7 +52,25 @@ import { buildNotebooks, coverFor, FOLDERS_ON_SHELF, whenLabel, type Notebook } 
 import { NOTEBOOK_PARAM } from './open-notebook';
 import { groupNews, MAX_LINES, newsTitle, questionsLeft } from './today';
 
-export default function Harvous4Home() {
+/** What Home is before it is ready: its own shapes, so nothing jumps when it arrives. */
+function Bones() {
+  return (
+    <div className="h4-home h4-bones" role="status" aria-label="Opening">
+      <div className="h4-home__today">
+        <i className="h4-bones__hello" />
+        <div className="h4-bones__page"><i /><i /><i /><i /></div>
+      </div>
+      <div className="h4-home__shelf">
+        {[0, 1].map((row) => (
+          <div key={row} className="h4-bones__row"><Board columns={BLANK.length}>{BLANK.map((n) => <i key={n} className="h4-bones__cover" />)}</Board></div>
+        ))}
+      </div>
+    </div>
+  );
+}
+const BLANK = [0, 1, 2, 3, 4, 5];
+
+export default function Harvous4Home({ library = false }: { library?: boolean }) {
   const navigate = useNavigate();
   const { user } = useUser();
   const { homeSpaceId } = usePrototypeHomeSpaceId();
@@ -229,11 +251,17 @@ export default function Harvous4Home() {
   const firstName = user?.firstName?.trim() ?? '';
   const ready = home.contentReady && !feed.isPending;
 
+  const keep = (show: string) => void navigate({ to: prototypeHomeRouteTo(), search: { [NOTEBOOK_PARAM]: KEPT, show } } as any);
+  const offline = useIsOffline();
   const { toPage } = useGoToPlace();
   const tryFirst = trying('first-day');
   const firstDay = tryFirst || (ready && notes.ready && notes.notes.length === 0 && !folders?.length);
   const isFamily = ({ target }: Notebook) => target.kind === 'space' && Boolean(familySpace) && normalizePrototypeApiSpaceId(target.space.id) === normalizePrototypeApiSpaceId(familySpace!);
-  const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : notebooks.filter((n) => !isFamily(n));
+  const finished = useFinished();
+  const { open: standing, done } = splitFinished(notebooks.filter((n) => !isFamily(n)), finished);
+  const tryDone = trying('finished');
+  const finishedOnes = tryDone ? madeUp(now) : done;
+  const shelf = tryFirst ? notebooks.filter((n) => n.target.kind === 'all-notes').map((n) => ({ ...n, pages: 0, line: 'Nothing yet' })) : standing;
   /* Until three notebooks stand here, the shelf shows what else could. */
   const places: OpenPlace[] = [];
   if (shelf.length < 3) {
@@ -247,11 +275,19 @@ export default function Harvous4Home() {
     places.push({ id: 'study', icon: 'plus', title: 'A new study', line: 'Pick a book', onOpen: () => setStarting('start') });
   }
 
+  if (library) {
+    return ready ? (
+      <Library done={finishedOnes} onOpen={(n) => (tryDone ? undefined : openNotebook(n))} onHome={() => void navigate({ to: prototypeHomeRouteTo() })} />
+    ) : (
+      <Screen><TopBar onHome={() => void navigate({ to: prototypeHomeRouteTo() })} /></Screen>
+    );
+  }
+
   return (
     <Screen>
       <TopBar />
       {!ready || !days[at] ? (
-        <ProtoSpaceLoading />
+        offline ? <ProtoSpaceLoading /> : <Bones />
       ) : (
         <div className="h4-home">
           <div className="h4-home__today">
@@ -303,14 +339,20 @@ export default function Harvous4Home() {
               onOpen={openNotebook}
               onNew={() => setStarting('start')}
             />
+            {tryFirst ? null : (
+              <FinishedShelf
+                done={finishedOnes} onOpen={(n) => (tryDone ? undefined : openNotebook(n))}
+                onAll={() => void navigate({ to: prototypeHomeRouteTo(), search: { [NOTEBOOK_PARAM]: LIBRARY, ...(tryDone ? { try: 'finished' } : {}) } } as any)}
+              />
+            )}
             {tryFirst ? null : <FamilyShelf ours={notebooks.find(isFamily) ?? null} now={now} onOpen={openNotebook} />}
             <footer className="h4-foot">
-              <button type="button" onClick={() => libraryNav.openList('notes')}>All notes</button>
+              <button type="button" onClick={() => keep('notes')}>All notes</button>
               {(folders?.length ?? 0) > FOLDERS_ON_SHELF ? (
                 <button type="button" onClick={() => libraryNav.openList('folders')}>All folders</button>
               ) : null}
-              <button type="button" onClick={() => libraryNav.openList('highlights')}>Highlights</button>
-              <button type="button" onClick={() => libraryNav.openList('resources')}>Resources</button>
+              <button type="button" onClick={() => keep('highlights')}>Highlights</button>
+              <button type="button" onClick={() => keep('resources')}>Resources</button>
             </footer>
           </div>
         </div>

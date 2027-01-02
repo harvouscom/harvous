@@ -6,6 +6,7 @@ import { useState, type ReactNode, type RefObject } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import Icon, { type IconName } from '@/components/react/Icon';
 import { prototypeNoteRouteTo } from '@/lib/prototype-path';
+import { useIsOffline } from '@/hooks/useIsOffline';
 import { dedupeNoteTagsByName } from '@/utils/dedupe-note-tags';
 import { PROTOTYPE_NOTE_LIST_NAV_SEARCH } from '@/utils/prototype-sidebar-highlight-active';
 import { stripServerAutoUntitledNoteTitleForDisplay } from '@/utils/server-auto-untitled-note-display';
@@ -15,7 +16,7 @@ import PrototypeFolderTagEditor from '../prototype/PrototypeFolderTagEditor';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
 import PageNotebooks from './PageNotebooks';
 import { openPageHistory } from './page-tools';
-import { savedWhen, whoCanRead, writtenOn } from './page-foot';
+import { KEPT_HERE, savedWhen, whoCanRead, writtenOn } from './page-foot';
 
 function Row({ icon, title, line, onClick }: { icon: IconName; title: string; line: string; onClick: () => void }) {
   return (
@@ -58,6 +59,7 @@ export default function PageFoot({
   } | null;
 }) {
   const navigate = useNavigate();
+  const offline = useIsOffline();
   const [editing, setEditing] = useState(false);
   const who =
     isDraft && destination && !destination.isHome
@@ -124,7 +126,7 @@ export default function PageFoot({
       {isOwn ? (
         <Row
           icon="clock-rotate-left"
-          title={savedWhen(note.updatedAt ?? note.createdAt, new Date())}
+          title={offline ? KEPT_HERE : savedWhen(note.updatedAt ?? note.createdAt, new Date())}
           line={writtenOn(note.createdAt, new Date())}
           onClick={() => openPageHistory(onDetails)}
         />

@@ -24,6 +24,8 @@ export function writtenOn(value: string | Date | null | undefined, now: Date): s
   return date ? `Written ${day(date, now)}` : 'Older versions';
 }
 
+export const KEPT_HERE = 'Kept here until you’re back online';
+
 export function savedWhen(value: string | Date | null | undefined, now: Date): string {
   const date = read(value);
   if (!date) return 'Saved';

@@ -11,11 +11,15 @@ import { usePrototypeHomeSpaceId } from '../../hooks/usePrototypeHomeSpaceId';
 import { api } from '../../lib/api';
 import { toastError } from '../../lib/error-copy';
 import Layer from './Layer';
+import { finish } from './finished';
 import { NOTEBOOK_PARAM } from './open-notebook';
 import { folderId } from './shelf';
 
-export default function NotebookMenu({ name, pages, onPages, onClose }: {
-  name: string; pages: number; onPages: () => void; onClose: () => void;
+export default function NotebookMenu({ id, name, pages, named, onPages, onClose }: {
+  id: string; name: string; pages: number;
+  /** A folder's name and place are changed here. A Thread's are changed with its other tools. */
+  named: boolean;
+  onPages: () => void; onClose: () => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -76,28 +80,35 @@ export default function NotebookMenu({ name, pages, onPages, onClose }: {
     <Layer label="Notebook" onClose={onClose} width={440} foot={changed ? (
       <button type="button" className="h4-go" disabled={busy} onClick={() => void rename()}>Save name</button>
     ) : undefined}>
-      <h2>Notebook</h2>
-      <form className="h4-find" onSubmit={(event) => { event.preventDefault(); void rename(); }}>
+      <h2>{named ? 'Notebook' : name}</h2>
+      {named ? <form className="h4-find" onSubmit={(event) => { event.preventDefault(); void rename(); }}>
         <Icon name="pen-to-square" size={15} aria-hidden />
         <input value={text} maxLength={60} aria-label="Name" onChange={(event) => setText(event.target.value)} />
-      </form>
+      </form> : null}
       <ul className="h4-rows">
         {pages ? (
           <li>
             <button type="button" onClick={() => { onClose(); onPages(); }}>
               <span className="h4-rows__tile"><Icon name="note-sticky" size={15} aria-hidden /></span>
-              <span className="h4-rows__text"><strong>All its pages</strong><span>{pages === 1 ? '1 page' : `${pages} pages`}</span></span>
+              <span className="h4-rows__text"><strong>{named ? 'All its pages' : 'Pages and tools'}</strong><span>{pages === 1 ? '1 page' : `${pages} pages`}</span></span>
               <Icon name="caret-right" size={12} aria-hidden />
             </button>
           </li>
         ) : null}
         <li>
+          <button type="button" onClick={() => { finish(id, name); onClose(); void navigate({ to: prototypeHomeRouteTo() }); }}>
+            <span className="h4-rows__tile"><Icon name="circle-check" size={15} aria-hidden /></span>
+            <span className="h4-rows__text"><strong>Finish</strong><span>Moves to Finished, with every page</span></span>
+            <Icon name="caret-right" size={12} aria-hidden />
+          </button>
+        </li>
+        {named ? <li>
           <button type="button" onClick={() => setAsking(true)}>
             <span className="h4-rows__tile"><Icon name="xmark" size={15} aria-hidden /></span>
             <span className="h4-rows__text"><strong>Take off shelf</strong><span>What you wrote stays</span></span>
             <Icon name="caret-right" size={12} aria-hidden />
           </button>
-        </li>
+        </li> : null}
       </ul>
     </Layer>
   );

@@ -21,6 +21,9 @@ export const NOTE_INLINE_IMAGE_MAX_OUTPUT_BYTES = 500_000;
 
 export const NOTE_INLINE_IMAGE_MAX_WIDTH = 400;
 
+/** A photographed page is opened large to read it, so it keeps its words legible. */
+export const NOTE_PAGE_PHOTO_MAX_WIDTH = 1600;
+
 const JPEG_QUALITY = 82;
 
 const ALLOWED_MIME = new Set([
@@ -44,7 +47,10 @@ export function publicNoteAttachmentUrl(storagePath: string): string {
 /**
  * Downscale and JPEG-encode; iteratively lower quality if still over max output size.
  */
-export async function prepareInlineNoteImageJpeg(input: Buffer): Promise<Buffer> {
+export async function prepareInlineNoteImageJpeg(
+  input: Buffer,
+  maxEdge = NOTE_INLINE_IMAGE_MAX_WIDTH,
+): Promise<Buffer> {
   let quality = JPEG_QUALITY;
   let last: Buffer | null = null;
 
@@ -54,8 +60,8 @@ export async function prepareInlineNoteImageJpeg(input: Buffer): Promise<Buffer>
     const out = await sharp(input)
       .rotate()
       .resize({
-        width: NOTE_INLINE_IMAGE_MAX_WIDTH,
-        height: NOTE_INLINE_IMAGE_MAX_WIDTH,
+        width: maxEdge,
+        height: maxEdge,
         fit: 'inside',
         withoutEnlargement: true,
       })
@@ -80,8 +86,9 @@ export async function uploadInlineNoteImage(params: {
   noteId: string;
   bytes: Buffer;
   mimeType: string;
+  page?: boolean;
 }): Promise<UploadInlineNoteImageResult> {
-  const { userId, noteId, bytes, mimeType } = params;
+  const { userId, noteId, bytes, mimeType, page } = params;
 
   if (!isObjectStorageConfigured()) {
     return { ok: false, status: 503, error: 'Image storage is not configured' };
@@ -98,7 +105,7 @@ export async function uploadInlineNoteImage(params: {
 
   let jpeg: Buffer;
   try {
-    jpeg = await prepareInlineNoteImageJpeg(bytes);
+    jpeg = await prepareInlineNoteImageJpeg(bytes, page ? NOTE_PAGE_PHOTO_MAX_WIDTH : undefined);
   } catch {
     return { ok: false, status: 400, error: 'Could not process image' };
   }

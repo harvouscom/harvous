@@ -24,7 +24,7 @@ import { useSpaceComingUp } from '../../hooks/queries/useSpaceComingUp';
 import { selectCurrentSpaceThread, sequenceStepLabel, useSpaceGroupThreads } from '../../hooks/queries/useSpaceGroupThreads';
 import { useProtoShell } from '../../layouts/proto-shell-context';
 import { canComposeInSpace } from '../../lib/shared-space-capabilities';
-import { toPrototypeSpaceSearchParam } from '../../utils/prototype-space-api-id';
+import { normalizePrototypeApiSpaceId, toPrototypeSpaceSearchParam } from '../../utils/prototype-space-api-id';
 import { useLibraryPanelNav } from '../prototype/library-panel/use-library-panel-nav';
 import { noteParamSlug } from '../prototype/proto-route-slugs';
 import { protoRelativeCaptionAbbrev } from '../prototype/proto-time';
@@ -33,6 +33,8 @@ import SharedSpaceMemberAvatar from '../prototype/SharedSpaceMemberAvatar';
 import { useHomeNotes } from '../prototype/useHomeNotes';
 import { useServiceNote } from '../prototype/use-service-note';
 import OpenNotebook, { PageList } from './OpenNotebook';
+import GroupMenu from './GroupMenu';
+import { useFamilySpaceId } from './FamilyShelf';
 import { Screen, TopBar } from './Screen';
 import { meetLine, openAt, pageTitle, passageStart, stopsFor } from './open-notebook';
 import { stripHtmlForListPreview } from '@/utils/html-stripper';
@@ -76,6 +78,8 @@ export default function SpaceNotebook() {
   const threads = useSpaceGroupThreads(activeSpaceId ?? undefined).data;
   const notes = useHomeNotes(activeSpaceId);
   const [tools, setTools] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const familySpace = useFamilySpaceId();
   const [picked, setPicked] = useState<string | null>(null);
   const dayKey = useLocalDay();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +184,7 @@ export default function SpaceNotebook() {
       cover={coverFor(space?.color, activeSpaceId ?? '')}
       glyph={space?.orgId ? 'church' : glyphFor(title, activeSpaceId ?? '')}
       onHome={goHome}
-      more={{ label: 'People and tools', onOpen: () => setTools(true) }}
+      more={{ label: 'Notebook', onOpen: () => setMenu(true) }}
       people={
         members.length > 1 ? (
           <button type="button" className="h4-faces" onClick={() => setTools(true)} aria-label={`${roster!.memberCount} people`}>
@@ -284,6 +288,15 @@ export default function SpaceNotebook() {
         </>
       }
     />
+    {menu && activeSpaceId ? (
+      <GroupMenu
+        id={space?.id ?? activeSpaceId} title={title}
+        people={members.filter((m) => m.userId !== user?.id).slice(0, 4).map((m) => m.displayName).join(', ')}
+        /* The one who started it cannot leave, and a family is left from its settings. */
+        canLeave={roster?.isOwner === false && normalizePrototypeApiSpaceId(activeSpaceId) !== normalizePrototypeApiSpaceId(familySpace ?? '')}
+        onTools={() => { setMenu(false); setTools(true); }} onGone={goHome} onClose={() => setMenu(false)}
+      />
+    ) : null}
     {thumb ? (
       <ThumbBar
         ask="What did you notice?"

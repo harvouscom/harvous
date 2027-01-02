@@ -9,6 +9,7 @@
  * screen shows "Add the photo you just took" itself; anywhere else — the app came back from a
  * reload onto Activity, say — this host shows the same offer as a small card.
  */
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Icon from '@/components/react/Icon';
 import type { PrototypeComposeSeed } from '../../../layouts/proto-shell-context';
@@ -23,7 +24,7 @@ import {
 import ScanTextTrigger from './ScanTextTrigger';
 import '../../../styles/scan-offer.css';
 
-const ScanTextSheet = lazy(() => import('./ScanTextSheet'));
+const ScanTextSheet = HARVOUS_4 ? lazy(() => import('../../harvous4/ScanPage')) : lazy(() => import('./ScanTextSheet'));
 
 /**
  * After the app is shown again, wait this long before offering to resume: returning from the
@@ -85,7 +86,7 @@ export default function PrototypeScanTextHost() {
     close();
     markCameraAppHintSeen();
     // Started on a blank note: that note takes the scan, as a template would fill it.
-    if (target === 'current-note' && seed.contentHtml && fillCurrentNote(seed.contentHtml)) return;
+    if (target === 'current-note' && seed.contentHtml && fillCurrentNote(seed.contentHtml, seed.title)) return;
     // The shell's one new-note path, so a scanned note lands where a blank one would.
     const start = () => window.dispatchEvent(new CustomEvent('prototypeShortcutNewNote', { detail: { seed } }));
     /*

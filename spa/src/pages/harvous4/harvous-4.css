@@ -916,6 +916,7 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   text-overflow: ellipsis;
   white-space: nowrap;
   writing-mode: vertical-rl;
+  text-orientation: sideways;
 }
 
 .h4-spine .h4-glyph {
@@ -3350,4 +3351,961 @@ html.harvous-4-facing .h4-writing {
   margin: 5px 0 0;
   color: var(--h4-muted);
   font-size: 15.5px;
+}
+
+/* ─── The Bible: what is yours in a chapter ───────────────────────────── */
+.h4-bible {
+  min-height: calc(100% - 66px);
+}
+
+.h4-bible .h4-two__page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.h4-bible__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.h4-bible__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+
+.h4-bible .h4-bible__name h1 {
+  min-width: 0;
+  flex-shrink: 1;
+  font-size: 28px;
+}
+
+.h4-bible__head .h4-switch {
+  flex: none;
+}
+
+.h4 .h4-bible__been,
+.h4 .h4-bible__quiet {
+  margin-top: 6px;
+  color: var(--h4-muted);
+  font-size: 14.5px;
+}
+
+.h4-mine {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.h4 .h4-verse {
+  display: block;
+  width: 100%;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 450;
+  line-height: 1.62;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.h4 .h4-verse.h4-verse--large {
+  margin-top: 8px;
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+.h4-verse span {
+  flex-shrink: 1;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.h4-verse sup {
+  margin-right: 5px;
+  color: var(--h4-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.h4 .h4-verse__notes {
+  margin: 10px 0 4px;
+  padding: 0 14px;
+  border: 1px solid var(--h4-line);
+  border-radius: 16px;
+  background: var(--h4-raised);
+  list-style: none;
+}
+
+:root[data-color-scheme='dark'] .h4 .h4-verse__notes {
+  background: var(--h4-tile);
+}
+
+.h4-verse__notes li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  justify-items: center;
+  gap: 8px 4px;
+  margin: 18px 0 20px;
+}
+
+.h4 .h4-map button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  --pds-text-primary: var(--h4-faint);
+  --color-deep-grey: var(--h4-faint);
+  color: var(--h4-faint);
+  font-size: 15.5px;
+  font-weight: 500;
+}
+
+.h4 .h4-map .h4-map__yours {
+  background: var(--h4-tile);
+  --pds-text-primary: var(--h4-ink);
+  --color-deep-grey: var(--h4-ink);
+  color: var(--h4-ink);
+  font-weight: 680;
+}
+
+.h4 .h4-map button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2.5px #2d8cff;
+}
+
+.h4-map .h4-map__dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #2d8cff;
+  box-shadow: 0 0 0 2px var(--h4-page);
+}
+
+.h4-map + .h4-bible__here {
+  padding-top: 16px;
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-bible__foot {
+  margin-top: auto;
+  padding-top: 26px;
+}
+
+.h4-bible__foot > .h4-line {
+  width: 100%;
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-bible__foot nav {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+
+.h4-bible__foot nav button {
+  height: 44px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.h4-bible .h4-empty {
+  margin: auto;
+  padding: 40px 0;
+}
+
+.h4-bible .h4-two__half--yours .h4-two__keep {
+  margin-top: auto;
+  padding-top: 26px;
+}
+
+.h4-bones {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.h4-bones > span {
+  width: 92%;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+.h4-bones > :nth-child(2) {
+  width: 70%;
+}
+
+.h4-bones > :nth-child(3) {
+  width: 46%;
+}
+
+.h4-bar__end .h4-yours {
+  order: -1;
+  width: auto;
+  padding-inline: 14px;
+}
+
+.h4-bar__end .h4-yours > span:last-child {
+  display: inline;
+}
+
+.h4-books {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.h4-books li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  border-bottom: 1px solid var(--h4-line);
+  font-size: 16.5px;
+  font-weight: 560;
+  text-align: left;
+}
+
+.h4-books small {
+  color: var(--h4-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.h4-books__chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  padding: 10px 0 14px;
+}
+
+.h4-books__chapters button {
+  height: 44px;
+  border-radius: 999px;
+  background: var(--h4-tile);
+  font-size: 15.5px;
+  font-weight: 620;
+}
+
+@media (min-width: 900px) {
+  .h4-bible {
+    min-height: calc(100% - 72px);
+  }
+
+  /* The facing page holds the verse, so the list beside it stays a list. */
+  .h4-bible .h4-bible__here {
+    display: none;
+  }
+
+  .h4-bible .h4-mine {
+    gap: 6px;
+    margin-inline: -12px;
+  }
+
+  .h4-bible .h4-mine .h4-verse {
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  .h4-bible .h4-mine .h4-verse[aria-pressed='true'] {
+    background: color-mix(in srgb, #2d8cff 11%, transparent);
+  }
+}
+
+/* ─── Review, as a page of its own ────────────────────────────────────── */
+.h4-review__page {
+  min-height: 60vh;
+}
+
+.h4-two__keep--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 26px;
+}
+
+html.harvous-4-review .proto-shell__study-dock-layer__slot--review > .study-dock-card {
+  position: fixed;
+  z-index: 5;
+  top: var(--h4-review-y);
+  left: var(--h4-review-x);
+  box-sizing: border-box;
+  width: var(--h4-review-w);
+  max-width: none;
+  max-height: calc(100dvh - var(--h4-review-y));
+  margin: 0;
+  padding: 10px 10px 20px;
+  overflow-y: auto;
+  transform: none;
+  animation: none;
+}
+
+html.harvous-4-review .proto-shell__study-dock-layer__slot--review :is(.study-dock-card__outer, .study-dock-card__inner, .study-dock-card__shell, .study-dock-card__body) {
+  max-height: none;
+}
+
+@media (min-width: 900px) {
+  html.harvous-4-review .proto-shell__study-dock-layer__slot--review > .study-dock-card {
+    padding: 22px 34px 30px 28px;
+  }
+}
+
+/* ─── Everything you keep ─────────────────────────────────────────────── */
+.h4-kept {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 10px 16px calc(48px + env(safe-area-inset-bottom, 0px));
+}
+
+.h4-kept > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 16px;
+}
+
+.h4-kept > header h1 {
+  font-size: 30px;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+}
+
+.h4-kept > header .h4-switch {
+  flex: 1 1 300px;
+  max-width: 400px;
+}
+
+.h4-kept > header .h4-switch__option {
+  flex: 1;
+}
+
+.h4-kept__books {
+  margin-top: 24px;
+  column-gap: 26px;
+}
+
+.h4-kept__books > section {
+  break-inside: avoid;
+  margin-bottom: 24px;
+}
+
+.h4-kept__books h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 19px;
+  font-weight: 670;
+}
+
+.h4-kept__books h2 > span {
+  color: var(--h4-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.h4 .h4-kept__books .h4-sheet {
+  margin-top: 10px;
+}
+
+.h4-mark {
+  display: block;
+  width: 100%;
+  padding: 14px 0;
+  text-align: left;
+}
+
+.h4-mark > span {
+  display: block;
+}
+
+.h4-mark mark {
+  padding: 2px 0;
+  border-radius: 3px;
+  color: inherit;
+  font-size: 17px;
+  line-height: 1.62;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.h4-mark > .h4-mark__from {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.h4-mark__from strong {
+  flex: none;
+  font-weight: 640;
+}
+
+.h4-mark__from > span {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--h4-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-kept__do {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.h4-kept .h4-empty {
+  margin: 12vh auto;
+}
+
+@media (min-width: 900px) {
+  .h4-kept {
+    padding-inline: 34px;
+  }
+
+  .h4-kept > header h1 {
+    font-size: 36px;
+  }
+
+  .h4-kept > .h4-find {
+    max-width: 400px;
+  }
+
+  .h4-kept__books {
+    columns: 2;
+  }
+}
+
+.h4-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 330px;
+  text-align: center;
+}
+
+.h4-empty h2 {
+  font-size: 21px;
+  font-weight: 670;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.h4-empty p {
+  color: var(--h4-muted);
+  font-size: 15.5px;
+}
+
+.h4 .h4-empty .h4-go {
+  flex: none;
+  margin-top: 12px;
+}
+
+/* ─── A page read from a photo: the photo in its corner, and large on black ───────────── */
+html.harvous-4-shell .proto-editor-surface .ProseMirror img[alt='Photo of this page'] {
+  display: none;
+}
+
+html.harvous-4-shell .proto-editor-surface .ProseMirror img[alt='A page you photographed'] {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.h4-corner {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  z-index: 3;
+  width: 62px;
+  height: 80px;
+  overflow: hidden;
+  border: 1px solid var(--h4-line);
+  border-radius: 9px;
+  background: var(--h4-tile);
+  object-fit: cover;
+  object-position: top;
+}
+
+.h4-corner--button {
+  padding: 0;
+  cursor: pointer;
+}
+
+.h4-corner--button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.h4-corner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [data-proto-note-title]) {
+  padding-right: 82px !important;
+}
+
+.h4-scan-on {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 24px 24px 120px;
+  border-radius: inherit;
+  background: var(--h4-page, var(--h4-paper));
+}
+
+@media (min-width: 900px) {
+  .h4-scan-on {
+    padding: 44px 12.5% 120px;
+  }
+}
+
+.h4-scan {
+  position: relative;
+  max-width: 520px;
+}
+
+.h4-scan--reading .h4-corner {
+  top: 0;
+  right: 0;
+}
+
+.h4-scan__bones {
+  display: grid;
+  gap: 14px;
+  margin-right: 82px;
+}
+
+.h4-scan__bones i {
+  height: 11px;
+  border-radius: 999px;
+  background: var(--h4-tile);
+  animation: h4-scan-bone 1.5s ease-in-out infinite alternate;
+}
+
+.h4-scan__bones i:first-child { width: 62%; height: 24px; }
+.h4-scan__bones i:nth-child(2) { width: 88%; animation-delay: 120ms; }
+.h4-scan__bones i:nth-child(3) { width: 100%; animation-delay: 240ms; }
+.h4-scan__bones i:nth-child(4) { width: 92%; animation-delay: 360ms; }
+.h4-scan__bones i:nth-child(5) { width: 70%; animation-delay: 480ms; }
+
+@keyframes h4-scan-bone {
+  to { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h4-scan__bones i { animation: none; }
+}
+
+.h4 .h4-scan p {
+  margin: 18px 0 14px;
+  color: var(--h4-muted);
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+
+.h4-scan h2 {
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.h4 .h4-scan h2 + p {
+  margin-top: 6px;
+}
+
+.h4-scan__photo {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  border: 1px solid var(--h4-line);
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.h4-scan__do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.h4-photo {
+  position: fixed;
+  inset: 0;
+  z-index: 7000;
+  display: flex;
+  flex-direction: column;
+  background: #151515;
+  outline: none;
+}
+
+.h4-photo__bar {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 76px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 12px;
+}
+
+.h4-photo__bar--foot {
+  justify-content: center;
+  padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.h4-photo__page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-inline: 16px;
+  text-align: center;
+}
+
+.h4-photo__page img {
+  max-width: min(100%, 900px);
+  border-radius: 10px;
+}
+
+.h4-photo .h4-photo__button {
+  height: 44px;
+  padding-inline: 20px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 15.5px;
+  font-weight: 650;
+  --pds-text-primary: #1a1a1a;
+  --color-deep-grey: #1a1a1a;
+  color: #1a1a1a;
+}
+
+/* ─── Finished notebooks: a pile, a row, and the library ─────────────────────────────── */
+.h4-finished {
+  margin: 26px 0 42px;
+}
+
+.h4-finished .h4-shelf__row:has(.h4-pile) {
+  min-height: 130px;
+  align-items: end;
+}
+
+.h4-finished__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.h4-finished .h4-finished__all {
+  padding: 6px 0;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 14px;
+  font-weight: 560;
+}
+
+.h4-pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+.h4-pile .h4-pile__book {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 3px 6px 6px 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.14)), var(--h4-face) var(--h4-art) center / cover;
+  box-shadow: 0 2px 4px rgba(40, 30, 20, 0.28);
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 640;
+}
+
+.h4-pile__book > span:first-child {
+  overflow: hidden;
+  color: #ffffff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h4-pile__book .h4-glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+:is(.h4-finished, .h4-library) .h4-shelf__row--loose {
+  overflow: auto hidden;
+  --h4-cover-h: 150px;
+  --h4-cover-w: 117px;
+  gap: 4px;
+  padding-left: 14px;
+  scrollbar-width: none;
+}
+
+:is(.h4-finished, .h4-library) .h4-spine {
+  position: relative;
+  min-width: 24px;
+}
+
+.h4-facing-you {
+  flex: none;
+  margin-inline: 8px;
+  animation: h4-turn 260ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes h4-turn {
+  from { opacity: 0.4; transform: perspective(600px) rotateY(50deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h4-facing-you { animation: none; }
+}
+
+.h4-library {
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px 48px;
+  width: 100%;
+  max-width: 1220px;
+  margin-inline: auto;
+  padding: 10px 16px 0;
+}
+
+.h4-library__head h1 {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.h4-library__head p {
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 15px;
+}
+
+.h4-library__shelves {
+  display: grid;
+  gap: 26px;
+  min-width: 0;
+  padding-bottom: 60px;
+}
+
+.h4-library .h4-year {
+  scroll-margin-top: 16px;
+  min-width: 0;
+}
+
+.h4-library__card {
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow);
+}
+
+.h4-library__do {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.h4-library__years {
+  position: fixed;
+  top: 50%;
+  right: 4px;
+  z-index: 5;
+  display: grid;
+  transform: translateY(-50%);
+}
+
+.h4-library__years button {
+  min-width: 40px;
+  height: 34px;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.h4-about {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-height: 118px;
+  margin-bottom: 8px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--h4-face) var(--h4-art) center / cover;
+}
+
+.h4-about strong,
+.h4-about span span {
+  display: block;
+  --pds-text-primary: #ffffff;
+  --color-deep-grey: #ffffff;
+  color: #ffffff;
+}
+
+.h4-about strong {
+  font-size: 23px;
+  font-weight: 680;
+  line-height: 1.2;
+}
+
+.h4-about span span {
+  margin-top: 3px;
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.h4-about .h4-glyph {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.h4-rows > .h4-rows__still {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 0;
+}
+
+@media (min-width: 900px) {
+  .h4-library {
+    padding-inline: 34px;
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .h4-library__head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 899px) {
+  .h4-library .h4-year {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .h4-library .h4-year__label {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-top: 0;
+  }
+
+  .h4-library .h4-year__label strong {
+    font-size: 22px;
+  }
+
+  .h4-library:has(.h4-library__years) .h4-library__shelves {
+    padding-right: 38px;
+  }
+}
+
+/* ─── Home before it is ready ─────────────────────────────────────────────────────────── */
+.h4-bones i {
+  display: block;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+.h4-bones__hello {
+  width: 62%;
+  height: 30px;
+  margin-bottom: 22px;
+}
+
+.h4-bones__page {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 380px;
+  padding: 24px 20px;
+  border-radius: 20px;
+  background: var(--h4-page);
+  box-shadow: var(--h4-page-shadow);
+}
+
+.h4-bones__page i { height: 12px; }
+.h4-bones__page i:first-child { width: 34%; height: 20px; }
+.h4-bones__page i:nth-child(2) { width: 92%; }
+.h4-bones__page i:nth-child(3) { width: 74%; }
+.h4-bones__page i:nth-child(4) { width: 50%; }
+
+.h4-bones__row {
+  margin-bottom: 60px;
+}
+
+.h4-bones .h4-bones__cover {
+  justify-self: center;
+  width: var(--h4-cover-w);
+  height: var(--h4-cover-h);
+  border-radius: 6px 10px 10px 6px;
+}
+
+@media (max-width: 899px) {
+  .h4-bones__row .h4-bones__cover:nth-of-type(n + 4) { display: none; }
+  .h4-bones .h4-shelf__row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+
+.h4-blank strong {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.h4 .h4-scan__do .h4-go {
+  flex: none;
 }
