@@ -22838,7 +22838,9 @@ p.proto-my-bible__usage {
   min-width: 0;
 }
 
+/* The name is all that tells these apart, so it stays where narrow screens drop a label to its icon. */
 .proto-inspector-plan__destination .proto-glass-action__label {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
