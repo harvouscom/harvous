@@ -4,7 +4,7 @@
  * The same account, read by the same hooks as today's Home. Only built for the private test site;
  * see `src/lib/harvous-4.ts`.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { useNavigate } from '@tanstack/react-router';
 import { prototypeHomeRouteTo, prototypeNoteRouteTo, prototypeReadRouteTo } from '@/lib/prototype-path';
@@ -68,6 +68,7 @@ function Bones() {
     </div>
   );
 }
+const ChildHome = lazy(() => import('./ChildHome'));
 const BLANK = [0, 1, 2, 3, 4, 5];
 
 export default function Harvous4Home({ library = false }: { library?: boolean }) {
@@ -275,6 +276,7 @@ export default function Harvous4Home({ library = false }: { library?: boolean })
     places.push({ id: 'study', icon: 'plus', title: 'A new study', line: 'Pick a book', onOpen: () => setStarting('start') });
   }
 
+  if (trying('child')) return <Suspense fallback={null}><ChildHome /></Suspense>;
   if (library) {
     return ready ? (
       <Library done={finishedOnes} onOpen={(n) => (tryDone ? undefined : openNotebook(n))} onHome={() => void navigate({ to: prototypeHomeRouteTo() })} />

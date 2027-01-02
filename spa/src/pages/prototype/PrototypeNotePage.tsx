@@ -155,6 +155,7 @@ import { SCAN_FILL_NOTE_EVENT } from './scan/scan-text-events';
 const Harvous4PageCover = HARVOUS_4 ? lazy(() => import('../harvous4/PageCover')) : null;
 const Harvous4PageFoot = HARVOUS_4 ? lazy(() => import('../harvous4/PageFoot')) : null;
 const Harvous4FacingPage = HARVOUS_4 ? lazy(() => import('../harvous4/FacingPage')) : null;
+const Harvous4PassageSheet = HARVOUS_4 ? lazy(() => import('../harvous4/PassageSheet')) : null;
 const Harvous4PagePhoto = HARVOUS_4 ? lazy(() => import('../harvous4/PagePhoto')) : null;
 /** Above the title, in Harvous 4. */
 const Harvous4PageDate = HARVOUS_4 ? lazy(() => import('../harvous4/PageDate')) : null;
@@ -3403,6 +3404,11 @@ export default function PrototypeNotePage() {
                 noteCreatedAtIso={editorNote.createdAt ?? null}
               />
               {showBlankNoteScanOffer ? <BlankNoteScanOffer /> : null}
+              {Harvous4PassageSheet && !parkedBehindReader ? (
+                <Suspense fallback={null}>
+                  <Harvous4PassageSheet canChange={isDraft || isOwnNote} />
+                </Suspense>
+              ) : null}
               {Harvous4PagePhoto ? (
                 <Suspense fallback={null}>
                   <Harvous4PagePhoto

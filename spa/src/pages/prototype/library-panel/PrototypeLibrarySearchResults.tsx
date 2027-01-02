@@ -30,7 +30,7 @@
  * rather than re-derive it.
  */
 import { recordSearchEvent } from '../proto-search-events';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { TRANSLATION_ORDER, getTranslationAbbreviationDisplay } from '@/data/translations';
 import { MIN_SEARCH_QUERY_LENGTH } from '@/utils/search-query';
@@ -74,6 +74,7 @@ import { useLibrary, type LibraryItem } from '../../../hooks/queries/useLibrary'
 import { useLibraryPanelData } from './library-panel-data';
 import { useLibraryCommandContext } from './use-library-command-context';
 import { matchPrototypeCommands } from './library-command-matches';
+import { HARVOUS_4 } from '@/lib/harvous-4';
 import { LIBRARY_TAB_LABELS } from './library-panel-view';
 import LibraryVerseResults from './LibraryVerseResults';
 import { ChordRow, ResultGroup, resultLeadIcon } from './library-search-groups';
@@ -102,6 +103,8 @@ import {
  * literal would rebuild the whole result set on every keystroke.
  */
 const NONE: never[] = [];
+
+const NothingFound = HARVOUS_4 ? lazy(() => import('../../harvous4/NothingFound')) : null;
 
 /**
  * The reader's whole set, labelled the way its own translation chip labels them — NASB is
@@ -877,7 +880,11 @@ export default function PrototypeLibrarySearchResults({
             <SearchFailed what="notes" onRetry={retryFts} />
           ) : (
             /* Unreachable while a leading result exists — see `visibleResults`. */
-            <PrototypeListNoMatchEmptyState title={emptyTitleForTab(tab)} />
+            NothingFound && mineCount === 0 ? (
+              <Suspense fallback={null}><NothingFound query={trimmed} /></Suspense>
+            ) : (
+              <PrototypeListNoMatchEmptyState title={emptyTitleForTab(tab)} />
+            )
           )}
         </ResultGroup>
         ) : null}

@@ -81,3 +81,20 @@ export function pieces(text: string, excerpts: { text: string; accent: string }[
   if (from < text.length) out.push({ text: text.slice(from), accent: null });
   return out;
 }
+
+/** "2 highlights and 3 notes", or nothing when there are none. */
+export function whatYouMarked(marks: Map<number, VerseMarks>, from: number, to: number): string | null {
+  let highlights = 0;
+  const notes = new Set<string>();
+  for (let verse = from; verse <= to; verse += 1) {
+    const have = marks.get(verse);
+    if (!have) continue;
+    highlights += have.excerpts.length + (have.accent ? 1 : 0);
+    have.notes.forEach((note) => notes.add(note.noteId));
+  }
+  const said = [
+    highlights ? `${highlights} ${highlights === 1 ? 'highlight' : 'highlights'}` : null,
+    notes.size ? `${notes.size} ${notes.size === 1 ? 'note' : 'notes'}` : null,
+  ].filter(Boolean);
+  return said.length ? said.join(' and ') : null;
+}
