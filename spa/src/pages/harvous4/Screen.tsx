@@ -6,6 +6,7 @@ import { resolveClerkProfileImageUrl } from '@/utils/clerk-profile-image';
 import { useShellModeNav, type ShellMode } from '../../hooks/useShellModeNav';
 import { isPrototypeSettingsPath } from '@/lib/prototype-path';
 import { ROUTE_CLASS } from './route-class';
+import { holdKeyboard } from './search-keyboard';
 import AvatarPanel from './settings/AvatarPanel';
 import './harvous-4.css';
 
@@ -74,7 +75,10 @@ export function TopBar({
         <button
           type="button"
           className="h4-search"
-          onClick={() => shortcut('prototypeShortcutOpenCommandPalette')}
+          onClick={() => {
+            holdKeyboard();
+            shortcut('prototypeShortcutOpenCommandPalette');
+          }}
           aria-label="Search"
         >
           <Icon name="magnifying-glass" size={15} />

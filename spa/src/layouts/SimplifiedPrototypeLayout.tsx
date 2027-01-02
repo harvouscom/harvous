@@ -52,6 +52,7 @@ const PrototypeOrganizeCommandHost = lazy(
   () => import('../pages/prototype/PrototypeOrganizeCommandHost'),
 );
 const PrototypeScanTextHost = lazy(() => import('../pages/prototype/scan/PrototypeScanTextHost'));
+const Harvous4Search = HARVOUS_4 ? lazy(() => import('../pages/harvous4/Search')) : null;
 const PrototypeLibraryPanelHost = lazy(
   () => import('../pages/prototype/library-panel/PrototypeLibraryPanelHost'),
 );
@@ -1263,7 +1264,11 @@ function PrototypeAuthenticatedChrome({ userId, isGuest = false }: { userId?: st
             Mounted through the exit morph, which is what `libraryPanelExiting` buys.
             No Suspense fallback: the chunk lands in a few ms, and a placeholder box
             would play the opening morph on chrome that is about to be replaced. */}
-        {libraryPanelMounted ? (
+        {Harvous4Search && libraryPanelView && !libraryPanelView.drill && libraryPanelView.tab !== 'resources' ? (
+          <Suspense fallback={null}>
+            <Harvous4Search />
+          </Suspense>
+        ) : libraryPanelMounted && !(HARVOUS_4 && !libraryPanelView?.drill && libraryPanelView?.tab !== 'resources') ? (
           <Suspense fallback={null}>
             <PrototypeLibraryPanelHost />
           </Suspense>
@@ -1474,6 +1479,8 @@ function PrototypeShortcutBridge() {
         return;
       }
       if (libraryPanelView) {
+        /* Search in Harvous 4 is one list, with no sections to walk. */
+        if (HARVOUS_4) return;
         setLibraryPanelView(cycleLibraryTab(libraryPanelView, step >= 0 ? 1 : -1));
         return;
       }

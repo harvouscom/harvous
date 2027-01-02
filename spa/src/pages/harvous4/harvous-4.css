@@ -246,8 +246,8 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 999px;
   background: var(--h4-track);
   font-size: 15px;
@@ -259,11 +259,11 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
 
 :is(.h4, .h4-shell-bar) .h4-you,
 .h4-panel .h4-you {
-  width: 36px;
-  height: 36px;
+  display: block;
+  width: 42px;
+  height: 42px;
   border-radius: 999px;
   background: #1679ad center / cover;
-  box-shadow: 0 0 0 2px var(--h4-page);
   --pds-text-primary: #ffffff;
   --color-deep-grey: #ffffff;
   color: #ffffff;
@@ -1197,6 +1197,7 @@ html.harvous-4-shell :is(.proto-shell__toolbar-cell, .proto-shell__detail-toolba
 
 .h4-you-wrap {
   position: relative;
+  display: flex;
 }
 
 .h4-hang {
@@ -1358,6 +1359,7 @@ html.harvous-4-shell .proto-shell {
 /* One book, here and in the Bible (.h4-two): the cover shows above the page and down both its sides. */
 html.harvous-4-shell .proto-editor-scroll .proto-editor-content-wrap {
   position: relative;
+  flex: 1 0 auto;
   padding-top: 8px;
 }
 
@@ -1683,14 +1685,107 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-page-foot) > .card-full-edita
   font-size: 14px;
 }
 
-/* What the foot opens: the same paper as the page, not the old frosted panel. */
+/* Details: a card over the page on a computer, a sheet from the bottom on a phone. */
 html.harvous-4-shell :is(.proto-inspector-desktop, .proto-inspector-mobile-panel) {
   background: var(--h4-page);
-  border-radius: 20px;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
 }
 
 html.harvous-4-shell :is(.proto-inspector-desktop, .proto-inspector-mobile-panel)::before {
   display: none;
+}
+
+html.harvous-4-shell :is(.proto-inspector-desktop-backdrop, .proto-inspector-mobile-backdrop) {
+  background: color-mix(in srgb, var(--h4-ground) 62%, transparent);
+}
+
+html.harvous-4-shell .proto-inspector-desktop {
+  inset: 0;
+  width: 460px;
+  height: fit-content;
+  max-height: calc(100% - 48px);
+  margin: auto;
+  border-radius: 28px;
+  animation: h4-details-in 0.2s ease-out both;
+}
+
+html.harvous-4-shell .proto-inspector-mobile-backdrop {
+  inset: 0;
+}
+
+html.harvous-4-shell .proto-inspector-mobile-panel {
+  inset: auto 0 0;
+  width: auto;
+  max-height: 86dvh;
+  border-radius: 28px 28px 0 0;
+  animation: h4-details-up 0.28s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+html.harvous-4-shell :is(.proto-inspector-desktop--exiting, .proto-inspector-mobile-panel--exiting) {
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+
+@keyframes h4-details-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes h4-details-up {
+  from { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.harvous-4-shell :is(.proto-inspector-desktop, .proto-inspector-mobile-panel) {
+    animation: none;
+  }
+}
+
+html.harvous-4-shell .proto-inspector {
+  padding: 22px 14px calc(18px + env(safe-area-inset-bottom));
+  font-family: var(--h4-font);
+}
+
+.h4-details__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 6px;
+}
+
+.h4-details__head h2 {
+  margin: 0;
+  color: var(--h4-ink);
+  font: 680 25px/1.1 var(--h4-font);
+  letter-spacing: -0.012em;
+}
+
+.h4-details__head button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tint);
+}
+
+html.harvous-4-shell .proto-inspector-row > * {
+  font-size: 15px !important;
+}
+
+html.harvous-4-shell .proto-inspector :is(.proto-glass-action, .proto-inspector-templates__action, .proto-inspector-templates__action-secondary) {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--h4-tile);
+  box-shadow: none;
+  font-size: 15px;
+}
+
+/* Narrow screens hide these labels where a title beside them says the same thing. Here nothing does. */
+html.harvous-4-shell .proto-inspector .proto-glass-action__label {
+  display: block;
 }
 
 html.harvous-4-shell .proto-inspector-section {
@@ -1743,10 +1838,10 @@ html.harvous-4-shell .pds-reader-stack__edges:not(.pds-reader-stack__edges--ahea
 }
 
 html .h4-shell-bar .h4-bar__end .proto-toolbar-icon-btn {
-  width: 38px !important;
-  min-width: 38px !important;
-  height: 38px !important;
-  min-height: 38px !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
   max-height: none !important;
   border: 0;
   border-radius: 999px;
@@ -1927,7 +2022,6 @@ html.harvous-4-shell .proto-shell__editor-chrome-row .proto-editor-bottom-bar[da
   .h4-search {
     justify-content: flex-start;
     width: 240px;
-    height: 36px;
     padding: 0 14px;
     --pds-text-primary: var(--h4-muted);
     --color-deep-grey: var(--h4-muted);
@@ -4474,4 +4568,207 @@ html.harvous-4-shell .proto-editor-paper:has(> .h4-corner) :is(.h4-page-date, [d
   width: var(--h4-cover-w);
   height: var(--h4-cover-h);
   margin-top: 0;
+}
+
+/* ─── Search ──────────────────────────────────────────────────────────── */
+.h4-seek {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 24px 24px;
+  background: color-mix(in srgb, var(--h4-ground) 62%, transparent);
+  color: var(--h4-ink);
+  font-family: var(--h4-font);
+}
+
+.h4-seek__card {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(680px, 100%);
+  overflow: hidden;
+  border-radius: 28px;
+  outline: 0;
+  background: var(--h4-page);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.45), 0 0 0 0.5px var(--h4-edge);
+  animation: h4-details-in 0.16s ease-out both;
+}
+
+.h4-seek__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 14px 10px;
+}
+
+.h4-seek .h4-find {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px 0 18px;
+}
+
+.h4-seek__clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.h4-seek__cancel {
+  display: none;
+  flex: none;
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.h4-seek__found {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 22px 20px;
+}
+
+.h4-seek__found section {
+  margin: 0;
+  padding-top: 12px;
+}
+
+.h4-seek__found section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.h4-seek__found section > header h2 {
+  margin: 0;
+  --pds-text-primary: var(--h4-muted);
+  --color-deep-grey: var(--h4-muted);
+  color: var(--h4-muted);
+  font: 620 14px/1.4 var(--h4-font);
+}
+
+.h4-seek__found section > header button {
+  --pds-text-primary: var(--h4-blue);
+  --color-deep-grey: var(--h4-blue);
+  color: var(--h4-blue);
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.h4-seek__found ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.h4-seek__found li + li {
+  border-top: 1px solid var(--h4-line);
+}
+
+.h4-seek__row {
+  padding: 10px 8px;
+  margin-inline: -8px;
+  width: calc(100% + 16px);
+  border-radius: 14px;
+  outline: 0;
+}
+
+.h4-seek__row:focus-visible,
+.h4-seek__row:hover {
+  background: var(--h4-tint);
+}
+
+.h4-seek__lead {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 36px;
+}
+
+.h4-seek__who,
+.h4-seek__pen {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-weight: 680;
+}
+
+.h4-seek__pen {
+  border-radius: 11px;
+}
+
+.h4-seek mark {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--h4-blue) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--h4-blue) 16%, transparent);
+  color: inherit;
+}
+
+.h4-seek__recent {
+  display: flex;
+  align-items: center;
+}
+
+.h4-seek__forget {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -12px;
+  border-radius: 999px;
+}
+
+.h4-seek .h4-empty {
+  padding: 36px 0;
+}
+
+.h4-seek--phone {
+  padding: 0;
+  background: var(--h4-ground);
+}
+
+.h4-seek--phone {
+  --h4-tile: var(--h4-tint);
+}
+
+.h4-seek--phone .h4-seek__card {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.h4-seek--phone .h4-seek__bar {
+  padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
+}
+
+.h4-seek--phone .h4-seek__cancel {
+  display: block;
+}
+
+/* Room to bring the last rows up over the keyboard. */
+.h4-seek--phone .h4-seek__found {
+  flex: 1;
+  padding: 4px 16px 44dvh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h4-seek__card {
+    animation: none;
+  }
 }
